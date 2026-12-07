@@ -2,8 +2,12 @@
   "manifest_version": 3,
   "name": "LivingOS",
   "version": "0.1.0",
+  "permissions": ["storage", "sidePanel"],
   "action": {
-    "default_popup": "popup.html"
+    "default_title": "Open LivingOS"
+  },
+  "side_panel": {
+    "default_path": "popup.html"
   },
   "background": {
     "service_worker": "background.js",

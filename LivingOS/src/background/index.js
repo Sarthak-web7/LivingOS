@@ -1,2 +1,6 @@
 // Background service worker
-console.log('[LivingOS] background running')
+
+// Open the side panel when the toolbar icon is clicked.
+chrome.sidePanel
+  .setPanelBehavior({ openPanelOnActionClick: true })
+  .catch((error) => console.error('[LivingOS] side panel setup failed:', error))
