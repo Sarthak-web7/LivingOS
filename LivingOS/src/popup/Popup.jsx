@@ -62,11 +62,10 @@ export default function Popup() {
 
   return (
     <>
-      <form onSubmit={handleSubmit}>
+      <form className="goal-form" onSubmit={handleSubmit}>
 
         <label htmlFor="goal">Goal Description</label>
         <input type="text" id="goal" name="goal" placeholder="complete advanced react" onChange={handleChange} value={formData.goal} required />
-        <br />
 
         <label htmlFor="status">Current Status</label>
         <select id="status" name="status" onChange={handleChange} value={formData.status}>
@@ -74,11 +73,9 @@ export default function Popup() {
           <option value="in progress">In Progress</option>
           <option value="completed">Completed</option>
         </select>
-        <br />
 
         <label htmlFor="deadline">Deadline</label>
         <input type="date" id="deadline" name="deadline" onChange={handleChange} value={formData.deadline} required />
-        <br />
 
         <button type="submit">Add Goal</button>
 
