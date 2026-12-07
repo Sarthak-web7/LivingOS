@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import SuggestionsPage from './SuggestionsPage.jsx';
+import { useStorageValue } from './useStorageValue.js';
 
 // Starting values for the form; reused to clear it after a goal is added.
 const EMPTY_FORM = {
@@ -7,11 +9,18 @@ const EMPTY_FORM = {
   deadline: '',
 };
 
+const NO_ITEMS = [];
+
 export default function Popup() {
   //goal format: goal description, current status, deadline
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [goals, setGoals] = useState([]);
   const [loaded, setLoaded] = useState(false); //checks if loaded or not
+  const [view, setView] = useState('home'); // 'home' or 'suggestions'
+
+  // Written by the background script; these update live.
+  const quotes = useStorageValue('quotes', NO_ITEMS);
+  const suggestions = useStorageValue('suggestions', NO_ITEMS);
 
   // Load saved goals once, when the panel opens.
   useEffect(() => {
@@ -60,8 +69,27 @@ export default function Popup() {
     setGoals((prev) => prev.filter((goal) => goal.id !== id));
   };
 
+  // Second "page" inside the panel. All hooks are above this line, so
+  // returning early here is safe (hooks must run in the same order every render).
+  if (view === 'suggestions') {
+    return <SuggestionsPage onBack={() => setView('home')} />;
+  }
+
   return (
     <>
+      {quotes.length > 0 && (
+        <blockquote className="quote-banner">“{quotes[0].text}”</blockquote>
+      )}
+
+      <button
+        type="button"
+        className="suggestions-card"
+        onClick={() => setView('suggestions')}
+      >
+        <span>💡 Gemini suggestions</span>
+        <span className="badge">{suggestions.length}</span>
+      </button>
+
       <form className="goal-form" onSubmit={handleSubmit}>
 
         <label htmlFor="goal">Goal Description</label>
