@@ -32,6 +32,10 @@ export default function Popup() {
     setFormData(EMPTY_FORM);
   };
 
+  const handleRemove = (id) => {
+    setGoals((prev) => prev.filter((goal) => goal.id !== id));
+  };
+
   return (
     <>
       <form onSubmit={handleSubmit}>
@@ -55,6 +59,27 @@ export default function Popup() {
         <button type="submit">Add Goal</button>
 
       </form>
+
+      {goals.length > 0 && (
+        <ul className="goal-list">
+          {goals.map((goal) => (
+            <li key={goal.id} className="goal-item">
+              <p className="goal-title">{goal.goal}</p>
+              <p className="goal-meta">
+                {goal.status} · due {goal.deadline}
+              </p>
+
+              <button
+                type="button"
+                className="goal-remove"
+                onClick={() => handleRemove(goal.id)}
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </>
   );
 }
