@@ -11,6 +11,30 @@ export default function Popup() {
   //goal format: goal description, current status, deadline
   const [formData, setFormData] = useState(EMPTY_FORM);
   const [goals, setGoals] = useState([]);
+  const [loaded, setLoaded] = useState(false); //checks if loaded or not
+
+  // Load saved goals once, when the panel opens.
+  useEffect(() => {
+    const loadGoals = async () => {
+      const result = await chrome.storage.local.get({ goals: [] });
+      setGoals(result.goals);
+      setLoaded(true);
+    };
+
+    loadGoals();
+
+  }, []);
+
+  // Save goals whenever they change (after the first load).
+  useEffect(() => {
+    if (!loaded) return;
+
+    const saveGoals = async () => {
+      await chrome.storage.local.set({ goals });
+    };
+
+    saveGoals();
+  }, [goals, loaded]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
