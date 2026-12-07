@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useStorageValue } from './useStorageValue.js';
 import { appColor } from '../shared/apps.js';
-import { formatDuration, runningSeconds } from '../shared/time.js';
+import { durationParts, formatDuration, runningSeconds } from '../shared/time.js';
+import { pageTitle } from './format.js';
+import { ChevronRightIcon } from './icons.jsx';
 
 const NO_USAGE = null;
 const NO_SESSION = null;
@@ -20,8 +22,9 @@ function useNow(running) {
   return now;
 }
 
-// Shows how long you've spent on distracting apps today: a live total, a bar
-// split by app, and per app the pages you spent it on.
+// Shows how long you've spent on distracting apps today: a large live total,
+// then one row per app with a bar sized against the biggest app. Each row
+// opens to list the pages the time went to.
 //
 // Two storage keys, both written by the background script:
 //   usage   = time already saved:   { date, appSeconds, pageSeconds }
@@ -54,60 +57,71 @@ export default function TodayMinutes() {
   // Biggest time-sink first.
   const apps = Object.entries(appSeconds).sort((a, b) => b[1] - a[1]);
   const total = apps.reduce((sum, [, seconds]) => sum + seconds, 0);
+  const largest = apps[0]?.[1] ?? 0;
 
   return (
-    <section className="today-minutes">
-      <div className="today-header">
-        <span>
-          Today's distracted time
-          {session && <span className="live-dot" title={`Counting: ${session.app}`} />}
-        </span>
-        <span className="today-total">{formatDuration(total)}</span>
+    <section className="today" aria-labelledby="today-title">
+      <div className="today-head">
+        <h2 id="today-title" className="section-title">Distracted today</h2>
+        {session && (
+          <span className="live">
+            <span className="live-dot" aria-hidden="true" />
+            Counting {session.app}
+          </span>
+        )}
       </div>
 
-      {/* One coloured segment per app, sized by its share of the total. */}
-      <div
-        className="today-bar"
-        role="img"
-        aria-label={apps.map(([n, s]) => `${n} ${formatDuration(s)}`).join(', ') || 'No distracted time yet'}
-      >
-        {apps.map(([name, seconds]) => (
-          <span
-            key={name}
-            className="today-bar-segment"
-            style={{ width: `${(seconds / total) * 100}%`, background: appColor(name) }}
-            title={`${name}: ${formatDuration(seconds)}`}
-          />
+      <p className="today-total">
+        <span className="visually-hidden">{formatDuration(total)}</span>
+        {(total === 0 ? [[0, 'm']] : durationParts(total)).map(([value, unit], i) => (
+          <span key={unit} className="today-part" aria-hidden="true">
+            <span className="today-number">{i > 0 ? String(value).padStart(2, '0') : value}</span>
+            <span className="today-unit">{unit}</span>
+          </span>
         ))}
-      </div>
+      </p>
 
-      {/* Each app expands (native <details>) to show the pages inside it. */}
-      {apps.map(([name, seconds]) => {
-        const pages = Object.entries(pageSeconds[name] ?? {}).sort(
-          (a, b) => b[1].seconds - a[1].seconds,
-        );
+      {apps.length === 0 ? (
+        <p className="hint">
+          Time on YouTube, X, Reddit, Instagram and TikTok adds up here while you browse.
+        </p>
+      ) : (
+        <ul className="ledger">
+          {apps.map(([name, seconds]) => {
+            const pages = Object.entries(pageSeconds[name] ?? {}).sort(
+              (a, b) => b[1].seconds - a[1].seconds,
+            );
 
-        return (
-          <details key={name} className="today-app">
-            <summary>
-              <span className="today-dot" style={{ background: appColor(name) }} />
-              <span className="today-app-name">{name}</span>
-              <span>{formatDuration(seconds)}</span>
-            </summary>
+            return (
+              <li key={name}>
+                <details className="ledger-app">
+                  <summary>
+                    <span className="ledger-name">{name}</span>
+                    <span className="ledger-time">{formatDuration(seconds)}</span>
+                    <ChevronRightIcon size={14} className="ledger-chevron" />
+                    <span className="ledger-bar" aria-hidden="true">
+                      <span
+                        style={{ width: `${(seconds / largest) * 100}%`, background: appColor(name) }}
+                      />
+                    </span>
+                  </summary>
 
-            {pages.length > 0 && (
-              <ul className="today-pages">
-                {pages.map(([path, page]) => (
-                  <li key={path} title={path}>
-                    <span className="today-page-title">{page.title}</span>
-                    <span>{formatDuration(page.seconds)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </details>
-        );
-      })}
+                  {pages.length > 0 && (
+                    <ul className="ledger-pages">
+                      {pages.map(([path, page]) => (
+                        <li key={path} title={page.title}>
+                          <span className="ledger-page-title">{pageTitle(page.title, name)}</span>
+                          <span className="ledger-page-time">{formatDuration(page.seconds)}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </details>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </section>
   );
 }

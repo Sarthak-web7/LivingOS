@@ -212,15 +212,26 @@ async function nudge(site, minutes) {
     u.secondsSinceNudge = 0;
   });
 
-  chrome.notifications.create({
-    type: 'basic',
-    iconUrl: 'icon128.png',
-    title: `${minutes} min on ${site}. Back to your goals?`,
-    // Suggestion goes in the main line; a quote-only nudge puts the quote there.
-    message: includeSuggestion ? result.suggestion : `"${result.quote}"`,
-    // The small line underneath: the quote, only when both are shown.
-    contextMessage: includeQuote && includeSuggestion ? `"${result.quote}"` : '',
-    priority: 2,
-  });
-  console.log(`[LivingOS] nudge sent: ${includeQuote ? 'quote ' : ''}${includeSuggestion ? 'suggestion' : ''}`);
+  // Chrome accepting the notification is all the extension can see. On Windows,
+  // Chrome hands it to Windows, which drops it silently when notifications for
+  // Google Chrome are off (Settings > System > Notifications) or Do not disturb is on.
+  try {
+    const id = await chrome.notifications.create({
+      type: 'basic',
+      iconUrl: chrome.runtime.getURL('icon128.png'),
+      title: `${minutes} min on ${site}. Back to your goals?`,
+      // Suggestion goes in the main line; a quote-only nudge puts the quote there.
+      message: includeSuggestion ? result.suggestion : `"${result.quote}"`,
+      // The small line underneath: the quote, only when both are shown.
+      contextMessage: includeQuote && includeSuggestion ? `"${result.quote}"` : '',
+      priority: 2,
+    });
+    console.log(`[LivingOS] nudge notification ${id}: ${includeQuote ? 'quote ' : ''}${includeSuggestion ? 'suggestion' : ''}`);
+  } catch (error) {
+    console.error('[LivingOS] notification failed:', error);
+  }
+
+  // Chrome-level block: the user picked "Turn off notifications" for LivingOS.
+  const level = await chrome.notifications.getPermissionLevel();
+  if (level !== 'granted') console.warn(`[LivingOS] Chrome notification permission: ${level}`);
 }

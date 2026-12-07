@@ -12,12 +12,20 @@ export function runningSeconds(session, now) {
   return Math.min(Math.max(seconds, 0), MAX_GAP_SECONDS);
 }
 
-// 754 -> "12m 34s", 45 -> "45s", 3725 -> "1h 02m"
-export function formatDuration(totalSeconds) {
+// The two biggest units of a duration, as [value, unit] pairs.
+// 754 -> [[12, 'm'], [34, 's']], 45 -> [[45, 's']], 3725 -> [[1, 'h'], [2, 'm']]
+export function durationParts(totalSeconds) {
   const h = Math.floor(totalSeconds / 3600);
   const m = Math.floor((totalSeconds % 3600) / 60);
   const s = totalSeconds % 60;
-  if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m`;
-  if (m > 0) return `${m}m ${String(s).padStart(2, '0')}s`;
-  return `${s}s`;
+  if (h > 0) return [[h, 'h'], [m, 'm']];
+  if (m > 0) return [[m, 'm'], [s, 's']];
+  return [[s, 's']];
+}
+
+// 754 -> "12m 34s", 45 -> "45s", 3725 -> "1h 02m"
+export function formatDuration(totalSeconds) {
+  return durationParts(totalSeconds)
+    .map(([value, unit], i) => `${i > 0 ? String(value).padStart(2, '0') : value}${unit}`)
+    .join(' ');
 }

@@ -40,3 +40,6 @@ Zip the contents of `dist/` to upload to the Chrome Web Store.
 - The content script is loaded as a classic script, so it must not `import` other modules.
 - The service worker stops when idle; keep state in `chrome.storage`, not in variables.
 - `<all_urls>` in the content-script match list is broad; narrow it before publishing.
+- No nudge notifications on Windows? Chrome shows them through Windows, so check
+  Settings > System > Notifications: notifications on, **Google Chrome** on, and Do not disturb off.
+  Windows also turns on Do not disturb by itself during full-screen video.

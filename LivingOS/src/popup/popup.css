@@ -1,266 +1,715 @@
+/* ---------------------------------------------------------------------------
+   Theme tokens. Each colour is written once with light-dark(): the first value
+   is the light theme, the second the dark one. color-scheme decides which side
+   is used: both (follow the system) unless theme.js pins it with data-theme.
+   --------------------------------------------------------------------------- */
+:root {
+  color-scheme: light dark;
+
+  --bg: light-dark(#f4f5f7, #121418);
+  --surface: light-dark(#ffffff, #1a1d22);
+  --track: light-dark(#e7e9ed, #262a31);
+  --hover: light-dark(#eef0f3, #23272e);
+  --line: light-dark(#e2e5e9, #2a2e36);
+  --line-strong: light-dark(#cfd3da, #3a3f48);
+
+  --text: light-dark(#16181c, #eceef1);
+  --muted: light-dark(#5e6571, #a1a7b2);
+  --faint: light-dark(#8b919c, #6e7581);
+
+  /* Indigo from the toolbar icon. */
+  --accent: light-dark(#4f46e5, #a29bff);
+  --accent-hover: light-dark(#4038d0, #b6b0ff);
+  --accent-soft: light-dark(rgb(79 70 229 / 0.14), rgb(162 155 255 / 0.2));
+  --on-accent: light-dark(#ffffff, #14122e);
+
+  --danger: light-dark(#d1343a, #ff7a7a);
+  --warn: light-dark(#a95a00, #f2a950);
+
+  --radius-group: 12px;
+  --radius-control: 8px;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+/* --------------------------------------------------------------------------- */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
-  padding: 16px;
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  min-width: 300px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Instrument Sans Variable', system-ui, 'Segoe UI', sans-serif;
   font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Goal form: labels above fields, stacked in one centred column */
-.goal-form {
-  display: flex;
-  flex-direction: column;
-  max-width: 320px;
-  margin: 0 auto;
-}
-
-.goal-form label {
-  margin: 12px 0 4px;
-  font-weight: 600;
-}
-
-.goal-form label:first-child {
-  margin-top: 0;
-}
-
-.goal-form input,
-.goal-form select,
-.goal-form button {
+button,
+input {
   font: inherit;
-  padding: 6px 8px;
-  box-sizing: border-box;
-  width: 100%;
+  color: inherit;
 }
 
-.goal-form button {
-  margin-top: 16px;
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.panel {
+  max-width: 460px;
+  margin: 0 auto;
+  padding: 0 16px 32px;
+}
+
+/* Header: wordmark and theme switch --------------------------------------- */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  margin: 0 -16px;
+  padding: 0 16px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+.wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 650;
+  font-stretch: 92%;
+  letter-spacing: -0.01em;
+}
+
+/* The ring from the toolbar icon. */
+.wordmark-ring {
+  width: 13px;
+  height: 13px;
+  border: 3px solid var(--accent);
+  border-radius: 50%;
+}
+
+.theme-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--track);
+  border-radius: 9px;
+}
+
+.theme-option {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
   cursor: pointer;
 }
 
-/* List of saved goals, centred below the form */
-.goal-list {
-  list-style: none;
-  max-width: 320px;
-  margin: 24px auto 0;
-  padding: 0;
+.theme-option:hover {
+  color: var(--text);
+}
+
+.theme-option[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(0 0 0 / 0.06);
+}
+
+/* Shared section pieces ---------------------------------------------------- */
+.home > section + section {
+  margin-top: 32px;
+}
+
+.section-head {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 10px;
 }
 
-.goal-item {
-  position: relative; /* lets the × button sit in the card's corner */
-  padding: 10px 40px 10px 12px; /* right room so text never runs under the × */
-  border: 1px solid #ccc;
-  border-radius: 6px;
-}
-
-.goal-title {
+.section-title {
   margin: 0;
+  font-size: 13px;
   font-weight: 600;
-  overflow-wrap: anywhere;
+  color: var(--muted);
 }
 
-.goal-meta {
-  margin: 4px 0 0;
-  font-size: 0.85em;
-  opacity: 0.7;
-  text-transform: capitalize;
+.section-aside {
+  font-size: 12.5px;
+  color: var(--muted);
 }
 
-.goal-remove {
-  position: absolute;
-  top: 6px;
-  right: 6px;
+.hint {
+  margin: 0;
+  max-width: 40ch;
+  font-size: 13px;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.group + .hint {
+  margin-top: 10px;
+}
+
+.group {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-group);
+  overflow: hidden;
+}
+
+.icon-button {
+  display: grid;
+  place-items: center;
   width: 28px;
   height: 28px;
   padding: 0;
-  border: none;
-  border-radius: 50%;
-  background: transparent;
-  color: #d32f2f;
-  font-size: 22px;
-  line-height: 1;
-  cursor: pointer;
-}
-
-.goal-remove:hover,
-.goal-remove:focus-visible {
-  background: rgba(211, 47, 47, 0.12);
-}
-
-/* Latest motivational quote from Gemini, shown above everything */
-.quote-banner {
-  max-width: 320px;
-  margin: 0 auto 12px;
-  padding: 10px 12px;
-  border-left: 3px solid #4f46e5;
-  background: rgba(79, 70, 229, 0.08);
-  border-radius: 4px;
-  font-style: italic;
-}
-
-/* The "window" on the home page that opens the suggestions page */
-.suggestions-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  max-width: 320px;
-  margin: 0 auto 20px;
-  padding: 10px 12px;
-  font: inherit;
-  font-weight: 600;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  background: transparent;
-  cursor: pointer;
-}
-
-.suggestions-card:hover,
-.suggestions-card:focus-visible {
-  border-color: #4f46e5;
-}
-
-.badge {
-  min-width: 22px;
-  padding: 2px 6px;
-  border-radius: 11px;
-  background: #4f46e5;
-  color: #fff;
-  font-size: 0.8em;
-  text-align: center;
-}
-
-/* Suggestions page */
-.page {
-  max-width: 320px;
-  margin: 0 auto;
-}
-
-.page-header h2 {
-  margin: 8px 0 0;
-  font-size: 1.15em;
-}
-
-.page .goal-list {
-  margin-top: 16px;
-}
-
-.suggestion-item {
-  padding-right: 12px; /* no × button here */
-}
-
-.suggestion-meta {
-  margin: 4px 0 0;
-  font-size: 0.85em;
-  opacity: 0.7;
-}
-
-.link-button {
-  padding: 0;
-  border: none;
+  border: 0;
+  border-radius: var(--radius-control);
   background: none;
-  font: inherit;
-  color: #4f46e5;
+  color: var(--faint);
   cursor: pointer;
 }
 
-.clear-button {
-  display: block;
-  margin: 16px auto 0;
-  color: #d32f2f;
+.icon-button:hover {
+  background: var(--hover);
+  color: var(--text);
 }
 
-.empty {
-  opacity: 0.7;
-}
-
-/* Today's distracted minutes */
-.today-minutes {
-  max-width: 320px;
-  margin: 0 auto 20px;
-  padding: 10px 12px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-  box-sizing: border-box;
-}
-
-.today-header {
-  display: flex;
-  justify-content: space-between;
+.button {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: var(--radius-control);
+  font-size: 13px;
   font-weight: 600;
+  cursor: pointer;
+}
+
+.button-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.button-primary:hover {
+  background: var(--accent-hover);
+}
+
+.button-quiet {
+  background: none;
+  color: var(--muted);
+}
+
+.button-quiet:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.button-danger {
+  display: block;
+  margin: 12px 0 0 auto;
+  background: none;
+  color: var(--danger);
+}
+
+.button-danger:hover {
+  background: var(--hover);
+}
+
+/* Distracted today: the big number and one row per app -------------------- */
+.today {
+  padding-top: 22px;
+}
+
+.today-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--danger);
+}
+
+.live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: live-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes live-pulse {
+  50% {
+    opacity: 0.25;
+  }
 }
 
 .today-total {
-  color: #4f46e5;
+  margin: 4px 0 18px;
+  font-size: 64px;
+  font-weight: 600;
+  font-stretch: 78%;
+  line-height: 0.95;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
-.today-bar {
-  display: flex;
-  height: 10px;
-  margin: 10px 0 6px;
-  border-radius: 5px;
-  overflow: hidden;
-  background: rgba(128, 128, 128, 0.2); /* shows as an empty track at 0 min */
+.today-part + .today-part {
+  margin-left: 0.16em;
 }
 
-.today-bar-segment {
-  height: 100%;
+.today-unit {
+  margin-left: 0.04em;
+  font-size: 0.38em;
+  font-weight: 500;
+  letter-spacing: 0;
+  color: var(--muted);
 }
 
-.today-app summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 0;
-  cursor: pointer;
-  font-size: 0.9em;
-}
-
-.today-app-name {
-  flex: 1;
-}
-
-.today-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.today-pages {
-  list-style: none;
-  margin: 0 0 6px 18px;
+.ledger {
+  margin: 0;
   padding: 0;
-  font-size: 0.8em;
+  list-style: none;
 }
 
-.today-pages li {
+.ledger-app summary {
+  display: grid;
+  grid-template-columns: 1fr auto 14px;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 7px;
+  padding: 9px 0;
+  list-style: none;
+  cursor: pointer;
+}
+
+.ledger-app summary::-webkit-details-marker {
+  display: none;
+}
+
+.ledger-app summary:hover .ledger-name {
+  color: var(--accent);
+}
+
+.ledger-name {
+  font-weight: 500;
+}
+
+.ledger-time {
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-chevron {
+  color: var(--faint);
+  transition: transform 150ms ease;
+}
+
+.ledger-app[open] .ledger-chevron {
+  transform: rotate(90deg);
+}
+
+.ledger-bar {
+  grid-column: 1 / -1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--track);
+  overflow: hidden;
+}
+
+.ledger-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.ledger-pages {
+  margin: 0 0 10px;
+  padding: 2px 0 2px 12px;
+  border-left: 1px solid var(--line-strong);
+  list-style: none;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.ledger-pages li {
   display: flex;
-  gap: 8px;
   justify-content: space-between;
-  padding: 2px 0;
-  opacity: 0.75;
+  gap: 12px;
+  padding: 3px 0;
 }
 
-.today-page-title {
+.ledger-page-title {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Pulsing dot next to the title while time is being counted */
-.live-dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-left: 8px;
-  border-radius: 50%;
-  background: #d32f2f;
-  vertical-align: middle;
-  animation: live-pulse 1.2s ease-in-out infinite;
+.ledger-page-time {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
 }
 
-@keyframes live-pulse {
-  50% { opacity: 0.3; }
+/* Nudges: latest quote and suggestion ------------------------------------- */
+.quote {
+  position: relative;
+  margin: 0 0 14px;
+  padding-left: 20px;
+  font-size: 15.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-wrap: pretty;
+}
+
+.quote::before {
+  content: '“';
+  position: absolute;
+  left: 0;
+  top: -0.12em;
+  font-size: 2em;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--accent);
+}
+
+.quote p {
+  margin: 0;
+}
+
+.quote p::after {
+  content: '”';
+}
+
+.suggestion-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.suggestion-card:hover {
+  border-color: var(--line-strong);
+}
+
+.suggestion-text {
+  margin: 0;
+  text-wrap: pretty;
+}
+
+.suggestion-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.suggestion-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-weight: 500;
+  color: var(--accent);
+}
+
+/* Goals --------------------------------------------------------------------- */
+.goal-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goal {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 10px;
+  padding: 10px 8px 10px 10px;
+}
+
+.goal + .goal {
+  border-top: 1px solid var(--line);
+}
+
+.goal-status {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.goal-status:hover {
+  background: var(--hover);
+  color: var(--accent);
+}
+
+.goal[data-status='in progress'] .goal-status,
+.goal[data-status='completed'] .goal-status {
+  color: var(--accent);
+}
+
+.goal-body {
+  min-width: 0;
+}
+
+.goal-title {
+  margin: 0;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.goal[data-status='completed'] .goal-title {
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: var(--faint);
+}
+
+.goal-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.goal-progress {
+  font-weight: 500;
+  color: var(--accent);
+}
+
+.goal-due[data-tone='soon'] {
+  font-weight: 500;
+  color: var(--warn);
+}
+
+.goal-due[data-tone='late'] {
+  font-weight: 500;
+  color: var(--danger);
+}
+
+.goal-remove {
+  margin: -4px 0;
+  opacity: 0;
+}
+
+.goal:hover .goal-remove,
+.goal:focus-within .goal-remove {
+  opacity: 1;
+}
+
+.goal-remove:hover {
+  color: var(--danger);
+}
+
+/* The "Add a goal" row lines its plus up with the status rings above it. */
+.goal-add {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 11px 14px 11px 17px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  text-align: left;
+  cursor: pointer;
+}
+
+.goal-add:hover {
+  background: var(--hover);
+  color: var(--accent);
+}
+
+.goal-list + .goal-add,
+.goal-list + .composer {
+  border-top: 1px solid var(--line);
+}
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+}
+
+.composer-input,
+.composer-date input {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--bg);
+}
+
+.composer-input {
+  width: 100%;
+  padding: 9px 10px;
+}
+
+.composer-input::placeholder {
+  color: var(--faint);
+}
+
+.composer-input:focus,
+.composer-date input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.composer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.composer-date input {
+  padding: 5px 6px;
+  font-size: 13px;
+}
+
+/* Cancel and Add stay together on the right, and wrap as a pair on narrow panels. */
+.composer-actions {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+/* Suggestions page --------------------------------------------------------- */
+.page {
+  padding-top: 12px;
+}
+
+.back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: -6px;
+  padding: 6px 10px 6px 4px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  font-size: 13px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.back-button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.page-title {
+  margin: 10px 0 2px;
+  font-size: 28px;
+  font-weight: 600;
+  font-stretch: 85%;
+  letter-spacing: -0.015em;
+  line-height: 1.1;
+}
+
+/* Focused by script when the page opens; it is not a control. */
+.page-title:focus {
+  outline: none;
+}
+
+.page-sub {
+  margin: 0 0 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.page > .hint {
+  margin-top: 12px;
+}
+
+.suggestion-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggestion-row {
+  padding: 12px 14px;
+}
+
+.suggestion-row + .suggestion-row {
+  border-top: 1px solid var(--line);
+}
+
+.suggestion-goal {
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
+.suggestion-row .suggestion-foot {
+  margin-top: 2px;
+}
+
+.suggestion-when {
+  flex-shrink: 0;
+}
+
+/* --------------------------------------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .live-dot {
+    animation: none;
+  }
+
+  .ledger-chevron {
+    transition: none;
+  }
 }

@@ -5,7 +5,8 @@
 // subdomains: www.youtube.com, m.youtube.com, youtube.com/shorts/... -> YouTube.
 export const DISTRACTING_APPS = [
   { name: 'YouTube', domains: ['youtube.com', 'youtu.be'], color: '#ff0000' },
-  { name: 'X', domains: ['x.com', 'twitter.com'], color: '#111111' },
+  // light-dark(): near-black in the light theme, near-white in the dark one.
+  { name: 'X', domains: ['x.com', 'twitter.com'], color: 'light-dark(#14171a, #e7e9ea)' },
   { name: 'Reddit', domains: ['reddit.com'], color: '#ff8717' },
   { name: 'Instagram', domains: ['instagram.com'], color: '#c13584' },
   { name: 'TikTok', domains: ['tiktok.com'], color: '#20b2aa' },
