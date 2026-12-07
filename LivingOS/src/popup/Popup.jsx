@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import SuggestionsPage from './SuggestionsPage.jsx';
+import TodayMinutes from './TodayMinutes.jsx';
 import { useStorageValue } from './useStorageValue.js';
 
 // Starting values for the form; reused to clear it after a goal is added.
@@ -86,9 +87,11 @@ export default function Popup() {
         className="suggestions-card"
         onClick={() => setView('suggestions')}
       >
-        <span>💡 Gemini suggestions</span>
+        <span> Gemini suggestions</span>
         <span className="badge">{suggestions.length}</span>
       </button>
+
+      <TodayMinutes />
 
       <form className="goal-form" onSubmit={handleSubmit}>
 
