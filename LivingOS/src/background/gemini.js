@@ -21,8 +21,8 @@ function buildPrompt({ goals, site, minutes }) {
 
   const goalLines = goals.length > 0
     ? goals
-        .map((g) => `- "${g.goal}" (status: ${g.status}, deadline: ${g.deadline || 'none'})`)
-        .join('\n')
+      .map((g) => `- "${g.goal}" (status: ${g.status}, deadline: ${g.deadline || 'none'})`)
+      .join('\n')
     : '- (no goals set yet)';
 
   return `You are a warm but direct productivity coach inside a browser extension.
@@ -34,7 +34,7 @@ ${goalLines}
 
 Reply with:
 - quote: one original motivational line, at most 15 words, tied to their goals. No author attribution.
-- suggestion: one concrete action they can start in the next 10 minutes for their most urgent goal (closest deadline). One sentence, at most 25 words.
+- suggestion: one concrete action they can start in the next 10 minutes for their most urgent goal (closest deadline). One sentence, at most 20 words.
 - goal: the exact text of the goal the suggestion is for, or "Set a goal" if they have none.
 If they have no goals, the suggestion should be to write down one goal in LivingOS.`;
 }
