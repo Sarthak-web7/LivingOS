@@ -195,16 +195,72 @@ body {
   color: #4f46e5;
 }
 
-.today-sites {
-  list-style: none;
-  margin: 8px 0 0;
-  padding: 0;
-  font-size: 0.85em;
+.today-bar {
+  display: flex;
+  height: 10px;
+  margin: 10px 0 6px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: rgba(128, 128, 128, 0.2); /* shows as an empty track at 0 min */
 }
 
-.today-sites li {
+.today-bar-segment {
+  height: 100%;
+}
+
+.today-app summary {
   display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  cursor: pointer;
+  font-size: 0.9em;
+}
+
+.today-app-name {
+  flex: 1;
+}
+
+.today-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.today-pages {
+  list-style: none;
+  margin: 0 0 6px 18px;
+  padding: 0;
+  font-size: 0.8em;
+}
+
+.today-pages li {
+  display: flex;
+  gap: 8px;
   justify-content: space-between;
   padding: 2px 0;
   opacity: 0.75;
+}
+
+.today-page-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Pulsing dot next to the title while time is being counted */
+.live-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: #d32f2f;
+  vertical-align: middle;
+  animation: live-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes live-pulse {
+  50% { opacity: 0.3; }
 }
