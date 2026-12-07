@@ -6,12 +6,9 @@ A Chromium (Manifest V3) browser extension built with Vite and React.
 
 ```
 public/manifest.json        Extension manifest (copied to dist/ as-is)
-public/icons/               Toolbar and store icons (placeholders)
 popup.html                  Toolbar popup  -> src/popup/
-options.html                Options page   -> src/options/
 src/background/index.js     Service worker (output: dist/background.js)
 src/content/index.js        Content script (output: dist/content.js)
-src/shared/                 Code and styles shared by the pages
 ```
 
 ## Develop

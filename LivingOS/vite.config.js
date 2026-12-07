@@ -18,7 +18,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         popup: resolve(import.meta.dirname, 'popup.html'),
-        options: resolve(import.meta.dirname, 'options.html'),
         background: resolve(import.meta.dirname, 'src/background/index.js'),
         content: resolve(import.meta.dirname, 'src/content/index.js'),
       },
