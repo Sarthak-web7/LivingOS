@@ -1,0 +1,946 @@
+/* New tab + app pages: Home, Focus, Time, Settings, Setup. */
+
+.shell {
+  max-width: 1120px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 32px 48px 24px;
+  display: flex;
+  flex-direction: column;
+}
+
+.small { font-size: 13px; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Top bar ---------- */
+.top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+}
+
+.top-date {
+  font-weight: 500;
+}
+
+.top-nav {
+  display: flex;
+  gap: 4px;
+}
+
+.page-back,
+.stage-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- Home ---------- */
+.home-dayline {
+  margin-top: 20px;
+}
+
+.home-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 64px;
+  padding: 72px 0 48px;
+  align-items: start;
+}
+
+.now {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.now-title {
+  margin: 12px 0 0;
+  font-size: 28px;
+  line-height: 1.2;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  overflow-wrap: anywhere;
+}
+
+.now-meta {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.now-actions {
+  margin-top: 32px;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.now-next {
+  margin: 48px 0 0;
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  font-size: 15px;
+}
+
+.today-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding: 0 8px 8px;
+}
+
+.tasks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: var(--r-row);
+  transition: background var(--fast) var(--ease);
+}
+
+.task:hover {
+  background: var(--graphite);
+}
+
+.task[draggable='true'] {
+  cursor: grab;
+}
+
+.check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--ash);
+  color: var(--ink);
+  transition: background var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+
+.check:hover {
+  box-shadow: inset 0 0 0 1.5px var(--paper);
+}
+
+.task.done .check {
+  background: var(--paper);
+  box-shadow: none;
+}
+
+.task-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.task.done .task-title {
+  color: var(--ash);
+}
+
+.task.active .task-title::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 8px 2px 0;
+  border-radius: 50%;
+  background: var(--daylight);
+}
+
+.task-tag {
+  margin-left: 8px;
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.task-edit {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  padding: 0 8px;
+  margin-left: -8px;
+  border-radius: 8px;
+  background: var(--ink);
+  border: 1px solid var(--line);
+  outline: none;
+}
+
+.task-side {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.task-action {
+  width: 26px;
+  height: 26px;
+  opacity: 0;
+}
+
+.task:hover .task-action,
+.task-action:focus-visible {
+  opacity: 1;
+}
+
+.task-add {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 40px;
+  padding: 0 8px;
+  border-radius: var(--r-row);
+  color: var(--ash);
+  transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+
+.task-add .kbd {
+  margin-left: auto;
+  opacity: 0;
+}
+
+.task-add:hover {
+  color: var(--paper);
+  background: var(--graphite);
+}
+
+.task-add:hover .kbd {
+  opacity: 1;
+}
+
+.later {
+  margin-top: 16px;
+  padding: 0 8px;
+}
+
+.later .tasks {
+  margin: 8px -8px 0;
+}
+
+.home-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 32px;
+  align-items: baseline;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+
+.foot-clock {
+  margin-left: auto;
+}
+
+/* ---------- Focus (and other centered stages) ---------- */
+.stage {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 48px;
+  position: relative;
+}
+
+.stage-back {
+  position: absolute;
+  top: 32px;
+  left: 48px;
+}
+
+.stage-title {
+  margin: 12px 0 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  max-width: 720px;
+}
+
+.timer {
+  margin-top: 24px;
+  font-size: 96px;
+  line-height: 1;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+
+.stage-meta {
+  margin: 16px 0 0;
+  font-size: 13px;
+}
+
+.stage-actions {
+  margin-top: 48px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.stage-links {
+  display: flex;
+  gap: 24px;
+}
+
+.stage-dayline {
+  position: absolute;
+  left: 48px;
+  right: 48px;
+  bottom: 32px;
+}
+
+/* ---------- Pages: Time, Settings ---------- */
+.page {
+  padding-bottom: 96px;
+}
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  gap: 2px;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.segmented button {
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--ash);
+  transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+
+.segmented button:hover {
+  color: var(--paper);
+}
+
+.segmented button[aria-selected='true'] {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 48px;
+  align-items: flex-start;
+  margin: 48px 0 40px;
+}
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stat-value {
+  font-size: 28px;
+  line-height: 1.1;
+  font-weight: 500;
+}
+
+.stat.hero .stat-value {
+  font-size: 48px;
+  letter-spacing: -0.03em;
+}
+
+.stat-value.small {
+  font-size: 20px;
+  margin-top: 4px;
+}
+
+/* Chart: thin stacked columns on one baseline, hairline grid. */
+.chart {
+  margin: 0;
+}
+
+.chart-legend {
+  display: flex;
+  gap: 20px;
+  font-size: 12px;
+  color: var(--ash);
+  margin-bottom: 16px;
+}
+
+.chart-legend span,
+.tooltip div {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.swatch.focus,
+.bar.focus,
+.rank-bar.f { background: #729aee; }
+
+.swatch.distract,
+.bar.distract,
+.rank-bar.d { background: #f2557a; }
+
+.rank-bar.n { background: var(--ash); }
+
+.chart-plot {
+  position: relative;
+  margin-left: 36px;
+}
+
+.chart-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px solid var(--line);
+}
+
+.chart-grid span {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: -8px;
+  font-size: 11px;
+  color: var(--ash);
+}
+
+.chart-cols {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 2px;
+}
+
+.chart-col {
+  position: relative;
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  height: 100%;
+  outline-offset: 0;
+}
+
+.chart-col:hover,
+.chart-col:focus-visible {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.chart-stack {
+  width: min(24px, 70%);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.bar.distract,
+.bar.focus:not(.under) {
+  border-radius: 4px 4px 0 0;
+}
+
+.chart-x {
+  position: absolute;
+  top: calc(100% + 8px);
+  font-size: 11px;
+  color: var(--ash);
+}
+
+.tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  min-width: 168px;
+  padding: 10px 12px;
+  border-radius: var(--r-row);
+  background: var(--graphite);
+  box-shadow: inset 0 0 0 1px var(--line), 0 12px 32px rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: none;
+  text-align: left;
+}
+
+.tooltip .mono {
+  margin-left: auto;
+  padding-left: 12px;
+}
+
+.tooltip div {
+  display: flex;
+}
+
+.tooltip-title {
+  color: var(--ash);
+}
+
+.time-lists {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 64px;
+  margin-top: 72px;
+}
+
+.time-lists h2 {
+  margin: 0 0 12px;
+}
+
+.rank {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.rank-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 64px;
+  gap: 16px;
+  align-items: center;
+  min-height: 36px;
+  font-size: 14px;
+}
+
+.rank-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.rank-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rank-bar-wrap {
+  display: block;
+}
+
+.rank-bar {
+  display: block;
+  height: 6px;
+  border-radius: 0 4px 4px 0;
+}
+
+.rank-value {
+  text-align: right;
+  font-size: 13px;
+}
+
+.tag-pill {
+  flex: none;
+  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  color: var(--rose);
+  box-shadow: inset 0 0 0 1px rgba(255, 107, 138, 0.35);
+}
+
+.empty {
+  margin: 0;
+}
+
+/* Settings: section list on the left, one centered column. */
+.settings-layout {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 640px);
+  gap: 64px;
+  margin-top: 40px;
+}
+
+.settings-nav {
+  position: sticky;
+  top: 32px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.settings-nav a {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--ash);
+}
+
+.settings-nav a:hover {
+  color: var(--paper);
+  background: var(--graphite);
+}
+
+.group {
+  margin-bottom: 48px;
+  scroll-margin-top: 32px;
+}
+
+.group-title {
+  margin: 0 0 4px;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.group-desc {
+  margin: 0 0 16px;
+  color: var(--ash);
+  font-size: 14px;
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.row-title {
+  font-weight: 500;
+}
+
+.row-desc {
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.row-control {
+  flex: none;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chips.center {
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.stepper-value {
+  min-width: 64px;
+  text-align: center;
+  font-size: 15px;
+}
+
+.stepper-unit {
+  margin-left: 4px;
+  font-size: 12px;
+  color: var(--ash);
+}
+
+.stepper.big .stepper-value {
+  min-width: 160px;
+  font-size: 48px;
+  letter-spacing: -0.03em;
+}
+
+.stepper.big .icon-btn {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.banner {
+  margin: 0 0 32px;
+  padding: 12px 16px;
+  border-radius: var(--r-row);
+  background: var(--graphite);
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.savebar {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  max-width: calc(100vw - 48px);
+  padding: 10px 10px 10px 20px;
+  border-radius: 999px;
+  background: var(--graphite);
+  box-shadow: inset 0 0 0 1px var(--line), 0 16px 48px rgba(0, 0, 0, 0.6);
+}
+
+.savebar .pill {
+  height: 36px;
+}
+
+.savebar-hold {
+  width: 200px;
+  height: 36px;
+}
+
+.savebar .link {
+  margin-right: 10px;
+}
+
+.sitelist ul {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.site-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+
+.site-name {
+  font-weight: 500;
+}
+
+.site-row .icon-btn {
+  margin-left: auto;
+}
+
+.site-add {
+  display: flex;
+  gap: 8px;
+}
+
+.site-add .field {
+  flex: 1;
+}
+
+.site-add .pill {
+  height: 40px;
+}
+
+/* ---------- Ritual frame (setup) ---------- */
+.ritual {
+  min-height: 100vh;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 32px 48px 48px;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.ritual-back {
+  position: absolute;
+  top: 52px;
+  left: 48px;
+}
+
+.ritual-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 16px;
+  padding: 64px 0 32px;
+}
+
+.ritual-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.ritual-sub {
+  margin: 0 0 16px;
+  max-width: 520px;
+  color: var(--ash);
+}
+
+.ritual-foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+
+.pill-kbd {
+  margin-left: 4px;
+  box-shadow: inset 0 0 0 1px rgba(11, 11, 12, 0.2);
+  color: rgba(11, 11, 12, 0.55);
+}
+
+.pill:disabled .pill-kbd {
+  display: none;
+}
+
+.ritual-times {
+  display: flex;
+  gap: 24px;
+}
+
+.ritual-times label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.ritual-budget {
+  margin-top: 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.site-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: 100%;
+  max-width: 560px;
+}
+
+.site-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 18px 8px 14px;
+  border-radius: var(--r-card);
+  background: var(--graphite);
+  box-shadow: inset 0 0 0 1px transparent;
+  font-size: 13px;
+  color: var(--ash);
+  transition: box-shadow var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+.site-tile:hover {
+  color: var(--paper);
+}
+
+.site-tile.on {
+  color: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--paper);
+}
+
+.site-tile-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.ritual-body .site-add {
+  width: 100%;
+  max-width: 560px;
+  margin-top: 8px;
+}
+
+.pin-demo {
+  position: relative;
+  width: 320px;
+  height: 120px;
+  margin: 8px 0;
+}
+
+.pin-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 40px;
+  border-radius: var(--r-row);
+  background: var(--graphite);
+}
+
+.pin-icon {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: var(--paper);
+  box-shadow: 0 0 0 1px var(--daylight);
+}
+
+.pin-menu {
+  position: absolute;
+  top: 48px;
+  right: 0;
+  width: 220px;
+  padding: 8px;
+  border-radius: var(--r-row);
+  background: var(--graphite);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.pin-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  text-align: left;
+}
+
+.pin-item svg {
+  margin-left: auto;
+}
+
+/* ---------- Narrow windows ---------- */
+@media (max-width: 860px) {
+  .shell { padding: 24px; }
+  .home-grid,
+  .time-lists { grid-template-columns: 1fr; gap: 48px; padding-top: 48px; }
+  .settings-layout { grid-template-columns: 1fr; gap: 24px; }
+  .settings-nav { position: static; flex-direction: row; flex-wrap: wrap; }
+  .site-grid { grid-template-columns: repeat(2, 1fr); }
+  .timer { font-size: 64px; }
+  .stage-back, .stage-dayline { left: 24px; right: 24px; }
+  .ritual { padding: 24px; }
+}

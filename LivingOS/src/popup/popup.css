@@ -1,0 +1,91 @@
+body {
+  width: 360px;
+}
+
+.small { font-size: 13px; }
+
+.popup {
+  padding: 16px;
+}
+
+.p-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+
+.p-title {
+  margin-top: 8px;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+.p-actions {
+  margin-top: 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.p-pill {
+  height: 36px;
+  flex: 1;
+}
+
+.p-block {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.p-meter {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.p-meter span {
+  display: block;
+  height: 100%;
+  background: var(--paper);
+  border-radius: 2px;
+}
+
+.p-meter span.over {
+  background: var(--rose);
+}
+
+.p-pass span:first-child {
+  flex: 1;
+}
+
+.p-added {
+  margin: 0;
+}
+
+.p-open {
+  margin-top: 16px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  border-radius: var(--r-row);
+  color: var(--ash);
+  font-size: 14px;
+  transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+
+.p-open:hover {
+  color: var(--paper);
+  background: var(--graphite);
+}

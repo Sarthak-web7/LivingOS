@@ -1,0 +1,342 @@
+/* LivingOS design tokens and shared pieces. Dark only.
+   Color carries meaning: Daylight = focus, Rose = distraction, Amber = a deadline within 48 h. */
+:root {
+  --ink: #0b0b0c;
+  --graphite: #151518;
+  --line: #26262b;
+  --paper: #ededed;
+  --ash: #8a8a93;
+  --daylight: #9dbdff;
+  --rose: #ff6b8a;
+  --amber: #e9b44c;
+
+  --sans: 'Geist Variable', system-ui, sans-serif;
+  --mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Mono', monospace;
+
+  --r-row: 10px;
+  --r-card: 16px;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fast: 160ms;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--paper);
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: 0;
+  padding: 0;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--daylight);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+::selection {
+  background: rgba(157, 189, 255, 0.3);
+}
+
+.mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+.label {
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ash);
+}
+
+.muted {
+  color: var(--ash);
+}
+
+.focus-c { color: var(--daylight); }
+.rose-c { color: var(--rose); }
+.amber-c { color: var(--amber); }
+
+/* The one primary action on a screen. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 24px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  transition: opacity var(--fast) var(--ease);
+  white-space: nowrap;
+}
+
+.pill:hover {
+  opacity: 0.88;
+}
+
+.pill:disabled {
+  background: var(--line);
+  color: var(--ash);
+  cursor: default;
+  opacity: 1;
+}
+
+.pill.wide {
+  width: 100%;
+  max-width: 360px;
+}
+
+.pill.quiet {
+  background: transparent;
+  color: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.pill.quiet:hover {
+  background: var(--graphite);
+  opacity: 1;
+}
+
+.link {
+  color: var(--ash);
+  font-size: 14px;
+  transition: color var(--fast) var(--ease);
+}
+
+.link:hover {
+  color: var(--paper);
+}
+
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--ash);
+  transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+
+.icon-btn:hover {
+  color: var(--paper);
+  background: var(--graphite);
+}
+
+.kbd {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ash);
+  padding: 1px 6px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--ash);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: color var(--fast) var(--ease), background var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+
+.chip:hover {
+  color: var(--paper);
+}
+
+.chip[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.chip:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.field {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-row);
+  background: var(--graphite);
+  border: 1px solid var(--line);
+  outline: none;
+  transition: border-color var(--fast) var(--ease);
+}
+
+.field:focus {
+  border-color: var(--ash);
+}
+
+.field::placeholder {
+  color: var(--ash);
+}
+
+/* ---------- The Day Line ---------- */
+.dayline {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ash);
+  font-variant-numeric: tabular-nums;
+}
+
+.dayline-track {
+  position: relative;
+  height: 18px;
+}
+
+.dayline-past,
+.dayline-future {
+  position: absolute;
+  top: 50%;
+  height: 0;
+}
+
+.dayline-past {
+  left: 0;
+  border-top: 2px solid var(--line);
+  transform: translateY(-1px);
+}
+
+.dayline-future {
+  right: 0;
+  border-top: 1px dashed var(--line);
+}
+
+.dayline-seg {
+  position: absolute;
+  top: 50%;
+  height: 4px;
+  transform: translateY(-2px);
+  border-radius: 2px;
+  background: var(--daylight);
+  min-width: 2px;
+}
+
+.dayline-tick {
+  position: absolute;
+  top: 50%;
+  height: 10px;
+  transform: translateY(-5px);
+  border-radius: 1px;
+  background: var(--rose);
+  min-width: 2px;
+}
+
+.dayline-now {
+  position: absolute;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--paper);
+  transform: translate(-50%, -50%);
+  box-shadow: 0 0 0 3px var(--ink);
+}
+
+/* ---------- Hold button ---------- */
+.hold {
+  position: relative;
+  overflow: hidden;
+  width: 100%;
+  max-width: 360px;
+  height: 48px;
+  border-radius: 999px;
+  background: var(--graphite);
+  box-shadow: inset 0 0 0 1px var(--line);
+  color: var(--paper);
+  font-size: 15px;
+  font-weight: 500;
+  user-select: none;
+  touch-action: none;
+}
+
+.hold-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.hold-fill {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.hold:disabled {
+  color: var(--ash);
+  cursor: default;
+}
+
+/* ---------- Ritual frame (setup, check-in) ---------- */
+.progress {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  gap: 6px;
+}
+
+.progress span {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+  transition: background 200ms var(--ease);
+}
+
+.progress span.on {
+  background: var(--paper);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}

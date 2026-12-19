@@ -1,0 +1,83 @@
+// Settings, with one rule that makes them binding:
+// changes that make the gate stricter apply now; changes that loosen it wait until tomorrow.
+import { addDays, dayKey } from './dates.js'
+
+export const BOSS_LEVELS = ['standard', 'hard', 'brutal']
+
+export const DEFAULT_SETTINGS = {
+  setupDone: false,
+  dayStart: '08:00',
+  dayEnd: '22:00',
+  budgetMin: 60,
+  sites: ['youtube.com', 'instagram.com'],
+  passLengths: [5, 10, 15, 30],
+  waitSec: 180,
+  holdSec: 5,
+  attempts: 3,
+  bossLevel: 'standard',
+}
+
+const PASS_OPTIONS = [5, 10, 15, 20, 30, 45, 60]
+export { PASS_OPTIONS }
+
+function withDefaults(s) {
+  return { ...DEFAULT_SETTINGS, ...(s || {}) }
+}
+
+// Reads the settings in force today. A pending loosening whose day has come is applied here.
+export async function getSettings() {
+  const { settings, pending } = await chrome.storage.local.get(['settings', 'pending'])
+  if (pending && pending.from <= dayKey()) {
+    const next = withDefaults(pending.settings)
+    await chrome.storage.local.set({ settings: next, pending: null })
+    return next
+  }
+  return withDefaults(settings)
+}
+
+const level = (s) => BOSS_LEVELS.indexOf(s.bossLevel)
+
+// What would change if `next` replaced `cur`, split into what may apply now.
+export function splitChange(cur, next) {
+  const removedSites = cur.sites.filter((d) => !next.sites.includes(d))
+  const addedLengths = next.passLengths.filter((m) => !cur.passLengths.includes(m))
+  const keptLengths = cur.passLengths.filter((m) => next.passLengths.includes(m))
+
+  const now = {
+    ...next,
+    sites: [...next.sites, ...removedSites],
+    budgetMin: Math.min(cur.budgetMin, next.budgetMin),
+    passLengths: keptLengths.length ? keptLengths : cur.passLengths,
+    waitSec: Math.max(cur.waitSec, next.waitSec),
+    holdSec: Math.max(cur.holdSec, next.holdSec),
+    attempts: Math.min(cur.attempts, next.attempts),
+    bossLevel: BOSS_LEVELS[Math.max(level(cur), level(next))],
+  }
+
+  const loosened = []
+  if (removedSites.length) loosened.push(`${removedSites.join(', ')} off the list`)
+  if (next.budgetMin > cur.budgetMin) loosened.push(`budget ${next.budgetMin} min`)
+  if (addedLengths.length) loosened.push(`${addedLengths.join(', ')} min passes`)
+  if (next.waitSec < cur.waitSec) loosened.push(`wait ${next.waitSec / 60} min`)
+  if (next.holdSec < cur.holdSec) loosened.push(`hold ${next.holdSec} s`)
+  if (next.attempts > cur.attempts) loosened.push(`${next.attempts} attempts`)
+  if (level(next) < level(cur)) loosened.push(`${next.bossLevel} bosses`)
+
+  return { now, loosened }
+}
+
+// Saves `next`. Returns the list of loosening changes that were deferred to tomorrow.
+export async function saveSettings(next) {
+  const cur = await getSettings()
+  next = withDefaults(next)
+  if (!cur.setupDone) {
+    await chrome.storage.local.set({ settings: next, pending: null })
+    return []
+  }
+  const { now, loosened } = splitChange(cur, next)
+  await chrome.storage.local.set({
+    settings: now,
+    pending: loosened.length ? { from: addDays(dayKey(), 1), settings: next } : null,
+  })
+  return loosened
+}
