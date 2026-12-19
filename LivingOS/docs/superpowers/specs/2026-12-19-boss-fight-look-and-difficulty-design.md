@@ -1,6 +1,6 @@
 # Boss fight: Metroidvania look and real difficulty
 
-Date: 2026-12-19. Status: waiting for approval.
+Date: 2026-12-19. Status: approved. The user said "implement the boss fight improvements you made and make it final" after seeing the pixel-art and sound mockup (2026-12-19).
 Scope: the gate's boss fight (screen G4 in `docs/design/livingos-screen-plan.md`). The card before the fight, the attempt rules and the verdict screens stay as they are.
 
 ## Why
@@ -11,7 +11,9 @@ When you open a distracting site, the gate offers two ways in: wait 3 minutes, o
 
 - Everything is made in code. No image files, no AI-generated art, no asset packs.
 - The look is a stylized 2D Metroidvania: "not extremely realistic but appealing to the eye". The characters animate like Hollow Knight. The environment takes its mood from Nine Sols: an ancient temple fused with old machines.
-- The combat is dodge and hit, as in Hollow Knight. There is no deflect or parry.
+- The combat is dodge and hit, as in Hollow Knight. There is no deflect or parry. (While asking for sound the user mentioned "the parrying"; asked whether to add one, they answered "Ok then implement", so it stays out. Cutting a talisman out of the air makes a bright metallic "ting", which is the closest thing.)
+- Pixel art that looks hand-made, at the **Fine** size: the 960 × 540 world is drawn as 640 × 360 art pixels (one art pixel = 1.5 world units). The user picked Fine from Chunky, Medium and Fine.
+- Full sound design: background music, slashes, hits, every attack's warning, and the shrine's ambience. All of it is synthesized in code (my call: Web Audio, no files).
 - It is hard. You can beat it, but most of the time it is better to wait the 3 minutes or go back to work.
 
 ## Goals
@@ -26,7 +28,6 @@ When you open a distracting site, the gate offers two ways in: wait 3 minutes, o
 
 - Deflect, parry, healing, items or a skill tree.
 - More than one boss, or any exploration or levels.
-- Music. The synthesized sound cues stay and may get better sounds.
 - Touch or controller support. Keyboard and mouse only, as now.
 - Changing the gate flow: the 3 attempts per visit, the wait reset after a loss, and the verdict screens are unchanged.
 
@@ -52,7 +53,7 @@ When you open a distracting site, the gate offers two ways in: wait 3 minutes, o
 
 1. **Live skeleton (picked, my call; the user handed over the how).** Each character is built from parts on a skeleton. An animation is a set of key poses, and the code moves the parts between them every frame with snappy timing. Cloth swings with movement. This is smooth, small and easy to tune. The risk is that it looks like a puppet. That is handled with strong key poses, held anticipation and smear shapes on fast moves.
 2. **Sprite sheets drawn once at load.** This uses the same skeleton, but each frame is drawn once and then flipped through. It gives a stepped, hand-animated look, but loses the cloth physics and the smooth blending, and a large boss takes a lot of memory.
-3. **Pixel-art grids.** Dropped: neither reference game is pixel art.
+3. **Pixel-art grids.** First dropped because neither reference game is pixel art; then the user asked for pixel art that looks hand-made. The final approach combines 1 and 3: the live skeleton is drawn smooth into a small offscreen canvas, then turned into pixel art (palette snap, hard edges, 1-pixel dark outline, moonlit top edge) and redrawn only about 8 to 24 times a second, so poses hold and jump like drawn frames. Drawing every frame by hand would look slightly more hand-made but would make tuning attacks slow.
 
 Either way, the still parts of the scenery are drawn once into offscreen canvases at load, and the moving parts are drawn live.
 
@@ -89,14 +90,14 @@ The background is darker and less saturated than the play plane, so the player, 
 
 ### The player: the Wanderer
 
-A small hooded figure about 46 px tall:
+A small hooded figure about 43 art pixels (64 world units) tall:
 
 - a dark cloak
 - a pale mask with one Daylight-blue eye
 - a long scarf tinted Daylight that trails behind as a physics chain
 - a slim straight blade
 
-The silhouette must be readable at that size, with the facing direction clear from the mask and scarf. The hitbox stays at about 18×30, smaller than the art, as is usual in the genre.
+The silhouette must be readable at that size, with the facing direction clear from the mask and scarf. The hitbox is about 20 × 44 world units: the body without the hood's tip or the cloak's flare, smaller than the art, as is usual in the genre.
 
 | Animation | What it shows |
 |---|---|
@@ -112,7 +113,7 @@ The silhouette must be readable at that size, with the facing direction clear fr
 
 ### The boss: the Warden
 
-A temple guardian automaton about 150 px tall including its halo. Its name still comes from your task ("The Lab Report, First of Its Name"); the art is the same for every task. It has:
+A temple guardian automaton about 120 art pixels (180 world units) tall including its halo. Its name still comes from your task ("The Lab Report, First of Its Name"); the art is the same for every task. It has:
 
 - a broad bronze-and-stone body with an armored, robe-like skirt
 - a slit mask
@@ -150,10 +151,10 @@ A temple guardian automaton about 150 px tall including its halo. Its name still
 - After a hit, the player is invulnerable for 1.1 s.
 - The roar pushes the player back but does no damage.
 
-**Numbers.** Boss health is about 30 slashes at standard difficulty and scales with difficulty. The time limit stays at 150 s.
+**Numbers.** Boss health is about 40 slashes at standard difficulty and scales with difficulty (raised from 30 in tuning, so that wins take 60–110 s while you can hit at any time). The time limit stays at 150 s. Within reach, the Warden doesn't stand idle: its next attack comes sooner.
 
 **Tuning targets.** Bots are a proxy; the user's playtest is the real check.
-- A *reactive bot* sees an attack the moment its tell starts and responds after 220 ms with the known answer, executed cleanly. It attacks in openings. It should win 20–40% at standard on the first pass of the day, and less on hard.
+- A *reactive bot* sees the arena 220 ms late and answers each attack with the known answer. It attacks in openings. With a person's spread (a reaction of 180–300 ms per attack and about 50 ms of error on each timed jump or dash) it should win 20–40% at standard on the first pass of the day, and less on hard. The same bot with flawless timing is printed as a reference line; fairness is pinned by the tests (every attack warns at least 0.35 s).
 - The current *sloppy bot* should win 2% or less.
 - The reactive bot's wins should take 60–110 s.
 
@@ -179,27 +180,42 @@ A temple guardian automaton about 150 px tall including its halo. Its name still
   - top right: the time left
   - the controls hint for the first few seconds, as now
 
+### Pixel art (approved in the mockup)
+
+- **Resolution.** Everything is drawn at 640 × 360 art pixels and blown up with no smoothing. The canvas is scaled by a whole number when that fills at least 80% of the window, so every art pixel is the same size; otherwise it fits the window.
+- **Palette.** About 70 fixed colours in ramps (night, far range, haze, stone, cloak, bronze, lacquer, paper, bone, and the glowing amber, Daylight, Rose and teal). Every pixel snaps to the nearest one. Glowing ramps never get a dark outline.
+- **Characters.** Each character is drawn smooth into its own small canvas, then cleaned up: hard edges, palette colours, a lighter top edge where the moon catches it, a darker underside and a 1-pixel dark outline. The Wanderer's mask, eyes and the Warden's core are placed by hand after that. Sizes: the Wanderer is about 43 art pixels tall, the Warden about 120.
+- **Drawn-frame timing.** A character's drawing is redone only when its frame key changes: idle at about 8 a second, actions at 12, fast moves (slash, lunge, sweep) at 20 to 24. Between those it holds, like hand-drawn frames.
+- **Effects.** Soft effects (dust, steam, rings) dissolve in a 4 × 4 ordered-dither pattern instead of turning see-through. Hard effects (sparks, debris) keep crisp edges. Light is added last in a few hard bands.
+- **Text.** The HUD and the intro card use a hand-set 5 × 7 pixel font.
+
+### Sound (approved in the mockup)
+
+- **Music.** Fight music in Chinese-style instruments: guqin and pipa plucks, an erhu-like bowed lead, taiko and gongs, plus clockwork ticks from the gate machine. Phase I is drums and a plucked figure (92 BPM); Phase II adds a bass line and the erhu (100 BPM); Phase III is the full melody, fast tremolo and gongs (112 BPM). A phase change lands on the next bar with a drum fill.
+- **Other music.** A quiet waiting-room version plays during the 3-minute wait. Short stings play for the intro card, a win and a loss. A loss muffles the music as it fades.
+- **Effects.** Your moves (steps, jump, land, dash, three alternating slash sounds, a heavy hit, cutting a talisman, hurt with a short music muffle, defeat) and the boss's (steps, breath, a distinct warning sound for every attack, each attack's impact, roar, armour cracking, defeat). Sounds are panned by their x position in the arena.
+- **Ambience.** Wind, crackling lanterns, fluttering talismans, a distant bell and a click each time the gate ring turns a notch.
+- **Levels.** Nothing clips. Music sits under the effects; warning sounds are louder than the music.
+- **Control.** Sound is on by default. The wait screen has a quiet on/off control, and M toggles it in the fight. The choice is remembered. Audio starts only after a click or key press, as browsers require; on the gate that's the "I still want in" click.
+
 ### Rendering and performance
 
-- The backing store is capped at 2560×1440 physical pixels to keep drawing cost bounded on large screens.
-- Static layers are drawn into offscreen canvases at load. Particles are pooled, with a cap of about 400.
+- The canvas is 640 × 360, so the drawing cost doesn't grow with the screen size.
+- Static layers are drawn into offscreen canvases at load. Particles are capped at about 400.
 - Target: an average draw of 6 ms or less at 1920×1080 in Chromium on this machine.
-- The logic records events (hit, land, hurt, roar and so on) in the game state. The renderer turns them into effects. Logic never depends on drawing, so the simulation runs without a canvas.
+- The logic records events (hit, land, hurt, roar and so on) in the game state. The renderer and the sound turn them into effects. Logic never depends on drawing, so the simulation runs without a canvas.
 
 ### Code layout
 
-- `src/boss/game.js` holds the pure logic: state, player, boss AI, attacks, hazards, events and `difficultyFor`. It replaces the logic half of `engine.js`.
-- `src/boss/art/` holds:
-  - `palette.js`
-  - `rig.js`: poses, easing and chain physics
-  - `world.js`
-  - `wanderer.js`
-  - `warden.js`
-  - `hazards.js`
-  - `fx.js`
-  - `hud.js`
-  - `renderer.js`, which ties them together
-- `BossFight.jsx` wires logic and renderer. `BossSlot.jsx` updates only its import of `difficultyFor`.
+- `src/boss/game.js` holds the pure logic: state, player, boss AI, attacks, hazards, events and `difficultyFor`. It replaces `engine.js`.
+- `src/boss/art/` holds the pixel art, ported from the mockup:
+  - `pixel.js`: palette, pixel passes, sprite slots and pixel drawing
+  - `rig.js`: poses, easing, the scarf chain and particles
+  - `wanderer.js`, `warden.js`, `hazards.js`
+  - `world.js`, `font.js`, `hud.js`
+  - `renderer.js`, which turns the game state into a frame
+- `src/boss/sound.js` holds the sound engine, ported from the mockup, used by both the fight and the wait screen.
+- `BossFight.jsx` wires logic, renderer and sound. `BossSlot.jsx` updates only its import of `difficultyFor`.
 - `scripts/boss-sim.mjs` runs both bots and prints win rates and fight lengths (`node scripts/boss-sim.mjs`). It is kept in the repo for later tuning.
 
 ### Verification

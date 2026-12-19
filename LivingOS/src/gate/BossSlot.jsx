@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { BossFight } from '../boss/BossFight.jsx'
-import { difficultyFor } from '../boss/engine.js'
+import { difficultyFor } from '../boss/game.js'
 import { clock, plural } from '../shared/format.js'
 import { send } from '../shared/store.js'
 import { HoldButton } from '../ui/HoldButton.jsx'

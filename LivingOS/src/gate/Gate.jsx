@@ -8,6 +8,8 @@ import { DayLine } from '../ui/DayLine.jsx'
 import { Favicon } from '../ui/Favicon.jsx'
 import { useData, useNow } from '../ui/hooks.js'
 import { bossName, bossTaunt } from '../boss/names.js'
+import { readSoundPref, writeSoundPref } from '../boss/cues.js'
+import { getSound } from '../boss/sound.js'
 import { BossSlot } from './BossSlot.jsx'
 
 // The page a listed site is swapped for: gate.html?state=…#<the URL you were opening>
@@ -176,14 +178,58 @@ function Earn(props) {
   const [error, setError] = useState('')
   const wait = useWait(settings.waitSec)
   const [fighting, setFighting] = useState(false)
+  const [soundOn, setSoundOn] = useState(null)
+  const fightingRef = useRef(false)
   const restartWait = wait.restart
   const onFightChange = useCallback(
     (f) => {
       setFighting(f)
-      if (!f) restartWait()
+      fightingRef.current = f
+      const sound = getSound()
+      if (f) {
+        sound.setMusic('fight', 1)
+        sound.intro()
+      } else {
+        restartWait()
+        if (!document.hidden) sound.setMusic('wait')
+        readSoundPref().then(setSoundOn) // M may have changed it during the fight
+      }
     },
     [restartWait],
   )
+
+  // The waiting-room music, unless sound is off. Hidden page: quiet. Leaving: all off.
+  useEffect(() => {
+    const sound = getSound()
+    let live = true
+    readSoundPref().then((on) => {
+      if (!live) return
+      setSoundOn(on)
+      if (on) sound.turnOn()
+      sound.setMusic('wait')
+    })
+    const onVisibility = () => {
+      if (document.hidden) sound.setMusic('off')
+      else if (!fightingRef.current) sound.setMusic('wait')
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      live = false
+      document.removeEventListener('visibilitychange', onVisibility)
+      sound.turnOff()
+    }
+  }, [])
+
+  function toggleSound() {
+    const on = !soundOn
+    const sound = getSound()
+    setSoundOn(on)
+    writeSoundPref(on)
+    if (on) {
+      sound.turnOn()
+      sound.setMusic('wait')
+    } else sound.turnOff()
+  }
   const minutesRef = useRef(minutes)
   minutesRef.current = minutes
   const onWin = useCallback(() => open('boss'), []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -244,6 +290,11 @@ function Earn(props) {
               </p>
               <p className="small muted">Leaving this tab restarts the wait at {clock(settings.waitSec)}.</p>
             </>
+          )}
+          {soundOn !== null && (
+            <button className="link small gate-sound" aria-pressed={soundOn} onClick={toggleSound}>
+              Sound {soundOn ? 'on' : 'off'}
+            </button>
           )}
           {error && <p className="small rose-c">{error}</p>}
           <button className="link" onClick={goBack}>{backLabel}</button>

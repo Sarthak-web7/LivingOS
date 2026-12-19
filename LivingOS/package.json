@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite build --watch --mode development",
     "build": "vite build",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "test": "node --test \"src/**/*.test.js\""
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.1",

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react'
-import { createGame, H, W } from './engine.js'
-import { createSound } from './sound.js'
+import { createRenderer } from './art/renderer.js'
+import { playCues, writeSoundPref } from './cues.js'
+import { createGame } from './game.js'
+import { getSound } from './sound.js'
 
 const KEYS = {
   ArrowLeft: 'left', KeyA: 'left',
@@ -20,10 +22,10 @@ export function BossFight({ difficulty, name, onEnd }) {
 
   useEffect(() => {
     const el = canvas.current
-    const ctx = el.getContext('2d')
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const sound = createSound()
-    const game = createGame({ difficulty, reducedMotion, sound })
+    const game = createGame({ difficulty })
+    const renderer = createRenderer(el, { reducedMotion })
+    const sound = getSound()
     // Test builds only (vite build --mode test): lets the browser tests reach the game state.
     if (import.meta.env.MODE === 'test') window.__livingosBoss = game
     const held = new Set()
@@ -31,7 +33,6 @@ export function BossFight({ difficulty, name, onEnd }) {
     let frame = 0
     let last = 0
     let acc = 0
-    let view = { scale: 1, x: 0, y: 0, dpr: 1 }
 
     const finish = (result) => {
       if (ended.current) return
@@ -39,20 +40,13 @@ export function BossFight({ difficulty, name, onEnd }) {
       onEnd(result)
     }
 
-    function resize() {
-      const dpr = devicePixelRatio || 1
-      const w = innerWidth
-      const h = innerHeight
-      el.width = Math.round(w * dpr)
-      el.height = Math.round(h * dpr)
-      const scale = Math.min(w / W, h / H)
-      view = { scale, x: (w - W * scale) / 2, y: (h - H * scale) / 2, dpr }
-    }
+    const resize = () => renderer.sizeTo(innerWidth, innerHeight, devicePixelRatio || 1)
 
     function loop(t) {
       const dt = last ? Math.min((t - last) / 1000, 0.1) : 0
       last = t
       acc += dt
+      const events = []
       while (acc >= STEP) {
         game.step(STEP, {
           left: held.has('left'),
@@ -66,19 +60,25 @@ export function BossFight({ difficulty, name, onEnd }) {
         })
         pressed.clear()
         acc -= STEP
+        for (const e of game.drainEvents()) events.push(e)
       }
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.fillStyle = '#0B0B0C'
-      ctx.fillRect(0, 0, el.width, el.height)
-      ctx.setTransform(view.dpr * view.scale, 0, 0, view.dpr * view.scale, view.x * view.dpr, view.y * view.dpr)
-      game.render(ctx, { name })
+      playCues(sound, events, game.state)
+      renderer.draw(game.state, events, dt, { name })
 
+      // Hold on the last frames (the Warden breaking apart, or you falling), then the verdict.
       const over = game.state.over
-      if (over && game.state.ending > (over.won ? 0.2 : 0.7)) return finish(over)
+      if (over && game.state.ending > (over.won ? 1.2 : 1.4)) return finish(over)
       frame = requestAnimationFrame(loop)
     }
 
     const down = (e) => {
+      if (e.code === 'KeyM' && !e.repeat) {
+        const on = !sound.on
+        if (on) sound.turnOn()
+        else sound.turnOff()
+        writeSoundPref(on)
+        return
+      }
       const action = KEYS[e.code]
       if (!action) return
       e.preventDefault()
@@ -117,11 +117,17 @@ export function BossFight({ difficulty, name, onEnd }) {
       removeEventListener('blur', blur)
       document.removeEventListener('visibilitychange', hidden)
       el.removeEventListener('pointerdown', click)
-      sound.close()
     }
     // The fight is set up once per attempt.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  return <canvas ref={canvas} className="boss-canvas" tabIndex={-1} aria-label={`Boss fight against ${name}. Arrow keys or A and D to move, Space to jump, J to attack, Shift to dash.`} />
+  return (
+    <canvas
+      ref={canvas}
+      className="boss-canvas"
+      tabIndex={-1}
+      aria-label={`Boss fight against ${name}. Arrow keys or A and D to move, Space to jump, J to attack, Shift to dash, M for sound.`}
+    />
+  )
 }

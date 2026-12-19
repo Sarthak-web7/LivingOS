@@ -156,13 +156,15 @@
   position: fixed;
   inset: 0;
   z-index: 5;
+  display: grid;
+  place-items: center;
   background: var(--ink);
 }
 
+/* Sized in whole art pixels by the renderer (fitCanvas); kept crisp when scaled. */
 .boss-canvas {
   display: block;
-  width: 100vw;
-  height: 100vh;
+  image-rendering: pixelated;
   outline: none;
   cursor: crosshair;
 }

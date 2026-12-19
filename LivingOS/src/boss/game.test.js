@@ -1,0 +1,222 @@
+// Rules and fairness of the boss fight. Run with: npm test
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { createGame, difficultyFor, FLOOR, INTRO, TIME_LIMIT } from './game.js'
+
+const STEP = 1 / 120
+const NONE = {}
+
+// A repeatable random source, so a failure can be replayed.
+function seeded(seed = 7) {
+  let s = seed >>> 0
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0
+    return s / 4294967296
+  }
+}
+
+const make = (o = {}) => createGame({ rng: seeded(o.seed), ...o })
+
+// Steps for `seconds`, calling `each(game)` before every step. Returns every event seen.
+function run(game, seconds, input = NONE, each) {
+  const seen = []
+  for (let i = 0; i < Math.round(seconds / STEP); i++) {
+    if (each) each(game)
+    game.step(STEP, typeof input === 'function' ? input(game) : input)
+    for (const e of game.drainEvents()) seen.push({ ...e, at: game.state.time })
+  }
+  return seen
+}
+
+// Past the intro card, with the boss told to stand still.
+function ready(o) {
+  const game = make(o)
+  run(game, INTRO + 0.05)
+  game.state.boss.timer = 999
+  return game
+}
+
+// Puts the player just left of the boss, facing it, and swings once.
+function hitBoss(game) {
+  const { player: p, boss: b } = game.state
+  p.x = b.x - 60
+  p.y = FLOOR
+  p.face = 1
+  p.inv = 5
+  game.step(STEP, { attackPressed: true })
+  run(game, 0.2)
+}
+
+test('intro holds the clock and the boss', () => {
+  const game = make()
+  run(game, 1.5)
+  assert.equal(game.state.t, 0)
+  assert.equal(game.state.boss.mode, 'intro')
+  const seen = run(game, 0.2)
+  assert.ok(game.state.t > 0)
+  assert.ok(seen.some((e) => e.type === 'introEnd'))
+})
+
+test('phases change at 65% and 30% health', () => {
+  const game = ready()
+  const b = game.state.boss
+  b.hp = Math.floor(0.65 * b.maxHp) + 1
+  hitBoss(game)
+  assert.equal(b.phase, 2)
+  assert.equal(b.mode, 'roar')
+  while (b.mode === 'roar') run(game, STEP)
+  b.timer = 999
+  b.hp = Math.floor(0.3 * b.maxHp) + 1
+  hitBoss(game)
+  assert.equal(b.phase, 3)
+  assert.equal(b.mode, 'roar')
+})
+
+test('the roar pushes you back without damage', () => {
+  const game = ready()
+  const b = game.state.boss
+  const p = game.state.player
+  b.hp = Math.floor(0.65 * b.maxHp) + 1
+  hitBoss(game)
+  assert.equal(b.mode, 'roar')
+  p.x = b.x
+  p.inv = 0
+  while (b.mode === 'roar') run(game, STEP)
+  assert.equal(p.hp, 3)
+  assert.ok(Math.abs(p.x - b.x) >= 60, `only ${Math.abs(p.x - b.x)} away`)
+})
+
+test('you cannot be hurt again for 1.1 s after a hit', () => {
+  const game = ready()
+  const { player: p, boss: b } = game.state
+  const pin = () => {
+    p.x = b.x
+    p.y = FLOOR
+  }
+  run(game, STEP, NONE, pin)
+  assert.equal(p.hp, 2)
+  assert.equal(p.inv, 1.1)
+  run(game, 1.0, NONE, pin)
+  assert.equal(p.hp, 2)
+  run(game, 0.3, NONE, pin)
+  assert.equal(p.hp, 1)
+})
+
+// Where to stand so that each attack, left alone, would hit you.
+const DANGER = {
+  lunge: (b) => b.x - 220,
+  slam: (b) => b.x - 260,
+  volley: (b) => b.x - 300,
+  sweep: (b) => b.x - 120,
+  pillars: (b) => b.x - 330,
+  rain: (b) => b.x - 300,
+}
+
+for (const name of Object.keys(DANGER)) {
+  test(`${name} warns at least 0.35 s before it can hurt, at the hardest difficulty`, () => {
+    const game = ready({ difficulty: 2.2 })
+    const { player: p, boss: b } = game.state
+    b.phase = name === 'rain' ? 3 : name === 'pillars' ? 2 : 1
+    p.x = DANGER[name](b)
+    p.y = FLOOR
+    game.force(name)
+    const seen = run(game, 3)
+    const tell = seen.find((e) => e.type === 'tell' && e.attack === name)
+    const hurt = seen.find((e) => e.type === 'hurt')
+    assert.ok(tell, 'no tell event')
+    assert.ok(hurt, 'the attack never reached the danger spot')
+    assert.ok(hurt.at - tell.at >= 0.35 - 1e-9, `${name} hit ${(hurt.at - tell.at).toFixed(3)} s after its tell`)
+  })
+}
+
+test('the return lunge re-warns at least 0.35 s, at the hardest difficulty', () => {
+  const game = ready({ difficulty: 2.2 })
+  const { player: p, boss: b } = game.state
+  b.phase = 2
+  p.x = b.x - 200
+  p.inv = 99 // let the first leg pass through
+  game.force('lunge')
+  let again = null
+  let hurt = null
+  for (let i = 0; i < 600 && !hurt; i++) {
+    for (const e of run(game, STEP)) {
+      if (e.type === 'tell' && e.again) {
+        // Right in front of it as it turns: the tell is the only warning.
+        again = e
+        p.inv = 0
+        p.x = b.x + b.data.dir * 50
+      }
+      if (e.type === 'hurt') hurt = e
+    }
+  }
+  assert.ok(again, 'no second leg')
+  assert.ok(hurt, 'the second leg never came back through you')
+  assert.ok(hurt.at - again.at >= 0.35 - 1e-9, `hit ${(hurt.at - again.at).toFixed(3)} s after the second tell`)
+})
+
+test('the boss does not stand idle while you are within reach', () => {
+  const game = ready()
+  const { player: p, boss: b } = game.state
+  b.timer = 0.6
+  p.x = b.x - 70
+  p.inv = 5
+  const seen = run(game, 0.2)
+  assert.ok(seen.some((e) => e.type === 'tell'), 'the next attack starts within 0.2 s, not after the 0.6 s gap')
+
+  const far = ready()
+  far.state.boss.timer = 0.6
+  far.state.player.x = far.state.boss.x - 400
+  assert.ok(!run(far, 0.2).some((e) => e.type === 'tell'), 'from far away the gap is kept')
+})
+
+test('touching the boss hurts only while it is solid', () => {
+  for (const mode of ['intro', 'roar', 'dying']) {
+    const game = make()
+    if (mode !== 'intro') run(game, INTRO + 0.05)
+    const { player: p, boss: b } = game.state
+    if (mode !== 'intro') {
+      b.mode = mode
+      b.timer = 1
+    }
+    run(game, 0.4, NONE, () => {
+      p.x = b.x
+      p.y = FLOOR
+    })
+    assert.equal(p.hp, 3, `hurt during ${mode}`)
+  }
+})
+
+test('the fight ends at the time limit, and hitstop does not run the clock', () => {
+  const game = ready()
+  const s = game.state
+  s.hitstop = 0.5
+  const t0 = s.t
+  run(game, 0.25)
+  assert.equal(s.t, t0)
+  run(game, TIME_LIMIT + 1, NONE, () => (s.player.inv = 9))
+  assert.equal(s.over?.reason, 'time')
+  assert.equal(s.over.won, false)
+})
+
+test('the final blow wins even if a hazard reaches you on the same frame', () => {
+  const game = ready()
+  const s = game.state
+  s.boss.hp = 1
+  s.player.hp = 1
+  const p = s.player
+  p.x = s.boss.x - 60
+  p.y = FLOOR
+  p.face = 1
+  p.inv = 0
+  s.shots.push({ x: p.x, y: p.y - 20, vx: 0, vy: 0, r: 9, spin: 0 })
+  game.step(STEP, { attackPressed: true })
+  run(game, 3)
+  assert.equal(s.over?.won, true)
+  assert.equal(p.hp, 1)
+})
+
+test('difficultyFor keeps its values', () => {
+  assert.equal(difficultyFor({ minutes: 5, passNo: 1, level: 'standard' }), 1)
+  assert.ok(Math.abs(difficultyFor({ minutes: 30, passNo: 1, level: 'hard' }) - 1.49) < 1e-9)
+  assert.ok(Math.abs(difficultyFor({ minutes: 10, passNo: 3, level: 'standard' }) - 1.2) < 1e-9)
+})
