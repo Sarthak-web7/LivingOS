@@ -5,6 +5,7 @@ import { hm } from '../shared/format.js'
 import { greeting } from '../shared/ntp.js'
 import { ritualDue } from '../shared/ritual.js'
 import { nowAndNext } from '../shared/tasks.js'
+import { lookVars, normalizeLook, wallpaperChoice } from '../shared/wallpaper.js'
 import { go, useNow } from '../ui/hooks.js'
 import '../ui/events.css'
 import { CustomizePanel } from './Customize.jsx'
@@ -14,7 +15,9 @@ import { PlanNudge, TallyDialog } from './Rituals.jsx'
 import { Schedule } from './Schedule.jsx'
 import { SearchBox } from './Search.jsx'
 import { TaskDialog } from './TaskDialog.jsx'
+import { useWallpaperSrc, Wallpaper } from './Wallpaper.jsx'
 import './ntp.css'
+import './wallpaper.css'
 
 // The new tab: the search box first, like a browser's own, with today's focused and distracted
 // time beside it. Under it, today as a calendar (tasks are added by clicking an hour), and beside
@@ -24,13 +27,22 @@ export function Home({ data }) {
   const [dialog, setDialog] = useState(null) // { task } to edit, { initial } to add
   const [customizing, setCustomizing] = useState(false)
   const [ritual, setRitual] = useState(null) // 'plan' | 'tally'
+  const [preview, setPreview] = useState({}) // look changes while a slider is being dragged
   const search = useRef(null)
   const { settings, tasks, focus, today, ntp } = data
-  const closeCustomize = useCallback(() => setCustomizing(false), [])
+  const closeCustomize = useCallback(() => {
+    setCustomizing(false)
+    setPreview({})
+  }, [])
+  const previewLook = useCallback((patch) => setPreview((p) => (patch ? { ...p, ...patch } : {})), [])
   const closeRitual = useCallback(() => setRitual(null), [])
   const busy = Boolean(dialog || customizing || ritual)
   const due = ritualDue({ ritual: data.ritual, settings, tasks, now, today })
   const { now: current } = nowAndNext(tasks, focus, today)
+  const choice = wallpaperChoice(ntp.wallpaper)
+  const wall = useWallpaperSrc(choice, ntp.uploadedAt)
+  const walled = choice !== 'none' && !wall.missing
+  const look = { ...normalizeLook(ntp), ...preview }
 
   const add = (initial = {}) => setDialog({ initial })
   const side = ntp.sites || ntp.deadlines
@@ -67,7 +79,11 @@ export function Home({ data }) {
   }, [busy])
 
   return (
-    <div className="shell ntp">
+    <div
+      className={`shell ntp${walled ? ' walled' : ''}${walled && look.bend ? ' bend' : ''}`}
+      style={walled ? lookVars(look) : undefined}
+    >
+      {walled && <Wallpaper src={wall.src} />}
       <header className="top">
         <span className="top-date muted">{longDate(now)}</span>
         <nav className="top-nav">
@@ -105,7 +121,7 @@ export function Home({ data }) {
       </main>
 
       {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} focusId={focus?.taskId} onClose={() => setDialog(null)} />}
-      {customizing && <CustomizePanel ntp={ntp} onClose={closeCustomize} />}
+      {customizing && <CustomizePanel ntp={{ ...ntp, ...preview }} onClose={closeCustomize} onPreview={previewLook} />}
       {ritual === 'plan' && <PlanNudge data={data} onPlan={() => go('/plan')} onClose={closeRitual} />}
       {ritual === 'tally' && <TallyDialog data={data} onClose={closeRitual} />}
     </div>

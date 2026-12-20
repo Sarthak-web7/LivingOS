@@ -1,6 +1,7 @@
 // How the new tab looks: what shows around the search box, and where suggestions come from.
 // Kept apart from settings: these are looks, so they change right away (no "tomorrow" rule).
 import { pushRecent } from './omnibox.js'
+import { LOOK_DEFAULTS } from './wallpaper.js'
 
 export const NTP_DEFAULTS = {
   header: 'greeting', // greeting | clock | none
@@ -10,6 +11,10 @@ export const NTP_DEFAULTS = {
   googleSuggest: true,
   historySuggest: true,
   newTab: false,
+  // The photo behind the new tab ('none' | 'upload' | a built-in id) and how it and the glass look.
+  wallpaper: 'none',
+  uploadedAt: 0,
+  ...LOOK_DEFAULTS,
 }
 
 export function withNtpDefaults(ntp) {

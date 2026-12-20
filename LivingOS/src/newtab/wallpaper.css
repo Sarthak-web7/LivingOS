@@ -1,0 +1,265 @@
+/* The photo behind the new tab, and the glass the dashboard sits on while it's there.
+   Everything here hangs off .ntp.walled, so with no wallpaper the page is exactly as before.
+   The look comes in as variables on the shell: --wall-dim, --wall-blur, --glass-frost, --glass-tint. */
+
+/* ---------- The photo ---------- */
+/* The body paints its own dark background above anything behind it, so it steps aside. */
+body:has(.ntp.walled) {
+  background: transparent;
+}
+
+.wall {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Blurring softens the edges too, so the photo is drawn a little past the window to hide that. */
+.wall img {
+  position: absolute;
+  top: calc(var(--wall-blur, 0px) * -2);
+  left: calc(var(--wall-blur, 0px) * -2);
+  width: calc(100% + var(--wall-blur, 0px) * 4);
+  height: calc(100% + var(--wall-blur, 0px) * 4);
+  object-fit: cover;
+  filter: blur(var(--wall-blur, 0px));
+  opacity: 0;
+  transition: opacity 240ms var(--ease);
+}
+
+.wall img.ready {
+  opacity: 1;
+}
+
+/* Dim, plus a deeper band along the top where the date, icons and greeting sit straight on the
+   photo. The band follows Dim, so at 0 the photo shows untouched. */
+.wall::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, calc(var(--wall-dim, 0.3) * 2)) 0,
+      rgba(0, 0, 0, calc(var(--wall-dim, 0.3) * 1.2)) 90px,
+      rgba(0, 0, 0, 0) 260px
+    ),
+    rgba(0, 0, 0, var(--wall-dim, 0.3));
+}
+
+.wall-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wall img {
+    transition: none;
+  }
+}
+
+/* ---------- Glass ---------- */
+/* Frosted, tinted, a thin bright rim along the top like light catching the edge, a soft shadow. */
+.ntp.walled :is(.search-field, .daystats, .sched, .ntp-side) {
+  background: rgba(16, 16, 20, var(--glass-tint, 0.6));
+  backdrop-filter: blur(var(--glass-frost, 24px)) saturate(1.6);
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 16px 48px rgba(0, 0, 0, 0.28);
+}
+
+.ntp.walled.bend :is(.search-field, .daystats, .sched, .ntp-side) {
+  backdrop-filter: blur(var(--glass-frost, 24px)) saturate(1.6) url(#lg-bend);
+}
+
+.ntp.walled .search-field:hover,
+.ntp.walled .search:focus-within .search-field {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.26),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 20px 56px rgba(0, 0, 0, 0.36);
+}
+
+.ntp.walled .daystats {
+  padding: 14px 20px;
+  border-radius: 20px;
+}
+
+.ntp.walled .sched {
+  margin-bottom: 24px;
+  padding: 16px 16px 4px 14px;
+  border-radius: 20px;
+}
+
+.ntp.walled .ntp-side {
+  align-self: start;
+  max-height: calc(100% - 24px);
+  padding: 18px 18px 20px;
+  border-radius: 20px;
+}
+
+/* Stacked under the schedule, the panel grows with its deadlines: the cap is for side by side. */
+@media (max-width: 1000px) {
+  .ntp.walled .ntp-side {
+    max-height: none;
+  }
+}
+
+/* The open search reads like a solid menu, whatever is behind it. */
+.ntp.walled .search.open .search-field,
+.ntp.walled .search-drop {
+  background: rgba(24, 24, 27, 0.94);
+  backdrop-filter: blur(24px);
+}
+
+.ntp.walled .search.open .search-field {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+/* ---------- Text on the photo ---------- */
+/* Grey text and hour lines step up a little so they don't sink into the photo. */
+.ntp.walled :is(.top, .ntp-hello, .ntp-grid) {
+  --ash: #bebec7;
+}
+
+.ntp.walled .top-date {
+  color: #d6d6dc;
+}
+
+.ntp.walled .sched-hour {
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.ntp.walled .sched-hour.first {
+  border-top-color: transparent;
+}
+
+.ntp.walled .sched-scroll {
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.ntp.walled :is(.ntp-hello, .top-date) {
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.35);
+}
+
+.ntp.walled .top .icon-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* ---------- Customize → Background ---------- */
+/* While a photo is on, the panel's backdrop barely darkens, so changes can be judged as they happen. */
+.ntp.walled .sheet-backdrop {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.wall-tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.wall-tile {
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line);
+  font-size: 13px;
+  color: var(--ash);
+  transition: box-shadow var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+.wall-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wall-tile:hover {
+  color: var(--paper);
+  box-shadow: inset 0 0 0 1px #3a3a42;
+}
+
+.wall-tile[aria-pressed='true'] {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+
+.wall-tile.add {
+  background: transparent;
+  box-shadow: none;
+  border: 1px dashed #34343b;
+}
+
+.wall-tile.add:hover {
+  border-color: #4a4a52;
+}
+
+.wall-tile:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.wall-error {
+  margin: 10px 0 0;
+  font-size: 12px;
+  color: var(--rose);
+}
+
+.wall-slider {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  cursor: default;
+}
+
+.wall-slider-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.wall-slider-val {
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.wall-slider input[type='range'] {
+  appearance: none;
+  width: 100%;
+  height: 14px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.wall-slider input[type='range']::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(to right, var(--paper) var(--fill), var(--line) var(--fill));
+}
+
+.wall-slider input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -6px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+}
+
+.wall-reset {
+  display: block;
+  margin-top: 12px;
+}

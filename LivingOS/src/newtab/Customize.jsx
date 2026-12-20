@@ -1,9 +1,12 @@
 import { X } from 'lucide-react'
 import { useEffect } from 'react'
 import { NTP_DEFAULTS, saveNtp } from '../shared/ntp.js'
+import { Toggle } from '../ui/Toggle.jsx'
+import { WallpaperPicker } from './WallpaperPicker.jsx'
 
-// A side panel: what shows on the new tab, and where suggestions come from. Changes apply at once.
-export function CustomizePanel({ ntp, onClose }) {
+// A side panel: the background, what shows on the new tab, and where suggestions come from.
+// Changes apply at once; onPreview carries a slider's value while it's being dragged.
+export function CustomizePanel({ ntp, onClose, onPreview }) {
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose()
     addEventListener('keydown', onKey)
@@ -21,6 +24,8 @@ export function CustomizePanel({ ntp, onClose }) {
             <X size={16} strokeWidth={1.75} />
           </button>
         </header>
+
+        <WallpaperPicker ntp={ntp} onPreview={onPreview} />
 
         <p className="sheet-label">Above the search</p>
         <div className="segmented sheet-seg" role="tablist">
@@ -53,24 +58,16 @@ export function CustomizePanel({ ntp, onClose }) {
           <Toggle label="Open in a new tab" note="Alt+Enter does this for one search." on={ntp.newTab} onChange={set('newTab')} />
         </div>
 
-        <button className="link small sheet-reset" onClick={() => chrome.storage.local.set({ ntp: { ...NTP_DEFAULTS } })}>
+        <button
+          className="link small sheet-reset"
+          onClick={() => {
+            onPreview(null)
+            chrome.storage.local.set({ ntp: { ...NTP_DEFAULTS } })
+          }}
+        >
           Reset to default
         </button>
       </aside>
     </div>
-  )
-}
-
-function Toggle({ label, note, on, onChange }) {
-  return (
-    <label className="sheet-row">
-      <span className="sheet-row-text">
-        <span>{label}</span>
-        {note && <span className="sheet-row-note">{note}</span>}
-      </span>
-      <button type="button" role="switch" aria-checked={on} className="switch" onClick={() => onChange(!on)}>
-        <span />
-      </button>
-    </label>
   )
 }
