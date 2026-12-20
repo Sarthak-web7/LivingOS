@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 
 // A button you hold down for `seconds`. Letting go early drains it.
 // Works with the mouse, touch, and Space or Enter held on the keyboard.
-export function HoldButton({ seconds, onComplete, children, doneLabel, disabled, className = '' }) {
+export function HoldButton({ seconds, onComplete, children, doneLabel, disabled, icon = null, className = '' }) {
   const [progress, setProgress] = useState(0)
   const holding = useRef(false)
   const value = useRef(0)
@@ -71,8 +71,12 @@ export function HoldButton({ seconds, onComplete, children, doneLabel, disabled,
       onBlur={release}
       aria-label={typeof children === 'string' ? `${children}, hold for ${seconds} seconds` : undefined}
     >
-      <span className="hold-face">{label}</span>
+      <span className="hold-face">
+        {icon}
+        {label}
+      </span>
       <span className="hold-face hold-fill" style={{ clipPath: clip }} aria-hidden="true">
+        {icon}
         {label}
       </span>
     </button>

@@ -1,3 +1,4 @@
+import { Swords } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { BossFight } from '../boss/BossFight.jsx'
 import { difficultyFor } from '../boss/game.js'
@@ -76,7 +77,7 @@ export function BossSlot({ domain, minutes, passNo, settings, boss, leftMin, onF
     return (
       <div className="boss-stage boss-verdict" role="status">
         <h1 className="verdict-title">{why}</h1>
-        <p className="mono muted">{left > 0 ? `${plural(left, 'attempt')} left` : 'No attempts left. Only the wait.'}</p>
+        <p className="num muted">{left > 0 ? `${plural(left, 'attempt')} left` : 'No attempts left. Only the wait.'}</p>
       </div>
     )
   }
@@ -85,8 +86,8 @@ export function BossSlot({ domain, minutes, passNo, settings, boss, leftMin, onF
     return (
       <div className="boss-stage boss-verdict" role="status">
         <p className="verdict-pre">Earned.</p>
-        <h1 className="verdict-big mono">{capped} minutes</h1>
-        <p className="mono muted">
+        <h1 className="verdict-big num">{capped} minutes</h1>
+        <p className="num muted">
           Beaten in {clock(result.time)}
           {result.hitsTaken === 0 ? ' · no hits' : ` · hit ${plural(result.hitsTaken, 'time')}`}
         </p>
@@ -98,21 +99,25 @@ export function BossSlot({ domain, minutes, passNo, settings, boss, leftMin, onF
 
   return (
     <div className="boss-card">
-      <p className="boss-name">{boss.name}</p>
-      <p className="boss-taunt">“{boss.taunt}”</p>
       {left > 0 ? (
         <>
-          <HoldButton key={round} seconds={settings.holdSec} onComplete={start} className="boss-hold">
+          <HoldButton
+            key={round}
+            seconds={settings.holdSec}
+            onComplete={start}
+            className="boss-hold"
+            icon={<Swords size={18} strokeWidth={1.75} aria-hidden="true" />}
+          >
             Hold to fight
           </HoldButton>
-          <p className="boss-attempts mono" aria-label={`${left} of ${settings.attempts} attempts left`}>
+          <p className="boss-attempts num" aria-label={`${left} of ${settings.attempts} attempts left`}>
             {Array.from({ length: settings.attempts }, (_, i) => (
               <span key={i} className={i < left ? 'on' : ''} />
             ))}
           </p>
         </>
       ) : (
-        <p className="muted small">No attempts left this visit. Only the wait.</p>
+        <p className="muted small boss-none">No fights left. Wait it out.</p>
       )}
     </div>
   )

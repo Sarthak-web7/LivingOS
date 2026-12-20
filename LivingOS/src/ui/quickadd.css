@@ -49,7 +49,7 @@
 
 .quickadd-chips .chip {
   height: 24px;
-  font-family: var(--mono);
+  font-family: var(--num);
   font-size: 12px;
 }
 

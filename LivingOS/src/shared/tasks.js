@@ -1,9 +1,32 @@
 // Tasks live in chrome.storage.local under 'tasks'. Pages write them; the worker only reads.
-import { dayKey } from './dates.js'
+// A task is like a calendar event: a day, an optional start time (its block lasts `estimate`
+// minutes), a deadline, a priority (1 Top, 2 High, 3 Normal), the tally of days crossed out,
+// and your own touches: a colour (a key from colors.js) and notes.
+import { dayKey, hmToMin } from './dates.js'
+import { blockOf } from './plan.js'
+
+export const NORMAL = 3
+
+// Tasks saved before a field existed read as if they had its default.
+export function withTaskDefaults(task) {
+  return {
+    ...task,
+    done: Boolean(task.done),
+    estimate: task.estimate ?? null,
+    due: task.due ?? null,
+    tag: task.tag ?? null,
+    priority: task.priority ?? NORMAL,
+    start: task.start ?? null,
+    tally: task.tally ?? [],
+    tallyFrom: task.tallyFrom ?? null,
+    color: task.color ?? null,
+    notes: task.notes ?? null,
+  }
+}
 
 export async function getTasks() {
   const { tasks = [] } = await chrome.storage.local.get('tasks')
-  return tasks
+  return tasks.map(withTaskDefaults)
 }
 
 export async function updateTasks(change) {
@@ -21,6 +44,12 @@ export function newTask(fields) {
     day: dayKey(),
     due: null,
     tag: null,
+    priority: NORMAL,
+    start: null,
+    tally: [],
+    tallyFrom: null,
+    color: null,
+    notes: null,
     done: false,
     doneAt: null,
     createdAt: Date.now(),
@@ -47,11 +76,38 @@ export function setDone(id, done) {
   return patchTask(id, { done, doneAt: done ? Date.now() : null })
 }
 
+export function crossDay(id, key = dayKey()) {
+  return updateTasks((tasks) =>
+    tasks.map((t) => (t.id === id && !(t.tally ?? []).includes(key) ? { ...t, tally: [...(t.tally ?? []), key] } : t)),
+  )
+}
+
+// Open tasks first: those with a time, by time; then the rest, by priority and your order.
+function byPlan(a, b) {
+  if (Boolean(a.done) !== Boolean(b.done)) return Number(Boolean(a.done)) - Number(Boolean(b.done))
+  if (a.done) return a.order - b.order
+  const ta = a.start ? hmToMin(a.start) : Infinity
+  const tb = b.start ? hmToMin(b.start) : Infinity
+  if (ta !== tb) return ta - tb
+  return (a.priority ?? NORMAL) - (b.priority ?? NORMAL) || a.order - b.order
+}
+
 // Today's list: open tasks planned for today or earlier, plus what was finished today.
+// An open task left over from an earlier day keeps its place in the list but loses that day's time.
 export function todayTasks(tasks, today = dayKey()) {
   return tasks
+    .map(withTaskDefaults)
     .filter((t) => (t.done ? t.doneAt && dayKey(t.doneAt) === today : t.day && t.day <= today))
-    .sort((a, b) => Number(a.done) - Number(b.done) || a.order - b.order)
+    .map((t) => (!t.done && t.start && t.day < today ? { ...t, start: null } : t))
+    .sort(byPlan)
+}
+
+// Open tasks with a deadline: top priority first, then the nearest deadline.
+export function deadlineTasks(tasks) {
+  return tasks
+    .map(withTaskDefaults)
+    .filter((t) => !t.done && t.due)
+    .sort((a, b) => a.priority - b.priority || a.due.localeCompare(b.due) || a.order - b.order)
 }
 
 // Open tasks planned after today or not planned at all.
@@ -68,11 +124,20 @@ export function nextDeadline(tasks, today = dayKey()) {
     .sort((a, b) => a.due.localeCompare(b.due))[0] ?? null
 }
 
-// What to work on now: the task in focus, else the first open task today.
-export function nowAndNext(tasks, focus, today = dayKey()) {
+const minuteNow = () => {
+  const d = new Date()
+  return d.getHours() * 60 + d.getMinutes()
+}
+
+// What to work on now: the task in focus, else the block running at this minute, else the first open task today.
+export function nowAndNext(tasks, focus, today = dayKey(), nowMin = minuteNow()) {
   const open = todayTasks(tasks, today).filter((t) => !t.done)
   const focused = focus && tasks.find((t) => t.id === focus.taskId)
-  const now = focused ?? open[0] ?? null
+  const running = open.find((t) => {
+    const b = t.day === today && blockOf(t)
+    return b && b.start <= nowMin && nowMin < b.end
+  })
+  const now = (focused && withTaskDefaults(focused)) ?? running ?? open[0] ?? null
   const next = open.find((t) => t.id !== now?.id) ?? null
   return { now, next, open }
 }
@@ -107,6 +172,18 @@ export function parseQuickAdd(text, today = dayKey()) {
     return ' '
   })
 
+  rest = rest.replace(/\sat\s+(\d{1,2})(?::(\d{2}))?\s?(am|pm)?(?=\s)/i, (m, h, mm, ap) => {
+    const start = clockTime(Number(h), Number(mm ?? 0), ap?.toLowerCase(), mm !== undefined)
+    if (!start) return m
+    tokens.push({ kind: 'start', value: start, label: m.trim().toLowerCase() })
+    return ' '
+  })
+
+  rest = rest.replace(/\s[pP]([123])(?=\s)/, (m, p) => {
+    tokens.push({ kind: 'priority', value: Number(p), label: `p${p}` })
+    return ' '
+  })
+
   rest = rest.replace(/\s(\d+(?:\.\d+)?)\s?h(?:\s?(\d+)\s?m)?(?=\s)|\s(\d+)\s?m(?:in)?(?=\s)/i, (m, h, hm, mm) => {
     const minutes = h ? Math.round(Number(h) * 60 + Number(hm || 0)) : Number(mm)
     if (!minutes || minutes > 24 * 60) return m
@@ -132,6 +209,19 @@ export function parseQuickAdd(text, today = dayKey()) {
     if (t.kind === 'estimate') fields.estimate = t.value
     if (t.kind === 'day') fields.day = t.value
     if (t.kind === 'tag') fields.tag = t.value
+    if (t.kind === 'start') fields.start = t.value
+    if (t.kind === 'priority') fields.priority = t.value
   }
   return { fields, tokens }
+}
+
+// 3, 0, 'pm' -> '15:00'. A bare hour needs minutes ('at 15:30') or am/pm ('at 3pm'); anything else is null.
+function clockTime(h, m, ap, hasMinutes) {
+  if (!ap && !hasMinutes) return null
+  if (m > 59) return null
+  if (ap) {
+    if (h < 1 || h > 12) return null
+    h = (h % 12) + (ap === 'pm' ? 12 : 0)
+  } else if (h > 23) return null
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }

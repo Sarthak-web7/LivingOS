@@ -30,12 +30,12 @@ export function Popup() {
       <section className="p-now">
         <div className="p-row">
           <span className="label">Now</span>
-          <span className="mono muted small">{hm(now)}</span>
+          <span className="num muted small">{hm(now)}</span>
         </div>
         {task ? (
           <>
             <div className="p-title">{task.title}</div>
-            <div className="mono muted small">
+            <div className="num muted small">
               {inFocus
                 ? `${focus.runningSince ? 'Focusing' : 'Paused'} · ${clock(focusElapsed(focus, now))}`
                 : task.estimate
@@ -73,7 +73,7 @@ export function Popup() {
       <section className="p-block">
         <div className="p-row">
           <span className="muted">Distracted</span>
-          <span className={`mono ${share >= 0.5 ? 'rose-c' : ''}`}>
+          <span className={`num ${share >= 0.5 ? 'rose-c' : ''}`}>
             {usedMin} / {settings.budgetMin} min
           </span>
         </div>
@@ -83,7 +83,7 @@ export function Popup() {
         {live.map(([domain, p]) => (
           <div className="p-row p-pass" key={domain}>
             <span>{siteName(domain)} pass</span>
-            <span className="mono">{clock((p.end - now) / 1000)} left</span>
+            <span className="num">{clock((p.end - now) / 1000)} left</span>
             <button className="link small" onClick={() => send('pass:end', { domain })}>
               End
             </button>
@@ -91,7 +91,7 @@ export function Popup() {
         ))}
         <div className="p-row muted small">
           <span>Focused today</span>
-          <span className="mono">
+          <span className="num">
             {duration(day.segs.reduce((s, [a, b, k]) => (k === 'f' ? s + b - a : s), 0) + (focus?.runningSince ? (now - focus.runningSince) / 1000 : 0))}
           </span>
         </div>

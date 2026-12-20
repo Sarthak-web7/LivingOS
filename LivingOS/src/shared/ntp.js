@@ -1,0 +1,39 @@
+// How the new tab looks: what shows around the search box, and where suggestions come from.
+// Kept apart from settings: these are looks, so they change right away (no "tomorrow" rule).
+import { pushRecent } from './omnibox.js'
+
+export const NTP_DEFAULTS = {
+  header: 'greeting', // greeting | clock | none
+  plan: true, // under the search: today's schedule, top to bottom
+  deadlines: true, // beside the schedule: top-priority tallies, then the other deadlines
+  sites: true, // beside the search: focused and distracted time
+  googleSuggest: true,
+  historySuggest: true,
+  newTab: false,
+}
+
+export function withNtpDefaults(ntp) {
+  return { ...NTP_DEFAULTS, ...(ntp || {}) }
+}
+
+export async function saveNtp(patch) {
+  const { ntp } = await chrome.storage.local.get('ntp')
+  await chrome.storage.local.set({ ntp: { ...withNtpDefaults(ntp), ...patch } })
+}
+
+export async function rememberSearch(query) {
+  const { recentSearches = [] } = await chrome.storage.local.get('recentSearches')
+  await chrome.storage.local.set({ recentSearches: pushRecent(recentSearches, query) })
+}
+
+export async function forgetSearch(query) {
+  const { recentSearches = [] } = await chrome.storage.local.get('recentSearches')
+  await chrome.storage.local.set({ recentSearches: recentSearches.filter((q) => q !== query) })
+}
+
+export function greeting(now) {
+  const h = new Date(now).getHours()
+  if (h >= 5 && h < 12) return 'Good morning'
+  if (h >= 12 && h < 17) return 'Good afternoon'
+  return 'Good evening'
+}

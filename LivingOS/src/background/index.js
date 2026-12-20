@@ -1,6 +1,7 @@
 // LivingOS background worker: tracking, focus sessions, the gate.
 import * as focus from './focus.js'
 import * as gate from './gate.js'
+import * as nudge from './nudge.js'
 import { run } from './queue.js'
 import { setupIdle, sync } from './tracker.js'
 
@@ -20,10 +21,13 @@ chrome.alarms.onAlarm.addListener((alarm) => {
     run(sync, 'sync')
     run(focus.checkpoint, 'focus checkpoint')
     run(gate.sweep, 'pass sweep')
+    run(() => nudge.check(), 'nudge')
   } else if (gate.isPassAlarm(alarm.name)) {
     run(() => gate.endPass(gate.passAlarmDomain(alarm.name), 'expired'), 'pass end')
   }
 })
+
+chrome.notifications?.onClicked.addListener((id) => run(() => nudge.clicked(id), 'nudge click'))
 
 async function ensureCheckpoint() {
   const alarm = await chrome.alarms.get(CHECKPOINT)

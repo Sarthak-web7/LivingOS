@@ -8,7 +8,7 @@ export function Stepper({ value, onChange, step = 1, min = 0, max = Infinity, un
       <button className="icon-btn" onClick={() => set(value - step)} disabled={value <= min} aria-label={`Less ${label ?? ''}`}>
         <Minus size={big ? 20 : 14} strokeWidth={1.5} />
       </button>
-      <span className="stepper-value mono" aria-live="polite">
+      <span className="stepper-value num" aria-live="polite">
         {value}
         {unit && <span className="stepper-unit">{unit}</span>}
       </span>

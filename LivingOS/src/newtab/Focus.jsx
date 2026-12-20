@@ -39,10 +39,10 @@ export function Focus({ data }) {
       </a>
       <p className="label">{focus.runningSince ? 'Focus' : 'Paused'}</p>
       <h1 className="stage-title">{task.title}</h1>
-      <div className={`timer mono ${focus.runningSince ? '' : 'muted'}`} aria-live="off">
+      <div className={`timer num ${focus.runningSince ? '' : 'muted'}`} aria-live="off">
         {clock(elapsed)}
       </div>
-      <p className="mono muted stage-meta">
+      <p className="num muted stage-meta">
         Started {hm(focus.startedAt)}
         {task.estimate ? ` · estimate ${estimate(task.estimate)}` : ''}
         {endsAt && !over ? ` · until ${hm(endsAt)}` : ''}

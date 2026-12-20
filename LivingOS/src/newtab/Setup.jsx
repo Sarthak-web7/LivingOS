@@ -72,11 +72,11 @@ export function Setup({ data }) {
             <div className="ritual-times">
               <label>
                 <span className="label">Starts</span>
-                <input className="field mono" type="time" value={s.dayStart} onChange={(e) => set({ dayStart: e.target.value })} />
+                <input className="field num" type="time" value={s.dayStart} onChange={(e) => set({ dayStart: e.target.value })} />
               </label>
               <label>
                 <span className="label">Ends</span>
-                <input className="field mono" type="time" value={s.dayEnd} onChange={(e) => set({ dayEnd: e.target.value })} />
+                <input className="field num" type="time" value={s.dayEnd} onChange={(e) => set({ dayEnd: e.target.value })} />
               </label>
             </div>
             <div className="ritual-budget">
@@ -99,7 +99,7 @@ export function Setup({ data }) {
                 return (
                   <button
                     key={m}
-                    className="chip mono"
+                    className="chip num"
                     aria-pressed={on}
                     disabled={on && s.passLengths.length === 1}
                     onClick={() => set({ passLengths: on ? s.passLengths.filter((x) => x !== m) : [...s.passLengths, m].sort((a, b) => a - b) })}

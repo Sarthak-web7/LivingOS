@@ -1,0 +1,60 @@
+// The day plan: tasks with a start time become blocks on the day, as events do in a calendar.
+// Times are minutes after midnight. Imports nothing from tasks.js (tasks.js imports this).
+import { hmToMin } from './dates.js'
+
+export const SNAP = 15
+export const DEFAULT_BLOCK = 60
+export const DAY_MIN = 24 * 60
+
+export function snap(min) {
+  return Math.min(Math.max(Math.round(min / SNAP) * SNAP, 0), DAY_MIN)
+}
+
+// 615 -> '10:15'; 1440 -> '24:00'
+export function minLabel(min) {
+  const h = Math.floor(min / 60)
+  const m = Math.round(min % 60)
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+// Which of `n` equal columns across `width` pixels holds the point `x` (clamped to the ends).
+export function columnAt(x, width, n) {
+  if (n <= 1 || width <= 0) return 0
+  return Math.min(Math.max(Math.floor(x / (width / n)), 0), n - 1)
+}
+
+// { start, end } in minutes, or null for a task with no time. Blocks stop at midnight.
+export function blockOf(task) {
+  if (!task?.start) return null
+  const start = hmToMin(task.start)
+  return { start, end: Math.min(start + (task.estimate || DEFAULT_BLOCK), DAY_MIN) }
+}
+
+// The blocks on `day`, each with its column among the blocks it overlaps.
+export function layoutBlocks(tasks, day) {
+  const blocks = tasks
+    .filter((t) => t.day === day && t.start)
+    .map((task) => ({ task, ...blockOf(task), col: 0, cols: 1 }))
+    .sort((a, b) => a.start - b.start || b.end - a.end)
+
+  let cluster = []
+  let clusterEnd = -1
+  const close = () => {
+    const ends = []
+    for (const b of cluster) {
+      let col = ends.findIndex((end) => end <= b.start)
+      if (col < 0) col = ends.length
+      ends[col] = b.end
+      b.col = col
+    }
+    for (const b of cluster) b.cols = ends.length
+    cluster = []
+  }
+  for (const b of blocks) {
+    if (cluster.length && b.start >= clusterEnd) close()
+    cluster.push(b)
+    clusterEnd = cluster.length === 1 ? b.end : Math.max(clusterEnd, b.end)
+  }
+  close()
+  return blocks
+}

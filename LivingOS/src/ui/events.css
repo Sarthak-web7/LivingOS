@@ -1,0 +1,206 @@
+/* Tasks drawn as calendar events, on the new tab's schedule and in the planner.
+   A task's colour (or neutral ash) shows as a tint behind it and a bar down its left edge. */
+.evt {
+  --c: #8a8a93;
+  position: absolute;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 8px 5px 12px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c) 17%, #111114);
+  box-shadow: inset 3px 0 0 var(--c);
+  color: var(--paper);
+  font-size: 12.5px;
+  line-height: 1.3;
+  text-align: left;
+  transition: background var(--fast) var(--ease), box-shadow var(--fast) var(--ease), opacity var(--fast) var(--ease);
+}
+
+.evt:hover {
+  background: color-mix(in srgb, var(--c) 27%, #111114);
+}
+
+.evt-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 500;
+}
+
+.evt-title > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.evt-title .prio-icon {
+  color: var(--paper);
+}
+
+.evt-time {
+  overflow: hidden;
+  font-family: var(--num);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in srgb, var(--c) 40%, var(--paper));
+  opacity: 0.8;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Half an hour or less: one line, the time at the end. */
+.evt.short {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+.evt.short .evt-title {
+  flex: 1;
+}
+
+.evt.short .evt-time {
+  flex: none;
+}
+
+.evt.is-now {
+  box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px color-mix(in srgb, var(--c) 75%, transparent);
+}
+
+.evt.is-past {
+  opacity: 0.55;
+}
+
+.evt.is-done {
+  opacity: 0.45;
+}
+
+.evt.is-done .evt-title > span {
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--paper) 50%, transparent);
+}
+
+/* ---------- A task's colour elsewhere ---------- */
+.color-dot {
+  flex: none;
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+/* ---------- Picking a colour ---------- */
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.swatch {
+  --c: transparent;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--c);
+  color: #101012;
+  transition: transform var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+
+.swatches-sm .swatch {
+  width: 18px;
+  height: 18px;
+}
+
+.swatch:hover {
+  transform: scale(1.12);
+}
+
+.swatch[aria-checked='true'] {
+  box-shadow: 0 0 0 2px var(--graphite), 0 0 0 3.5px var(--c);
+}
+
+/* No colour: an empty ring with a line through it. */
+.swatch-none {
+  position: relative;
+  box-shadow: inset 0 0 0 1.5px var(--ash);
+}
+
+.swatch-none::after {
+  content: '';
+  position: absolute;
+  width: 1.5px;
+  height: 70%;
+  border-radius: 1px;
+  background: var(--ash);
+  transform: rotate(45deg);
+}
+
+.swatch-none[aria-checked='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--paper), 0 0 0 2px var(--graphite), 0 0 0 3.5px var(--ash);
+}
+
+.swatch-none[aria-checked='true']::after {
+  background: var(--paper);
+}
+
+.swatch:focus-visible {
+  outline: 2px solid var(--daylight);
+  outline-offset: 3px;
+  border-radius: 50%;
+}
+
+/* Hatching for the hours outside your day. */
+.off-hours {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(-45deg, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 7px);
+}
+
+/* The now-line with the time in a pill on the hour rail. */
+.now-line {
+  position: absolute;
+  z-index: 4;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--paper);
+  pointer-events: none;
+}
+
+.now-line::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.now-pill {
+  position: absolute;
+  z-index: 5;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--num);
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  transform: translateY(-50%);
+  pointer-events: none;
+}

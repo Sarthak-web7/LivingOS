@@ -1,0 +1,1275 @@
+/* Tasks as calendar events: dialogs, the task dialog and its pickers, tally marks, the new tab's
+   sides (schedule, top priority, time and deadlines) and the morning and evening rituals. */
+.grow {
+  flex: 1;
+}
+
+/* ---------- Dialogs: a header naming it, a body, a footer with its actions ---------- */
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 10vh 16px 16px;
+  overflow-y: auto;
+  background: rgba(6, 6, 7, 0.72);
+  backdrop-filter: blur(3px);
+  animation: fade-in 140ms var(--ease);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.dialog {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: min(580px, 100%);
+  max-height: 82vh;
+  overflow: hidden;
+  border-radius: 16px;
+  background: var(--graphite);
+  box-shadow: inset 0 0 0 1px #2c2c32, 0 40px 100px rgba(0, 0, 0, 0.65);
+  animation: dialog-in 180ms var(--ease);
+}
+
+@keyframes dialog-in {
+  from {
+    transform: translateY(10px) scale(0.985);
+    opacity: 0;
+  }
+}
+
+.dialog-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 52px;
+  padding: 0 12px 0 22px;
+  border-bottom: 1px solid var(--line);
+}
+
+.dialog-name {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.dialog-body {
+  flex: 1;
+  min-height: 0;
+  padding: 22px 22px 18px;
+  overflow-y: auto;
+}
+
+.dialog-foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 12px 16px 12px 22px;
+  border-top: 1px solid var(--line);
+  background: #111114;
+}
+
+.dialog-foot .pill {
+  height: 38px;
+  padding: 0 18px;
+  font-size: 14px;
+}
+
+.dialog-tip {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+}
+
+.dialog-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dialog-delete:hover {
+  color: var(--rose);
+}
+
+/* ---------- The task dialog ---------- */
+/* The title, with the task's colour as a bar beside it, as its block will look in the calendar. */
+.td-title {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding-left: 16px;
+}
+
+.td-title::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 4px;
+  border-radius: 2px;
+  background: var(--c);
+  transition: background var(--fast) var(--ease);
+}
+
+.td-title-input {
+  width: 100%;
+  height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+}
+
+.td-title-input:focus-visible {
+  outline: none;
+}
+
+.td-title-input::placeholder {
+  color: #5b5b63;
+}
+
+.dialog-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0 0 16px;
+}
+
+.chip.token {
+  height: 22px;
+  padding: 0 10px;
+  font-size: 12px;
+  color: var(--paper);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* Properties: a name column on the left, the controls on the right. */
+.props {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.prop {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  min-height: 46px;
+}
+
+.prop-top {
+  align-items: start;
+}
+
+.prop-top .prop-label {
+  padding-top: 9px;
+}
+
+.prop-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.prop-icon {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  color: var(--ash);
+}
+
+.prop-icon .prio-icon {
+  color: var(--ash);
+}
+
+.prop-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 6px;
+  min-width: 0;
+}
+
+.prop-note {
+  margin-left: 4px;
+}
+
+.prop-input {
+  width: 100%;
+  max-width: 320px;
+  height: 34px;
+  padding: 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+  outline: none;
+  font-size: 14px;
+  transition: border-color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+
+.prop-input:hover {
+  border-color: #34343b;
+}
+
+.prop-input:focus {
+  border-color: var(--ash);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.prop-input:focus-visible {
+  outline: none;
+}
+
+.prop-input::placeholder {
+  color: #5b5b63;
+}
+
+.prop-notes {
+  max-width: none;
+  height: auto;
+  min-height: 60px;
+  padding: 8px 11px;
+  resize: vertical;
+  font-family: var(--sans);
+  line-height: 1.45;
+  color: var(--paper);
+}
+
+/* Buttons that open a picker look like fields: a box you can see before you hover it. */
+.field-btn {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  font-size: 14px;
+  background: rgba(255, 255, 255, 0.045);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+  white-space: nowrap;
+}
+
+.field-btn:hover,
+.field-btn[aria-expanded='true'] {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px #3a3a42;
+}
+
+.field-btn.is-empty {
+  color: var(--ash);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.field-btn.is-empty:hover {
+  color: var(--paper);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.field-btn-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.field-clear {
+  width: 28px;
+  height: 28px;
+}
+
+.prio-seg {
+  justify-self: start;
+}
+
+.prio-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.prio-seg button[aria-selected='true'] .prio-icon {
+  color: var(--ink);
+}
+
+@media (max-width: 560px) {
+  .prop {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+
+  .prop-label {
+    font-size: 0;
+    gap: 0;
+  }
+
+  .dialog-tip {
+    display: none;
+  }
+}
+
+/* ---------- Popovers: dates and times ---------- */
+.popover {
+  position: fixed;
+  z-index: 50;
+  padding: 6px;
+  border-radius: 12px;
+  background: #1b1b1f;
+  box-shadow: inset 0 0 0 1px #2e2e34, 0 18px 48px rgba(0, 0, 0, 0.55);
+  animation: pop-in 120ms var(--ease);
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.date-pop {
+  width: 272px;
+  padding: 8px;
+}
+
+.date-quick {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 6px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.date-quick-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.date-quick-row:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.date-quick-row.on {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.cal-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 0 4px 8px;
+}
+
+.cal-title {
+  flex: 1;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+  justify-items: center;
+}
+
+.cal-wd {
+  height: 24px;
+  line-height: 24px;
+  font-size: 11px;
+  color: var(--ash);
+}
+
+.cal-day {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-family: var(--num);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  transition: background var(--fast) var(--ease);
+}
+
+.cal-day:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* A day that has something planned. */
+.cal-day.marked {
+  position: relative;
+}
+
+.cal-day.marked::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  width: 3px;
+  height: 3px;
+  margin-left: -1.5px;
+  border-radius: 50%;
+  background: var(--ash);
+}
+
+.cal-day.on.marked::after {
+  background: var(--ink);
+}
+
+.cal-day.out {
+  color: var(--ash);
+  opacity: 0.55;
+}
+
+.cal-day.today {
+  box-shadow: inset 0 0 0 1px var(--ash);
+}
+
+.cal-day.on {
+  background: var(--paper);
+  color: var(--ink);
+  opacity: 1;
+}
+
+.cal-day:disabled {
+  opacity: 0.22;
+  background: none;
+  cursor: default;
+}
+
+.time-pop {
+  width: 172px;
+  padding: 4px;
+}
+
+.time-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 248px;
+  overflow-y: auto;
+}
+
+.time-opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  font-size: 13px;
+}
+
+.time-opt:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.time-opt.on {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* ---------- Priority and task rows ---------- */
+.prio-icon {
+  flex: none;
+  color: var(--paper);
+  vertical-align: -1px;
+}
+
+.prio-icon.prio-3 {
+  color: var(--ash);
+}
+
+.task-prio {
+  margin-right: 8px;
+}
+
+.task-time {
+  flex: none;
+  width: 40px;
+  color: var(--paper);
+}
+
+/* ---------- Tally marks ---------- */
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+
+.tally-lg {
+  gap: 8px 12px;
+}
+
+.tally-group {
+  display: block;
+  overflow: visible;
+}
+
+.tally-stroke {
+  fill: none;
+  stroke-linecap: round;
+  pointer-events: none;
+}
+
+.tally-stroke.crossed {
+  stroke: var(--paper);
+}
+
+.tally.urgent .tally-stroke.crossed {
+  stroke: var(--amber);
+}
+
+/* A day that went by without a mark. */
+.tally-stroke.missed {
+  stroke: var(--ash);
+  opacity: 0.5;
+  stroke-dasharray: 0.06 0.12;
+}
+
+.tally-stroke.left {
+  stroke: rgba(255, 255, 255, 0.11);
+}
+
+.tally-stroke.today {
+  stroke: var(--paper);
+  opacity: 0.3;
+  stroke-dasharray: 0.12 0.1;
+}
+
+/* The whole group of five is the hit area for today's mark. */
+.tally-target {
+  cursor: pointer;
+  outline: none;
+}
+
+.tally-target rect {
+  pointer-events: all;
+}
+
+.tally-target .tally-stroke.today {
+  opacity: 1;
+  animation: tally-pulse 1.8s var(--ease) infinite;
+}
+
+.tally.urgent .tally-target .tally-stroke.today {
+  stroke: var(--amber);
+}
+
+.tally-target:hover .tally-stroke.today,
+.tally-target:focus-visible .tally-stroke.today {
+  stroke-dasharray: none;
+  animation: none;
+}
+
+.tally-target:focus-visible .tally-stroke.today {
+  stroke: var(--daylight);
+}
+
+.tally-stroke.fresh {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: tally-draw 420ms var(--ease) forwards;
+}
+
+@keyframes tally-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes tally-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+/* ---------- Beside the search: focused and distracted time ---------- */
+.daystats {
+  grid-area: stats;
+  align-self: center;
+  display: flex;
+  align-items: flex-start;
+  gap: 32px;
+  min-width: 0;
+}
+
+.ds {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ds-num {
+  font-size: 26px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.ds-label {
+  font-size: 13px;
+  color: var(--ash);
+  transition: color var(--fast) var(--ease);
+}
+
+.ds:hover .ds-label {
+  color: var(--paper);
+}
+
+/* How much of the day's distraction budget is gone. */
+.ds-meter {
+  display: block;
+  height: 2px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: var(--line);
+}
+
+.ds-meter span {
+  display: block;
+  height: 100%;
+  background: var(--rose);
+}
+
+.focus-go {
+  flex: none;
+  align-self: center;
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 14px;
+  color: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--line);
+  transition: background var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+
+button.focus-go {
+  width: 40px;
+  padding: 0 0 0 2px;
+}
+
+.focus-go:hover {
+  background: var(--graphite);
+  box-shadow: inset 0 0 0 1px #3a3a42;
+}
+
+.focus-go.on {
+  color: var(--daylight);
+  box-shadow: inset 0 0 0 1px rgba(157, 189, 255, 0.35);
+}
+
+.focus-go .dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--daylight);
+}
+
+/* ---------- Schedule: today, top to bottom, under the search ---------- */
+.sched {
+  grid-area: sched;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.sched-status {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  min-height: 22px;
+  margin: 0 0 14px;
+  font-size: 14px;
+}
+
+.sched-tag {
+  flex: none;
+  font-weight: 600;
+  color: var(--ash);
+}
+
+.sched-tag.focus-c {
+  color: var(--daylight);
+}
+
+.sched-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.sched-status .muted {
+  flex: none;
+}
+
+/* Tasks without a time, like a calendar's all-day row. */
+.anytime {
+  display: flex;
+  align-items: flex-start;
+  margin-bottom: 10px;
+}
+
+.anytime-gutter {
+  flex: none;
+  width: 52px;
+  padding-right: 9px;
+  font-size: 11px;
+  line-height: 30px;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--ash);
+}
+
+.anytime-list {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.any {
+  --c: #8a8a93;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  height: 30px;
+  padding: 0 12px 0 8px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--c) 12%, #111114);
+  font-size: 13px;
+}
+
+.any.has-color {
+  padding-left: 11px;
+  box-shadow: inset 3px 0 0 var(--c);
+}
+
+.any-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: left;
+}
+
+.any-title > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.any.done {
+  opacity: 0.5;
+}
+
+.any.done .any-title > span {
+  text-decoration: line-through;
+}
+
+.any-more {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.any-more:hover {
+  color: var(--paper);
+  background: var(--graphite);
+}
+
+/* The round tick that marks a task done, on the all-day row and on blocks. */
+.any-check,
+.evt-check {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--paper) 45%, transparent);
+  transition: box-shadow var(--fast) var(--ease), background var(--fast) var(--ease), opacity var(--fast) var(--ease);
+}
+
+.any-check:hover,
+.evt-check:hover {
+  box-shadow: inset 0 0 0 1.5px var(--paper);
+}
+
+.any-check.on,
+.evt-check.on {
+  background: var(--paper);
+  box-shadow: none;
+}
+
+/* The hours: no frame around them; the top and bottom edges fade to say there's more. */
+.sched-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #2a2a30 transparent;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 16px, #000 calc(100% - 48px), transparent 100%);
+}
+
+.sched-grid {
+  position: relative;
+}
+
+.sched .off-hours {
+  left: 52px;
+}
+
+.sched-hour {
+  position: absolute;
+  left: 52px;
+  right: 0;
+  height: 0;
+  border-top: 1px solid #1c1c21;
+  pointer-events: none;
+}
+
+.sched-hour.first {
+  border-top-color: transparent;
+}
+
+.sched-hour-label {
+  position: absolute;
+  top: -8px;
+  right: calc(100% + 9px);
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--ash);
+  white-space: nowrap;
+}
+
+/* What actually happened, a thin track beside the blocks. */
+.sched-actual {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 56px;
+  width: 3px;
+  pointer-events: none;
+}
+
+.sched-f,
+.sched-d {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-radius: 2px;
+}
+
+.sched-f {
+  background: var(--daylight);
+}
+
+.sched-d {
+  background: var(--rose);
+}
+
+.sched-lane {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: 66px;
+  right: 0;
+  cursor: pointer;
+}
+
+.evt-slot {
+  position: absolute;
+}
+
+.evt-slot > .evt {
+  inset: 0;
+  padding-right: 34px;
+  cursor: pointer;
+}
+
+.evt-slot > .evt-check {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  opacity: 0;
+}
+
+.evt-slot.short > .evt-check {
+  top: 50%;
+  margin-top: -8px;
+}
+
+.evt-slot:hover > .evt-check,
+.evt-check:focus-visible,
+.evt-check.on {
+  opacity: 1;
+}
+
+.sched-ghost {
+  position: absolute;
+  left: 0;
+  right: 0;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px dashed #3a3a42;
+  background: rgba(255, 255, 255, 0.02);
+  font-size: 12px;
+  color: var(--ash);
+  pointer-events: none;
+}
+
+/* The now-line runs behind the blocks, so it never crosses a title; the running block has its own ring. */
+.sched-now {
+  z-index: 1;
+  left: 52px;
+  right: 0;
+}
+
+.sched-pill {
+  left: 2px;
+}
+
+/* ---------- Beside the schedule: top priority, then the other deadlines ---------- */
+.ntp-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-width: 0;
+  min-height: 0;
+  padding-bottom: 32px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.side-sec {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.side-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+}
+
+.side-head h2 {
+  margin: 0;
+}
+
+.side-empty {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.prio-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* One deadline: days left large on the left, the task and its tally on the right. */
+.prio {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  gap: 14px;
+  padding: 18px 0;
+}
+
+.prio:first-child {
+  padding-top: 12px;
+}
+
+.prio + .prio,
+.prio + .prio-nodue,
+.prio-nodue + .prio-nodue {
+  border-top: 1px solid var(--line);
+}
+
+.prio-count {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 2px;
+}
+
+.prio-num {
+  font-size: 40px;
+  line-height: 0.9;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+}
+
+.prio-unit {
+  font-size: 12px;
+  color: var(--ash);
+}
+
+.prio.urgent .prio-num,
+.prio.urgent .prio-unit {
+  color: var(--amber);
+}
+
+.prio-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.prio-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  text-align: left;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.3;
+}
+
+.prio-title > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.prio-due {
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.prio-main .tally {
+  margin-top: 8px;
+}
+
+.prio-nodue {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 0;
+  font-size: 14px;
+}
+
+.prio-nodue-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}
+
+.prio-title:hover > span:last-child,
+.prio-nodue-title:hover,
+.dl-title:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--ash);
+  text-underline-offset: 3px;
+}
+
+.tally-chip {
+  height: 26px;
+  padding: 0 10px;
+  font-size: 12px;
+  color: var(--paper);
+  box-shadow: inset 0 0 0 1px var(--ash);
+}
+
+.dl-list {
+  display: flex;
+  flex-direction: column;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dl-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+
+.dl-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  font-size: 14px;
+}
+
+.dl-left {
+  flex: none;
+}
+
+@media (max-width: 1000px) {
+  .daystats {
+    justify-content: flex-start;
+  }
+
+  .sched-scroll {
+    flex: none;
+    height: 560px;
+  }
+
+  .ntp-side {
+    overflow: visible;
+  }
+}
+
+/* ---------- Rituals ---------- */
+.ritual-dialog {
+  width: min(500px, 100%);
+}
+
+.ritual-h {
+  margin: 0 0 6px;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.ritual-p {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.ritual-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 22px;
+  padding: 0;
+  list-style: none;
+  border-radius: 12px;
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+
+.ritual-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
+.ritual-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.ritual-item {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ritual-deadlines {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ritual-deadlines .label {
+  margin-bottom: 2px;
+}
+
+.ritual-dl {
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.tally-dialog {
+  width: min(560px, 100%);
+}
+
+.tally-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tally-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+}
+
+.tally-item:last-child {
+  padding-bottom: 4px;
+}
+
+.tally-item-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+
+.tally-item.marked .ritual-item {
+  color: var(--ash);
+}

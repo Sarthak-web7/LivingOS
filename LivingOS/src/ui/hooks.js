@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { dayKey } from '../shared/dates.js'
+import { withNtpDefaults } from '../shared/ntp.js'
 import { DEFAULT_SETTINGS, getSettings } from '../shared/settings.js'
 import { dayStoreKey, normalizeDay } from '../shared/store.js'
+import { withTaskDefaults } from '../shared/tasks.js'
 
 // The current time, re-rendered every `ms`.
 export function useNow(ms = 1000) {
@@ -13,7 +15,7 @@ export function useNow(ms = 1000) {
   return now
 }
 
-const KEYS = ['settings', 'pending', 'tasks', 'focus', 'passes', 'taskTime']
+const KEYS = ['settings', 'pending', 'tasks', 'focus', 'passes', 'taskTime', 'ntp', 'recentSearches', 'ritual']
 
 // Everything a page needs from storage, kept live. Null until the first read lands
 // (a few milliseconds; pages render nothing until then rather than a spinner).
@@ -33,11 +35,14 @@ export function useData() {
         today,
         settings,
         pending: raw.pending ?? null,
-        tasks: raw.tasks ?? [],
+        tasks: (raw.tasks ?? []).map(withTaskDefaults),
         focus: raw.focus ?? null,
         passes: raw.passes ?? {},
         taskTime: raw.taskTime ?? {},
         day: normalizeDay(raw[dayKeyName]),
+        ntp: withNtpDefaults(raw.ntp),
+        recent: raw.recentSearches ?? [],
+        ritual: raw.ritual ?? {},
       })
     }
 

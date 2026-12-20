@@ -1,13 +1,14 @@
+import { Volume2, VolumeX } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { daysUntil, minToHm, hmToMin } from '../shared/dates.js'
-import { clock, plural } from '../shared/format.js'
+import { minToHm, hmToMin } from '../shared/dates.js'
+import { clock } from '../shared/format.js'
 import { distractedSeconds, send } from '../shared/store.js'
 import { hostOf, matchDomain, siteName } from '../shared/sites.js'
-import { nextDeadline, nowAndNext } from '../shared/tasks.js'
-import { DayLine } from '../ui/DayLine.jsx'
+import { nowAndNext } from '../shared/tasks.js'
 import { Favicon } from '../ui/Favicon.jsx'
 import { useData, useNow } from '../ui/hooks.js'
-import { bossName, bossTaunt } from '../boss/names.js'
+import { Ring } from '../ui/Ring.jsx'
+import { bossName } from '../boss/names.js'
 import { readSoundPref, writeSoundPref } from '../boss/cues.js'
 import { getSound } from '../boss/sound.js'
 import { BossSlot } from './BossSlot.jsx'
@@ -29,7 +30,7 @@ const home = (route = '/') => chrome.runtime.getURL(`newtab.html#${route}`)
 
 export function Gate() {
   const data = useData()
-  const now = useNow(1000)
+  useNow(1000)
   const [step, setStep] = useState(state === 'expired' || state === 'ended' ? 'over' : 'ask')
 
   const domain = data ? matchDomain(hostOf(target), data.settings.sites) : null
@@ -50,7 +51,9 @@ export function Gate() {
     return (
       <Frame>
         <h1 className="gate-q">Nothing to open.</h1>
-        <a className="pill wide" href={home()}>Back to LivingOS</a>
+        <div className="gate-actions">
+          <a className="pill wide" href={home()}>Back to LivingOS</a>
+        </div>
       </Frame>
     )
   }
@@ -61,7 +64,7 @@ export function Gate() {
   const { settings, day, tasks, focus, today } = data
   const usedMin = Math.floor(distractedSeconds(day) / 60)
   const leftMin = settings.budgetMin - usedMin
-  const { now: task, open } = nowAndNext(tasks, focus, today)
+  const { now: task } = nowAndNext(tasks, focus, today)
   const backLabel = task ? `Back to ${task.title}` : 'Back to LivingOS'
   const passNo = day.gate.passes + 1
 
@@ -70,25 +73,15 @@ export function Gate() {
     location.href = home(focus ? '/focus' : '/')
   }
 
-  const deadline = nextDeadline(tasks, today)
-  const context = [
-    open.length ? `${plural(open.length, 'task')} left` : null,
-    deadline ? `${deadline.title} ${dueWords(daysUntil(deadline.due, today))}` : null,
-    `${usedMin} of ${settings.budgetMin} min`,
-  ].filter(Boolean)
-
-  const boss = {
-    name: bossName(task, passNo),
-    taunt: bossTaunt({ task, deadline, openCount: open.length, usedMin, budgetMin: settings.budgetMin, passNo, today }),
-  }
-  const common = { domain, settings, day, focus, now, context, backLabel, goBack, passNo, boss }
+  const boss = { name: bossName(task, passNo) }
+  const used = Math.min(usedMin / settings.budgetMin, 1)
+  const common = { domain, settings, backLabel, goBack, passNo, boss, used, usedMin }
 
   if (step === 'over') {
     return (
-      <Frame {...common} corner>
+      <Frame {...common} tone="day">
+        <SiteRing domain={domain} used={used} />
         <h1 className="gate-q">{state === 'ended' ? 'Pass ended.' : 'Time’s up.'}</h1>
-        <p className="gate-context mono">{context.join(' · ')}</p>
-        <DayLine day={day} settings={settings} focus={focus} now={now} className="gate-dayline" />
         <div className="gate-actions">
           <button className="pill wide" onClick={goBack}>{backLabel}</button>
           <button className="link" onClick={() => setStep('ask')}>Another pass</button>
@@ -99,12 +92,10 @@ export function Gate() {
 
   if (leftMin <= 0 && step !== 'emergency') {
     return (
-      <Frame {...common}>
+      <Frame {...common} tone="rose">
+        <SiteRing domain={domain} used={1} />
         <h1 className="gate-q">Budget spent.</h1>
-        <p className="gate-context mono">
-          {usedMin} of {settings.budgetMin} min used. Opens tomorrow at {minToHm(hmToMin(settings.dayStart))}.
-        </p>
-        <DayLine day={day} settings={settings} focus={focus} now={now} className="gate-dayline" />
+        <p className="gate-sub">Opens again tomorrow at {minToHm(hmToMin(settings.dayStart))}.</p>
         <div className="gate-actions">
           <button className="pill wide" onClick={goBack}>{backLabel}</button>
           <button className="link small" onClick={() => setStep('emergency')}>This is an emergency</button>
@@ -120,34 +111,32 @@ export function Gate() {
   return <Ask {...common} onIn={() => setStep('earn')} />
 }
 
-function dueWords(d) {
-  if (d <= 0) return 'due today'
-  if (d === 1) return 'due tomorrow'
-  return `due in ${d} days`
-}
-
-function Frame({ domain, children, passNo, corner = true }) {
+// The page around every gate screen. The glow says which side you're on: Daylight is still
+// your work; Rose is the way in. A harder boss is the one thing worth a corner note.
+function Frame({ children, passNo, tone = 'day', corner = true, side = null }) {
   return (
-    <main className="gate">
-      {domain && (
-        <div className="gate-site">
-          <Favicon domain={domain} size={20} />
-          <span>{domain}</span>
-        </div>
-      )}
+    <main className={`gate tone-${tone}`}>
+      {side && <div className="gate-side">{side}</div>}
       {children}
-      {corner && passNo && (
-        <p className="gate-corner mono">
-          Pass {passNo} today{passNo > 1 ? ' · harder boss' : ''}
-        </p>
-      )}
+      {corner && passNo > 1 && <p className="gate-corner num">Pass {passNo} today · harder boss</p>}
     </main>
   )
 }
 
-// G1: one question, the good choice as the white pill, the way in as a quiet link.
+// The site's icon inside the ring; the lit ticks are today's budget, already spent.
+function SiteRing({ domain, used }) {
+  return (
+    <Ring size={232} value={used} color="var(--rose)" label={`${Math.round(used * 100)}% of today's budget used`}>
+      <span className="gate-tile">
+        <Favicon domain={domain} size={36} />
+      </span>
+    </Ring>
+  )
+}
+
+// G1: one question. The good choice is the white pill; the way in is a quiet link.
 function Ask(props) {
-  const { day, settings, focus, now, context, backLabel, goBack, onIn } = props
+  const { domain, settings, used, usedMin, backLabel, goBack, onIn } = props
   const logged = useRef(false)
   useEffect(() => {
     if (logged.current) return
@@ -156,10 +145,12 @@ function Ask(props) {
   }, [])
 
   return (
-    <Frame {...props}>
+    <Frame {...props} tone="day">
+      <SiteRing domain={domain} used={used} />
+      <p className="gate-site-line">
+        {domain} · <span className="num">{usedMin} of {settings.budgetMin} min today</span>
+      </p>
       <h1 className="gate-q">Do you really need this right now?</h1>
-      <p className="gate-context mono">{context.join(' · ')}</p>
-      <DayLine day={day} settings={settings} focus={focus} now={now} className="gate-dayline" />
       <div className="gate-actions">
         <button className="pill wide" onClick={goBack}>{backLabel}</button>
         <button className="link" onClick={onIn}>I still want in</button>
@@ -168,7 +159,7 @@ function Ask(props) {
   )
 }
 
-// G3: pick a length, then hold to fight or wait without leaving the tab.
+// G3: the wait fills the ring. Under it, how long, then the one other way in: hold to fight.
 function Earn(props) {
   const { domain, settings, backLabel, goBack, leftMin, passNo, boss } = props
   const lengths = settings.passLengths
@@ -246,59 +237,75 @@ function Earn(props) {
   }
 
   const capped = Math.min(minutes, leftMin)
+  const soundButton =
+    soundOn === null || fighting ? null : (
+      <button className="icon-btn" aria-pressed={soundOn} aria-label={soundOn ? 'Turn sound off' : 'Turn sound on'} title={soundOn ? 'Sound on' : 'Sound off'} onClick={toggleSound}>
+        {soundOn ? <Volume2 size={16} strokeWidth={1.5} /> : <VolumeX size={16} strokeWidth={1.5} />}
+      </button>
+    )
 
   return (
-    <Frame {...props} corner={!fighting}>
+    <Frame {...props} tone="rose" corner={!fighting} side={soundButton}>
       {!fighting && (
-        <div className="gate-lengths">
-          <span className="muted">How long?</span>
-          {lengths.map((m) => (
-            <button
-              key={m}
-              className="chip mono"
-              aria-pressed={minutes === m}
-              disabled={m > leftMin && m !== lengths[0]}
-              onClick={() => setMinutes(m)}
-            >
-              {m}m
-            </button>
-          ))}
-        </div>
+        <>
+          <Ring
+            size={340}
+            value={1 - wait.left / settings.waitSec}
+            color="var(--daylight)"
+            className="gate-wait-ring"
+            label={wait.done ? `${domain} is ready` : `${domain} opens in ${clock(wait.left)}`}
+          >
+            {wait.done ? (
+              <>
+                <span className="ring-label">Ready</span>
+                <button className="pill ring-open" onClick={() => open('wait')} disabled={opening} autoFocus>
+                  Open · {capped} min
+                </button>
+              </>
+            ) : (
+              <>
+                <span className="ring-label">{siteName(domain)} opens in</span>
+                <span className="ring-count num" aria-live="off">{clock(wait.left)}</span>
+                <span className="ring-note">Stay on this tab</span>
+              </>
+            )}
+          </Ring>
+
+          <div className="gate-lengths" role="radiogroup" aria-label="Pass length">
+            {lengths.map((m) => (
+              <button
+                key={m}
+                role="radio"
+                className="num"
+                aria-checked={minutes === m}
+                disabled={m > leftMin && m !== lengths[0]}
+                onClick={() => setMinutes(m)}
+              >
+                {m}m
+              </button>
+            ))}
+          </div>
+        </>
       )}
 
-      <BossSlot
-        domain={domain}
-        minutes={minutes}
-        passNo={passNo}
-        settings={settings}
-        boss={boss}
-        leftMin={leftMin}
-        onFightChange={onFightChange}
-        onWin={onWin}
-      />
+      {(!wait.done || fighting) && (
+        <BossSlot
+          domain={domain}
+          minutes={minutes}
+          passNo={passNo}
+          settings={settings}
+          boss={boss}
+          leftMin={leftMin}
+          onFightChange={onFightChange}
+          onWin={onWin}
+        />
+      )}
 
       {!fighting && (
-        <div className="gate-wait">
-          {wait.done ? (
-            <button className="pill wide" onClick={() => open('wait')} disabled={opening}>
-              Open {domain} · {capped} min
-            </button>
-          ) : (
-            <>
-              <p className="gate-wait-line">
-                or wait <span className="mono">{clock(wait.left)}</span>
-              </p>
-              <p className="small muted">Leaving this tab restarts the wait at {clock(settings.waitSec)}.</p>
-            </>
-          )}
-          {soundOn !== null && (
-            <button className="link small gate-sound" aria-pressed={soundOn} onClick={toggleSound}>
-              Sound {soundOn ? 'on' : 'off'}
-            </button>
-          )}
-          {error && <p className="small rose-c">{error}</p>}
-          <button className="link" onClick={goBack}>{backLabel}</button>
-        </div>
+        <>
+          {error && <p className="small rose-c gate-error">{error}</p>}
+          <button className="link gate-back" onClick={goBack}>{backLabel}</button>
+        </>
       )}
     </Frame>
   )
@@ -347,12 +354,12 @@ function Emergency(props) {
   const match = text === SENTENCE
 
   return (
-    <Frame {...props}>
+    <Frame {...props} tone="rose">
       <h1 className="gate-q">Emergency exit</h1>
-      <p className="gate-context">Type this exactly. You get five minutes, and it's logged.</p>
-      <p className="gate-sentence mono">{SENTENCE}</p>
+      <p className="gate-sub">Type this exactly. You get five minutes, and it's logged.</p>
+      <p className="gate-sentence num">{SENTENCE}</p>
       <textarea
-        className="field gate-type mono"
+        className="field gate-type num"
         value={text}
         onChange={(e) => setText(e.target.value)}
         onPaste={(e) => e.preventDefault()}

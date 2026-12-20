@@ -93,20 +93,20 @@ export function Time({ data }) {
       <section className="stats">
         <div className="stat hero">
           <span className="label">Focused</span>
-          <span className="mono stat-value">{duration(focused)}</span>
+          <span className="num stat-value">{duration(focused)}</span>
         </div>
         <div className="stat">
           <span className="label">Distracted</span>
-          <span className={`mono stat-value small ${distracted > budget / 2 ? 'rose-c' : ''}`}>{duration(distracted)}</span>
+          <span className={`num stat-value small ${distracted > budget / 2 ? 'rose-c' : ''}`}>{duration(distracted)}</span>
           <span className="muted small">of {duration(budget)} budget</span>
         </div>
         <div className="stat">
           <span className="label">Other browsing</span>
-          <span className="mono stat-value small">{duration(other)}</span>
+          <span className="num stat-value small">{duration(other)}</span>
         </div>
         <div className="stat">
           <span className="label">Turned back</span>
-          <span className="mono stat-value small">{turnedBack}</span>
+          <span className="num stat-value small">{turnedBack}</span>
           <span className="muted small">at the gate</span>
         </div>
       </section>
@@ -187,7 +187,7 @@ function BarChart({ columns, unit }) {
       <div className="chart-plot" style={{ height: H }}>
         {ticks.map((t) => (
           <div key={t} className="chart-grid" style={{ bottom: (t / max) * H }}>
-            <span className="mono">{tick(t)}</span>
+            <span className="num">{tick(t)}</span>
           </div>
         ))}
         <div className="chart-cols">
@@ -209,12 +209,12 @@ function BarChart({ columns, unit }) {
                   {c.d > 0 && <div className="bar distract" style={{ height: Math.max(dh, 2) }} />}
                   {c.f > 0 && <div className={`bar focus ${c.d > 0 ? 'under' : ''}`} style={{ height: Math.max(fh, 2) }} />}
                 </div>
-                <span className="chart-x mono">{c.label}</span>
+                <span className="chart-x num">{c.label}</span>
                 {hover === i && (
                   <div className="tooltip" role="tooltip">
                     <div className="tooltip-title">{c.title}</div>
-                    <div><i className="swatch focus" /> Focused <span className="mono">{duration(c.f)}</span></div>
-                    <div><i className="swatch distract" /> Distracted <span className="mono">{duration(c.d)}</span></div>
+                    <div><i className="swatch focus" /> Focused <span className="num">{duration(c.f)}</span></div>
+                    <div><i className="swatch distract" /> Distracted <span className="num">{duration(c.d)}</span></div>
                   </div>
                 )}
               </div>
@@ -252,7 +252,7 @@ function RankList({ rows, empty }) {
           <span className="rank-bar-wrap">
             <span className={`rank-bar ${r.kind}`} style={{ width: `${Math.max((r.sec / max) * 100, 1.5)}%` }} />
           </span>
-          <span className="mono rank-value">{duration(r.sec)}</span>
+          <span className="num rank-value">{duration(r.sec)}</span>
         </li>
       ))}
     </ul>

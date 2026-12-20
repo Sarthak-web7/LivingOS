@@ -10,8 +10,9 @@
   --rose: #ff6b8a;
   --amber: #e9b44c;
 
-  --sans: 'Geist Variable', system-ui, sans-serif;
-  --mono: 'Geist Mono Variable', ui-monospace, 'Cascadia Mono', monospace;
+  /* Inter for everything. Numbers use its even-width digits so times line up in columns. */
+  --sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --num: var(--sans);
 
   --r-row: 10px;
   --r-card: 16px;
@@ -35,6 +36,7 @@ body {
   font-family: var(--sans);
   font-size: 15px;
   line-height: 1.45;
+  font-optical-sizing: auto;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -67,17 +69,15 @@ a {
   background: rgba(157, 189, 255, 0.3);
 }
 
-.mono {
-  font-family: var(--mono);
+.num {
+  font-family: var(--num);
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.01em;
 }
 
+/* A section's name: quiet, in normal case. */
 .label {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--ash);
 }
 
@@ -159,7 +159,7 @@ a {
 }
 
 .kbd {
-  font-family: var(--mono);
+  font-family: var(--num);
   font-size: 11px;
   color: var(--ash);
   padding: 1px 6px;
@@ -219,7 +219,7 @@ a {
   grid-template-columns: auto 1fr auto;
   align-items: center;
   gap: 12px;
-  font-family: var(--mono);
+  font-family: var(--num);
   font-size: 12px;
   color: var(--ash);
   font-variant-numeric: tabular-nums;
@@ -279,6 +279,39 @@ a {
   box-shadow: 0 0 0 3px var(--ink);
 }
 
+/* ---------- Ring ---------- */
+.ring {
+  position: relative;
+  flex: none;
+}
+
+.ring svg {
+  display: block;
+}
+
+.ring-tick {
+  stroke: rgba(255, 255, 255, 0.14);
+}
+
+.ring-tick.on {
+  stroke: currentColor;
+}
+
+.ring-tick.lead {
+  filter: drop-shadow(0 0 6px currentColor);
+}
+
+.ring-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--paper);
+}
+
 /* ---------- Hold button ---------- */
 .hold {
   position: relative;
@@ -299,8 +332,10 @@ a {
 .hold-face {
   position: absolute;
   inset: 0;
-  display: grid;
-  place-items: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
 }
 
 .hold-fill {

@@ -283,7 +283,7 @@
   font-size: 96px;
   line-height: 1;
   font-weight: 500;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.03em;
 }
 
 .stage-meta {
@@ -365,7 +365,7 @@
 
 .stat.hero .stat-value {
   font-size: 48px;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
 }
 
 .stat-value.small {
@@ -491,7 +491,7 @@
   text-align: left;
 }
 
-.tooltip .mono {
+.tooltip .num {
   margin-left: auto;
   padding-left: 12px;
 }
@@ -672,7 +672,7 @@
 .stepper.big .stepper-value {
   min-width: 160px;
   font-size: 48px;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.02em;
 }
 
 .stepper.big .icon-btn {

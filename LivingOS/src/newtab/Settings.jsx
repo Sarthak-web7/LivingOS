@@ -80,7 +80,7 @@ export function Settings({ data }) {
                   return (
                     <button
                       key={m}
-                      className="chip mono"
+                      className="chip num"
                       aria-pressed={on}
                       disabled={on && draft.passLengths.length === 1}
                       onClick={() => set({ passLengths: on ? draft.passLengths.filter((x) => x !== m) : [...draft.passLengths, m].sort((a, b) => a - b) })}
@@ -118,10 +118,10 @@ export function Settings({ data }) {
           <section id="day" className="group">
             <h2 className="group-title">Your day</h2>
             <Row title="Day starts" desc="The left end of the Day Line.">
-              <input className="field mono" type="time" value={draft.dayStart} onChange={(e) => set({ dayStart: e.target.value })} aria-label="Day starts" />
+              <input className="field num" type="time" value={draft.dayStart} onChange={(e) => set({ dayStart: e.target.value })} aria-label="Day starts" />
             </Row>
             <Row title="Day ends" desc="The right end of the Day Line.">
-              <input className="field mono" type="time" value={draft.dayEnd} onChange={(e) => set({ dayEnd: e.target.value })} aria-label="Day ends" />
+              <input className="field num" type="time" value={draft.dayEnd} onChange={(e) => set({ dayEnd: e.target.value })} aria-label="Day ends" />
             </Row>
           </section>
         </div>

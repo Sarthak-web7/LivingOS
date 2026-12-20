@@ -24,7 +24,7 @@ const CSS = `
     font: 500 13px/1 system-ui, sans-serif;
     transition: height 160ms cubic-bezier(.2,.8,.2,1), padding 160ms cubic-bezier(.2,.8,.2,1);
   }
-  .time { font-family: ui-monospace, 'Cascadia Mono', monospace; font-variant-numeric: tabular-nums; }
+  .time { font-variant-numeric: tabular-nums; }
   .name { color: #8A8A93; }
   .last { height: 44px; padding: 0 8px 0 16px; }
   .last .time { color: #FF6B8A; }
