@@ -1,4 +1,3 @@
-import { BarChart3, CalendarDays, Settings as Cog, SlidersHorizontal } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { longDate } from '../shared/dates.js'
 import { hm } from '../shared/format.js'
@@ -14,7 +13,9 @@ import { DeadlineList, TopPriority } from './Deadlines.jsx'
 import { PlanNudge, TallyDialog } from './Rituals.jsx'
 import { Schedule } from './Schedule.jsx'
 import { SearchBox } from './Search.jsx'
+import { SettingsPanel } from './Settings.jsx'
 import { TaskDialog } from './TaskDialog.jsx'
+import { TopNav } from './TopNav.jsx'
 import { GlassDefs, useWallpaper } from './Wallpaper.jsx'
 import './ntp.css'
 import './wallpaper.css'
@@ -22,7 +23,7 @@ import './wallpaper.css'
 // The new tab: the search box first, like a browser's own, with today's focused and distracted
 // time beside it. Under it, today as a calendar (tasks are added by clicking an hour), and beside
 // that your top-priority deadlines counting down.
-export function Home({ data }) {
+export function Home({ data, settingsOpen = false }) {
   const now = useNow(1000)
   const [dialog, setDialog] = useState(null) // { task } to edit, { initial } to add
   const [customizing, setCustomizing] = useState(false)
@@ -35,9 +36,14 @@ export function Home({ data }) {
     setCustomizing(false)
     setPreview({})
   }, [])
+  // One panel at a time: Customize doesn't open over Settings, and closes when Settings opens.
+  const openCustomize = () => !settingsOpen && setCustomizing(true)
+  useEffect(() => {
+    if (settingsOpen) closeCustomize()
+  }, [settingsOpen, closeCustomize])
   const previewLook = useCallback((patch) => setPreview((p) => (patch ? { ...p, ...patch } : {})), [])
   const closeRitual = useCallback(() => setRitual(null), [])
-  const busy = Boolean(dialog || customizing || ritual || (ntp.bookmarks && bmBusy))
+  const busy = Boolean(dialog || customizing || settingsOpen || ritual || (ntp.bookmarks && bmBusy))
   const due = ritualDue({ ritual: data.ritual, settings, tasks, now, today })
   const { now: current } = nowAndNext(tasks, focus, today)
   const { walled, look } = useWallpaper(ntp, preview)
@@ -54,12 +60,13 @@ export function Home({ data }) {
   }, [])
 
   // The morning plan and the evening tally ask for you once each, when their time comes.
+  // Closing Settings asks again (it used to be a page, and coming back to the new tab did).
   useEffect(() => {
     if (busy) return
     if (due.tally) setRitual('tally')
     else if (due.plan) setRitual('plan')
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [due.tally, due.plan])
+  }, [due.tally, due.plan, settingsOpen])
 
   // Typing anywhere on the page goes into the search box, as on Chrome's own new tab.
   useEffect(() => {
@@ -82,20 +89,7 @@ export function Home({ data }) {
       {ntp.bookmarks && <BookmarksBar walled={walled} look={look} onBusy={setBmBusy} />}
       <header className="top">
         <span className="top-date muted">{longDate(now)}</span>
-        <nav className="top-nav">
-          <a className="icon-btn" href="#/plan" title="Plan your day" aria-label="Plan your day">
-            <CalendarDays size={16} strokeWidth={1.5} />
-          </a>
-          <a className="icon-btn" href="#/time" title="Time" aria-label="Time">
-            <BarChart3 size={16} strokeWidth={1.5} />
-          </a>
-          <button className="icon-btn" title="Customize" aria-label="Customize new tab" onClick={() => setCustomizing(true)}>
-            <SlidersHorizontal size={16} strokeWidth={1.5} />
-          </button>
-          <a className="icon-btn" href="#/settings" title="Settings" aria-label="Settings">
-            <Cog size={16} strokeWidth={1.5} />
-          </a>
-        </nav>
+        <TopNav onCustomize={openCustomize} onSettings={() => go('/settings')} />
       </header>
 
       {ntp.header === 'greeting' && <h1 className="ntp-hello">{greeting(now)}</h1>}
@@ -104,7 +98,7 @@ export function Home({ data }) {
 
       <main className={`ntp-grid ${side ? '' : 'solo'}`}>
         <div className="ntp-search">
-          <SearchBox ref={search} data={data} onCustomize={() => setCustomizing(true)} />
+          <SearchBox ref={search} data={data} onCustomize={openCustomize} />
         </div>
         {ntp.sites && <DayStats data={data} now={now} current={current} />}
         {ntp.plan && <Schedule data={data} now={now} current={current} onAdd={add} onEdit={edit} />}
@@ -118,6 +112,7 @@ export function Home({ data }) {
 
       {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} focusId={focus?.taskId} onClose={() => setDialog(null)} />}
       {customizing && <CustomizePanel ntp={{ ...ntp, ...preview }} onClose={closeCustomize} onPreview={previewLook} />}
+      {settingsOpen && <SettingsPanel data={data} onClose={() => go('/')} />}
       {ritual === 'plan' && <PlanNudge data={data} onPlan={() => go('/plan')} onClose={closeRitual} />}
       {ritual === 'tally' && <TallyDialog data={data} onClose={closeRitual} />}
     </div>

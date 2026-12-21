@@ -1,5 +1,5 @@
 import { AlignLeft, ArrowLeft, Check, ChevronLeft, ChevronRight, Flag, Hash, Pencil, Play, Plus, Trash2, Undo2, X } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { colorHex } from '../shared/colors.js'
 import { addDays, hmToMin, longDate, parseKey, weekOf } from '../shared/dates.js'
 import { duration, estimate, hm } from '../shared/format.js'
@@ -13,24 +13,40 @@ import { Calendar, DateButton, dayText } from '../ui/DatePicker.jsx'
 import { go, useNow } from '../ui/hooks.js'
 import { Popover } from '../ui/Popover.jsx'
 import { PRIORITIES, PriorityIcon } from '../ui/Priority.jsx'
-import { spanText } from '../ui/TimeSelect.jsx'
+import { BookmarksBar } from './BookmarksBar.jsx'
+import { CustomizePanel } from './Customize.jsx'
 import { BusyEvent } from './Schedule.jsx'
+import { SettingsPanel } from './Settings.jsx'
 import { TaskDialog } from './TaskDialog.jsx'
+import { TopNav } from './TopNav.jsx'
+import { GlassDefs, useWallpaper } from './Wallpaper.jsx'
 import '../ui/events.css'
+import './ntp.css'
 import './planner.css'
 import './tasks.css'
+import './wallpaper.css'
 
 const HOUR = 52 // px per hour
 const px = (min) => (min * HOUR) / 60
 const DRAG_TYPE = 'text/x-livingos-task'
 const VIEW_KEY = 'livingos.planView'
+const noop = () => {}
 
 // Plan your days the way you'd fill a calendar: drag on the grid to make a block, drag a task in
 // from the side, drag a block to move it (to another day, in the week), pull its bottom edge to
 // make it longer. One day at a time, or the whole week. Busy time from Google Calendar sits in
-// grey beside your blocks.
+// grey beside your blocks. It sits on the new tab's photo and glass, under the same bookmarks bar
+// and top bar, and Customize and Settings open over it as they do over the new tab.
 export function Planner({ data }) {
-  const { tasks, settings, today, focus, busy } = data
+  const { tasks, settings, today, focus, busy, ntp } = data
+  const [panel, setPanel] = useState(null) // 'customize' | 'settings'
+  const [preview, setPreview] = useState({}) // look changes while a Customize slider is being dragged
+  const { walled, look } = useWallpaper(ntp, preview)
+  const previewLook = useCallback((patch) => setPreview((p) => (patch ? { ...p, ...patch } : {})), [])
+  const closePanel = useCallback(() => {
+    setPanel(null)
+    setPreview({})
+  }, [])
   const now = useNow(10_000)
   const [day, setDay] = useState(today)
   const [view, setView] = useState(() => (localStorage.getItem(VIEW_KEY) === 'day' ? 'day' : 'week'))
@@ -50,7 +66,6 @@ export function Planner({ data }) {
   const endMin = Math.max(hmToMin(settings.dayEnd), startMin + 60)
   const laid = days.map((d) => layoutDay(tasks, busy, d))
   const columns = laid.map((l) => l.blocks)
-  const blockCount = columns.reduce((n, c) => n + c.length, 0)
   const plannedMin = columns.flat().reduce((s, b) => s + b.end - b.start, 0)
   const marks = new Set(tasks.filter((t) => t.start && t.day).map((t) => t.day))
 
@@ -60,7 +75,7 @@ export function Planner({ data }) {
   const sortList = (list) => [...list].sort((a, b) => a.priority - b.priority || (a.due ?? '9').localeCompare(b.due ?? '9') || a.order - b.order)
 
   useEffect(() => {
-    document.title = 'LivingOS · Plan'
+    document.title = 'Plan'
   }, [])
 
   useEffect(() => {
@@ -209,12 +224,24 @@ export function Planner({ data }) {
         ? first.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' })
         : `${first.toLocaleDateString('en-GB', { month: 'short' })} – ${last.toLocaleDateString('en-GB', { month: 'short', year: 'numeric' })}`
 
+  const openPanel = (name) => {
+    closePops()
+    setPanel(name)
+  }
+
+  // `ntp` shares the new tab's glass, photo text and bookmarks styles (wallpaper.css, bookmarks.css).
   return (
-    <div className={`planner view-${view}`}>
-      <aside className="pl-side" aria-label="Plan">
+    <div className={`planner ntp view-${view}${walled ? ' walled' : ''}${walled && look.bend ? ' bend' : ''}${ntp.bookmarks ? ' with-bar' : ''}`}>
+      {walled && <GlassDefs />}
+      {ntp.bookmarks && <BookmarksBar walled={walled} look={look} onBusy={noop} />}
+      <header className="top">
         <a className="link page-back" href="#/">
           <ArrowLeft size={14} strokeWidth={1.5} /> Home
         </a>
+        <TopNav current="plan" onCustomize={() => openPanel('customize')} onSettings={() => openPanel('settings')} />
+      </header>
+
+      <aside className="pl-side" aria-label="Plan">
         <button className="pl-new" onClick={() => setDialog({ initial: { day } })}>
           <Plus size={16} strokeWidth={1.75} /> New task
         </button>
@@ -236,12 +263,11 @@ export function Planner({ data }) {
             <span className="grow" />
             <span className="muted small">{dayText(day, today)}</span>
           </div>
-          <p className="muted small pl-hint">Drag a task onto a day, or drag on the grid to make a new block.</p>
           <div className="pl-list">
             {sortList(unplaced).map((t) => (
               <PlanItem key={t.id} task={t} today={today} onOpen={() => setDialog({ task: t })} onDragDone={() => setHover(null)} />
             ))}
-            {!unplaced.length && <p className="pl-empty muted small">Everything for this day has a time.</p>}
+            {!unplaced.length && <p className="pl-empty muted small">Nothing left to place</p>}
           </div>
         </section>
 
@@ -276,7 +302,7 @@ export function Planner({ data }) {
           <h1 className="pl-title">{title}</h1>
           <span className="grow" />
           <span className="muted small pl-sum">
-            <span className="num">{blockCount}</span> {blockCount === 1 ? 'block' : 'blocks'} · <span className="num">{duration(plannedMin * 60)}</span> planned
+            <span className="num">{duration(plannedMin * 60)}</span> planned
           </span>
           <div className="segmented" role="tablist" aria-label="View">
             {[
@@ -293,29 +319,29 @@ export function Planner({ data }) {
           </button>
         </header>
 
-        <div className="pl-scroll" ref={scroller} onScroll={() => (detail || quick) && closePops()}>
-          <div className="pl-heads" style={{ '--n': days.length }}>
-            <span className="pl-gmt" />
-            {days.map((d) => {
-              const date = parseKey(d)
-              return (
-                <button
-                  key={d}
-                  className={`pl-head ${d === today ? 'is-today' : ''} ${d === day ? 'is-picked' : ''}`}
-                  title={view === 'week' ? 'Open this day' : undefined}
-                  onClick={() => {
-                    closePops()
-                    setDay(d)
-                    if (view === 'week') setView('day')
-                  }}
-                >
-                  <span className="pl-head-wd">{date.toLocaleDateString('en-GB', { weekday: 'short' })}</span>
-                  <span className="pl-head-num num">{date.getDate()}</span>
-                </button>
-              )
-            })}
-          </div>
+        <div className="pl-heads" style={{ '--n': days.length }}>
+          <span className="pl-gmt" />
+          {days.map((d) => {
+            const date = parseKey(d)
+            return (
+              <button
+                key={d}
+                className={`pl-head ${d === today ? 'is-today' : ''} ${d === day ? 'is-picked' : ''}`}
+                title={view === 'week' ? 'Open this day' : undefined}
+                onClick={() => {
+                  closePops()
+                  setDay(d)
+                  if (view === 'week') setView('day')
+                }}
+              >
+                <span className="pl-head-wd">{date.toLocaleDateString('en-GB', { weekday: 'short' })}</span>
+                <span className="pl-head-num num">{date.getDate()}</span>
+              </button>
+            )
+          })}
+        </div>
 
+        <div className="pl-scroll" ref={scroller} onScroll={() => (detail || quick) && closePops()}>
           <div className="pl-grid" style={{ height: px(DAY_MIN) }}>
             <div className="off-hours pl-off" style={{ top: 0, height: px(startMin) }} />
             <div className="off-hours pl-off" style={{ top: px(endMin), bottom: 0 }} />
@@ -361,11 +387,11 @@ export function Planner({ data }) {
                   ))}
                   {columns[col].map((b) =>
                     moving?.id === b.task.id ? null : (
-                      <Block key={b.task.id} b={b} start={b.start} end={b.end} today={today} nowMin={nowMin} isToday={d === today} onPointerDown={(e) => onBlockDown(e, b, col)} />
+                      <Block key={b.task.id} b={b} start={b.start} end={b.end} nowMin={nowMin} isToday={d === today} onPointerDown={(e) => onBlockDown(e, b, col)} />
                     ),
                   )}
                   {moving && moving.col === col && (
-                    <Block b={{ task: moving.task, col: 0, cols: 1 }} start={moving.start} end={moving.end} today={today} nowMin={nowMin} isToday={d === today} dragging />
+                    <Block b={{ task: moving.task, col: 0, cols: 1 }} start={moving.start} end={moving.end} nowMin={nowMin} isToday={d === today} dragging />
                   )}
                   {ghost && ghost.col === col && (
                     <div className="plan-ghost" style={{ top: px(ghost.start) + 1, height: Math.max(px(ghost.end - ghost.start) - 3, 12) }}>
@@ -417,11 +443,13 @@ export function Planner({ data }) {
         />
       )}
       {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} focusId={focus?.taskId} onClose={() => setDialog(null)} />}
+      {panel === 'customize' && <CustomizePanel ntp={{ ...ntp, ...preview }} onClose={closePanel} onPreview={previewLook} />}
+      {panel === 'settings' && <SettingsPanel data={data} onClose={closePanel} />}
     </div>
   )
 }
 
-function Block({ b, start, end, today, nowMin, isToday, dragging, onPointerDown }) {
+function Block({ b, start, end, nowMin, isToday, dragging, onPointerDown }) {
   const len = end - start
   const short = px(len) < 44 // too short for two lines: title and length on one
   const state = b.task.done ? 'is-done' : isToday && nowMin >= end ? 'is-past' : isToday && nowMin >= start ? 'is-now' : ''
@@ -429,7 +457,7 @@ function Block({ b, start, end, today, nowMin, isToday, dragging, onPointerDown 
   return (
     <div
       className={`evt plan-block ${state} ${short ? 'short' : ''} ${dragging ? 'dragging' : ''}`}
-      title={`${b.task.title} · ${minLabel(start)}–${minLabel(end)}`}
+      title={`${b.task.title}, ${minLabel(start)}–${minLabel(end)}`}
       style={{
         '--c': colorHex(b.task.color) ?? undefined,
         '--p': live ? `${elapsed(start, end, nowMin) * 100}%` : undefined,
@@ -445,10 +473,7 @@ function Block({ b, start, end, today, nowMin, isToday, dragging, onPointerDown 
         {b.task.priority < 3 && !b.task.done && <PriorityIcon level={b.task.priority} size={11} />}
         <span>{b.task.title}</span>
       </div>
-      <div className="evt-time">
-        {blockLength(start, end, live ? nowMin : undefined)}
-        {!short && b.task.due && <span className={isUrgent(b.task, today) ? 'amber-c' : ''}> · {leftText(daysLeft(b.task, today)).toLowerCase()}</span>}
-      </div>
+      <div className="evt-time">{blockLength(start, end, live ? nowMin : undefined)}</div>
       <div className="plan-resize" aria-hidden="true" />
     </div>
   )
@@ -467,7 +492,7 @@ function PlanItem({ task, today, onOpen, onDragDone }) {
       }}
       onDragEnd={onDragDone}
       onClick={onOpen}
-      title="Drag onto a day · click to edit"
+      title="Drag onto a day, click to edit"
     >
       <span className="plan-item-title">
         {task.priority < 3 && <PriorityIcon level={task.priority} size={12} />}
@@ -526,7 +551,7 @@ function QuickBlock({ anchor, day, today, range, onClose, onMore }) {
         />
       </div>
       <p className="quick-when muted small">
-        {dayText(day, today)} · <span className="num">{minLabel(range.start)} – {minLabel(range.end)}</span> · {spanText(range.end - range.start)}
+        {dayText(day, today)}, <span className="num">{minLabel(range.start)} – {minLabel(range.end)}</span>, {blockLength(range.start, range.end)}
       </p>
       <div className="quick-rows">
         <div className="quick-row">
@@ -594,7 +619,7 @@ function BlockDetail({ task, anchor, today, focusId, onClose, onEdit }) {
         </button>
       </header>
       <p className="detail-when">
-        {dayText(task.day, today)} · <span className="num">{minLabel(start)} – {minLabel(end)}</span> · {spanText(end - start)}
+        {dayText(task.day, today)}, <span className="num">{minLabel(start)} – {minLabel(end)}</span>, {blockLength(start, end)}
       </p>
       <ul className="detail-props">
         <li>
@@ -605,7 +630,7 @@ function BlockDetail({ task, anchor, today, focusId, onClose, onEdit }) {
           <li className={isUrgent(task, today) ? 'amber-c' : ''}>
             <Flag size={13} strokeWidth={1.5} />
             <span>
-              Due {dayText(task.due, today)} · {leftText(daysLeft(task, today)).toLowerCase()}
+              Due {dayText(task.due, today)}, {leftText(daysLeft(task, today)).toLowerCase()}
             </span>
           </li>
         )}

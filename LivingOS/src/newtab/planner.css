@@ -1,28 +1,47 @@
-/* The planner: a calendar page. A sidebar (new task, the month, tasks to place) and the days as
-   a grid, one day or a week, with your blocks in their colours. */
+/* The planner: a calendar page. Under the new tab's top bar, two cards: a sidebar (new task, the
+   month, tasks to place) and the days as a grid, one day or a week, with your blocks in their colours.
+   The root is unpositioned: the bookmarks row measures from the window (bookmarks.css). */
 .planner {
   display: grid;
   grid-template-columns: 276px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-areas: 'top top' 'side main';
+  gap: 16px;
   height: 100vh;
+  max-width: 1680px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+/* The bookmarks strip's 36 px, then 16 px to the top bar, as on the new tab. */
+.planner.with-bar {
+  padding-top: 52px;
+}
+
+.planner > .top {
+  grid-area: top;
+}
+
+/* ---------- Cards ---------- */
+/* Solid without a photo; on one, the new tab's glass (wallpaper.css) and the rules at the end of this file. */
+.pl-side,
+.pl-main {
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #0e0e10;
 }
 
 /* ---------- Sidebar ---------- */
 .pl-side {
+  grid-area: side;
   display: flex;
   flex-direction: column;
   gap: 24px;
   min-height: 0;
   padding: 22px 20px 28px;
   overflow-y: auto;
-  border-right: 1px solid var(--line);
-  background: #0e0e10;
   scrollbar-width: thin;
   scrollbar-color: #2a2a30 transparent;
-}
-
-.pl-side .page-back {
-  align-self: flex-start;
-  height: 28px;
 }
 
 .pl-new {
@@ -70,11 +89,6 @@
   align-items: center;
   gap: 8px;
   min-height: 24px;
-}
-
-.pl-hint {
-  margin: 0 0 4px;
-  line-height: 1.45;
 }
 
 .pl-list {
@@ -128,19 +142,22 @@
 
 /* ---------- Toolbar ---------- */
 .pl-main {
+  grid-area: main;
   display: flex;
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
 }
 
 .pl-bar {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
-  height: 70px;
-  padding: 0 24px 0 28px;
+  gap: 8px 12px;
+  min-height: 64px;
+  padding: 12px 16px 12px 20px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -163,27 +180,33 @@
 }
 
 .pl-bar .pill {
+  margin-left: auto; /* on its own line when the bar wraps, it stays at the right */
   height: 36px;
   padding: 0 16px;
   font-size: 14px;
 }
 
 /* ---------- The grid ---------- */
+/* The day names sit above the scroller, not in it: nothing scrolls under them, so they need no solid band.
+   Both reserve the same thin scrollbar's gutter, so each name stays over its column. */
+.pl-heads,
 .pl-scroll {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: #2a2a30 transparent;
 }
 
+.pl-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
 .pl-heads {
-  position: sticky;
-  top: 0;
-  z-index: 7;
+  flex: none;
   display: grid;
   grid-template-columns: 64px repeat(var(--n), minmax(0, 1fr));
-  background: var(--ink);
+  overflow: hidden;
   border-bottom: 1px solid var(--line);
 }
 
@@ -215,6 +238,10 @@
   border-radius: 50%;
   font-size: 18px;
   transition: background var(--fast) var(--ease);
+}
+
+.pl-head:focus-visible {
+  outline-offset: -2px; /* the row clips anything outside it */
 }
 
 .pl-head:hover .pl-head-num {
@@ -510,25 +537,89 @@
   font-size: 12px;
 }
 
+/* A laptop-width card has no room for the total beside the controls; what still doesn't fit wraps. */
+@media (max-width: 1200px) {
+  .pl-sum {
+    display: none;
+  }
+}
+
 @media (max-width: 960px) {
   .planner {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    grid-template-areas: 'top' 'side' 'main';
+    height: auto;
+    min-height: 100vh;
   }
 
   .pl-side {
     max-height: 34vh;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+  }
+
+  .pl-main {
+    height: 80vh;
   }
 
   .pl-bar {
-    flex-wrap: wrap;
-    height: auto;
     padding: 12px 16px;
   }
+}
 
-  .pl-sum {
-    display: none;
-  }
+/* ---------- On a photo ---------- */
+/* The cards are the new tab's glass (wallpaper.css). Lines turn to faint white so they sit on it, and the
+   grid gets a darker layer of its own, so hour labels and blocks read on any photo. */
+.planner.walled :is(.pl-bar, .pl-heads, .pl-hour, .pl-day, .pl-head) {
+  border-color: rgba(255, 255, 255, 0.08);
+}
+
+.planner.walled .pl-hour.first {
+  border-top-color: transparent;
+}
+
+.planner.walled .pl-half {
+  border-top-color: rgba(255, 255, 255, 0.04);
+}
+
+.planner.walled .pl-scroll {
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.planner.walled :is(.pl-side, .pl-heads, .pl-scroll) {
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+.planner.walled .pl-new {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.planner.walled .pl-new:hover {
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+.planner.walled .plan-item {
+  background: rgba(255, 255, 255, 0.05);
+  box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.planner.walled .plan-item:hover {
+  background: rgba(255, 255, 255, 0.09);
+  box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+/* Straight on the photo, like the new tab's date in the same spot: a lighter grey and a soft shadow. */
+.planner.walled .top .page-back {
+  color: #d6d6dc;
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.35);
+}
+
+.planner.walled .top .page-back:hover {
+  color: var(--paper);
+}
+
+/* Bent edges stay on the new tab: over the planner's big scrolling grid they cost ~9× the frame time. */
+.planner.walled.bend :is(.pl-side, .pl-main) {
+  backdrop-filter: blur(var(--glass-frost, 24px)) saturate(1.6);
 }

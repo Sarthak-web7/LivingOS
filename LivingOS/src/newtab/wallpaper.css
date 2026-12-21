@@ -46,8 +46,9 @@ html.walled body::after {
 }
 
 /* ---------- Glass ---------- */
-/* Frosted, tinted, a thin bright rim along the top like light catching the edge, a soft shadow. */
-.ntp.walled :is(.search-field, .daystats, .sched, .ntp-side, .bm-island) {
+/* Frosted, tinted, a thin bright rim along the top like light catching the edge, a soft shadow.
+   The planner's two cards (.pl-side, .pl-main) are the same glass. */
+.ntp.walled :is(.search-field, .daystats, .sched, .ntp-side, .bm-island, .pl-side, .pl-main) {
   background: rgba(16, 16, 20, var(--glass-tint, 0.6));
   backdrop-filter: blur(var(--glass-frost, 24px)) saturate(1.6);
   border-color: transparent;
@@ -58,7 +59,7 @@ html.walled body::after {
     0 16px 48px rgba(0, 0, 0, 0.28);
 }
 
-.ntp.walled.bend :is(.search-field, .daystats, .sched, .ntp-side, .bm-island) {
+.ntp.walled.bend :is(.search-field, .daystats, .sched, .ntp-side, .bm-island, .pl-side, .pl-main) {
   backdrop-filter: blur(var(--glass-frost, 24px)) saturate(1.6) url(#lg-bend);
 }
 
@@ -120,7 +121,7 @@ html.walled body::after {
 
 /* ---------- Text on the photo ---------- */
 /* Grey text and hour lines step up a little so they don't sink into the photo. */
-.ntp.walled :is(.top, .ntp-hello, .ntp-grid) {
+.ntp.walled :is(.top, .ntp-hello, .ntp-grid, .pl-side, .pl-main) {
   --ash: #bebec7;
 }
 

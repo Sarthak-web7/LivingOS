@@ -66,6 +66,12 @@ export function splitChange(cur, next) {
   return { now, loosened }
 }
 
+// 'From tomorrow: instagram.com off the list, budget 90 min' while a loosening waits, otherwise ''.
+export function fromTomorrowText(settings, pending) {
+  if (!pending) return ''
+  return `From tomorrow: ${splitChange(settings, pending.settings).loosened.join(', ')}`
+}
+
 // Saves `next`. Returns the list of loosening changes that were deferred to tomorrow.
 export async function saveSettings(next) {
   const cur = await getSettings()

@@ -169,7 +169,7 @@ export function BusyEvent({ item, start, end, short, past, className = '', style
       href={item.link ?? undefined}
       target="_blank"
       rel="noreferrer"
-      title={`${item.title} · ${time} · Google Calendar`}
+      title={`${item.title}, ${time}, Google Calendar`}
       draggable={false}
     >
       <span className="evt-title">
