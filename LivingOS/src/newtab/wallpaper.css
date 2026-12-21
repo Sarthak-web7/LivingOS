@@ -1,44 +1,34 @@
 /* The photo behind the new tab, and the glass the dashboard sits on while it's there.
-   Everything here hangs off .ntp.walled, so with no wallpaper the page is exactly as before.
-   The look comes in as variables on the shell: --wall-dim, --wall-blur, --glass-frost, --glass-tint. */
+   Everything here hangs off .walled, so with no wallpaper the page is exactly as before.
+   The look comes in as variables on <html>: --wall-image, --wall-dim, --wall-blur, --glass-frost, --glass-tint. */
 
 /* ---------- The photo ---------- */
-/* The body paints its own dark background above anything behind it, so it steps aside. */
-body:has(.ntp.walled) {
+/* On <html>, not in the page's markup, so public/wall-boot.js can put it up in the first frame,
+   before the page's script has loaded. The body paints its own dark background above anything
+   behind it, so it steps aside. */
+html.walled body {
   background: transparent;
 }
 
-.wall {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  pointer-events: none;
-}
-
 /* Blurring softens the edges too, so the photo is drawn a little past the window to hide that. */
-.wall img {
-  position: absolute;
-  top: calc(var(--wall-blur, 0px) * -2);
-  left: calc(var(--wall-blur, 0px) * -2);
-  width: calc(100% + var(--wall-blur, 0px) * 4);
-  height: calc(100% + var(--wall-blur, 0px) * 4);
-  object-fit: cover;
+html.walled body::before {
+  content: '';
+  position: fixed;
+  inset: calc(var(--wall-blur, 0px) * -2);
+  z-index: -1;
+  background: var(--wall-image) center / cover no-repeat;
   filter: blur(var(--wall-blur, 0px));
-  opacity: 0;
-  transition: opacity 240ms var(--ease);
-}
-
-.wall img.ready {
-  opacity: 1;
+  pointer-events: none;
 }
 
 /* Dim, plus a deeper band along the top where the date, icons and greeting sit straight on the
    photo. The band follows Dim, so at 0 the photo shows untouched. */
-.wall::after {
+html.walled body::after {
   content: '';
-  position: absolute;
+  position: fixed;
   inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background:
     linear-gradient(
       to bottom,
@@ -53,12 +43,6 @@ body:has(.ntp.walled) {
   position: absolute;
   width: 0;
   height: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wall img {
-    transition: none;
-  }
 }
 
 /* ---------- Glass ---------- */

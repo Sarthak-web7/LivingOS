@@ -51,3 +51,17 @@ export function lookVars(look) {
     '--glass-tint': String(look.tint),
   }
 }
+
+// Which picture is up: a built-in's id, or your upload as of when it was saved. A new upload is a new picture.
+export function wallKey(ntp) {
+  const choice = wallpaperChoice(ntp.wallpaper)
+  return choice === 'upload' ? `upload:${ntp.uploadedAt}` : choice
+}
+
+// What public/wall-boot.js puts up in the next new tab before its script runs: the picture and the
+// saved look. Null with no photo to show, so a removed or missing one never comes back.
+export function bootWall(ntp, src) {
+  const key = wallKey(ntp)
+  if (key === 'none' || !src) return null
+  return { key, image: src, vars: lookVars(normalizeLook(ntp)) }
+}

@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { withNtpDefaults } from './ntp.js'
 import {
+  bootWall,
   builtinSrc,
   fitWithin,
   LOOK_DEFAULTS,
@@ -10,6 +11,7 @@ import {
   lookVars,
   normalizeLook,
   thumbSrc,
+  wallKey,
   wallpaperChoice,
   WALLPAPERS,
 } from './wallpaper.js'
@@ -79,4 +81,25 @@ test('new-tab prefs start with no wallpaper and the default look', () => {
   assert.equal(ntp.wallpaper, 'none')
   assert.equal(ntp.uploadedAt, 0)
   for (const [key, value] of Object.entries(LOOK_DEFAULTS)) assert.equal(ntp[key], value, key)
+})
+
+test('each picture has its own key: a new upload is a new picture', () => {
+  assert.equal(wallKey({ wallpaper: 'moon-wave' }), 'moon-wave')
+  assert.equal(wallKey({ wallpaper: 'upload', uploadedAt: 123 }), 'upload:123')
+  assert.equal(wallKey({ wallpaper: 'gone' }), 'none')
+})
+
+test('the next tab gets the photo and the saved look to put up before its script runs', () => {
+  const ntp = withNtpDefaults({ wallpaper: 'moon-wave', dim: 0.5, blur: 99 })
+  assert.deepEqual(bootWall(ntp, '/wallpapers/moon-wave.webp'), {
+    key: 'moon-wave',
+    image: '/wallpapers/moon-wave.webp',
+    vars: { '--wall-dim': '0.5', '--wall-blur': '20px', '--glass-frost': '24px', '--glass-tint': '0.6' },
+  })
+})
+
+test('nothing is kept for the next tab without a photo to show', () => {
+  assert.equal(bootWall(withNtpDefaults({}), null), null)
+  assert.equal(bootWall(withNtpDefaults({ wallpaper: 'none' }), '/wallpapers/moon-wave.webp'), null)
+  assert.equal(bootWall(withNtpDefaults({ wallpaper: 'upload', uploadedAt: 5 }), null), null) // still loading, or gone
 })

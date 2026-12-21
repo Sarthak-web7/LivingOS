@@ -5,7 +5,6 @@ import { hm } from '../shared/format.js'
 import { greeting } from '../shared/ntp.js'
 import { ritualDue } from '../shared/ritual.js'
 import { nowAndNext } from '../shared/tasks.js'
-import { lookVars, normalizeLook, wallpaperChoice } from '../shared/wallpaper.js'
 import { go, useNow } from '../ui/hooks.js'
 import '../ui/events.css'
 import { CustomizePanel } from './Customize.jsx'
@@ -15,7 +14,7 @@ import { PlanNudge, TallyDialog } from './Rituals.jsx'
 import { Schedule } from './Schedule.jsx'
 import { SearchBox } from './Search.jsx'
 import { TaskDialog } from './TaskDialog.jsx'
-import { useWallpaperSrc, Wallpaper } from './Wallpaper.jsx'
+import { GlassDefs, useWallpaper } from './Wallpaper.jsx'
 import './ntp.css'
 import './wallpaper.css'
 
@@ -39,10 +38,7 @@ export function Home({ data }) {
   const busy = Boolean(dialog || customizing || ritual)
   const due = ritualDue({ ritual: data.ritual, settings, tasks, now, today })
   const { now: current } = nowAndNext(tasks, focus, today)
-  const choice = wallpaperChoice(ntp.wallpaper)
-  const wall = useWallpaperSrc(choice, ntp.uploadedAt)
-  const walled = choice !== 'none' && !wall.missing
-  const look = { ...normalizeLook(ntp), ...preview }
+  const { walled, look } = useWallpaper(ntp, preview)
 
   const add = (initial = {}) => setDialog({ initial })
   const side = ntp.sites || ntp.deadlines
@@ -79,11 +75,8 @@ export function Home({ data }) {
   }, [busy])
 
   return (
-    <div
-      className={`shell ntp${walled ? ' walled' : ''}${walled && look.bend ? ' bend' : ''}`}
-      style={walled ? lookVars(look) : undefined}
-    >
-      {walled && <Wallpaper src={wall.src} />}
+    <div className={`shell ntp${walled ? ' walled' : ''}${walled && look.bend ? ' bend' : ''}`}>
+      {walled && <GlassDefs />}
       <header className="top">
         <span className="top-date muted">{longDate(now)}</span>
         <nav className="top-nav">

@@ -6,6 +6,10 @@
     <meta name="color-scheme" content="dark" />
     <title>LivingOS</title>
     <style>html,body{background:#0B0B0C}</style>
+    <!-- Your wallpaper in the first frame (public/wall-boot.js). A plain script, so it runs before anything paints. -->
+    <script src="/wall-boot.js"></script>
+    <!-- Inter's Latin letters, fetched now so the first text isn't drawn in a fallback font and then swapped. -->
+    <link rel="preload" href="/node_modules/@fontsource-variable/inter/files/inter-latin-opsz-normal.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <div id="root"></div>
