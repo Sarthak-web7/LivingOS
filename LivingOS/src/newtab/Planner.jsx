@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { colorHex } from '../shared/colors.js'
 import { addDays, hmToMin, longDate, parseKey, weekOf } from '../shared/dates.js'
 import { duration, estimate, hm } from '../shared/format.js'
-import { columnAt, DAY_MIN, DEFAULT_BLOCK, layoutBlocks, minLabel, SNAP, snap } from '../shared/plan.js'
+import { columnAt, DAY_MIN, DEFAULT_BLOCK, layoutDay, minLabel, SNAP, snap } from '../shared/plan.js'
 import { saveRitual } from '../shared/ritual.js'
 import { send } from '../shared/store.js'
 import { daysLeft, isUrgent, leftText } from '../shared/tally.js'
@@ -14,6 +14,7 @@ import { go, useNow } from '../ui/hooks.js'
 import { Popover } from '../ui/Popover.jsx'
 import { PRIORITIES, PriorityIcon } from '../ui/Priority.jsx'
 import { spanText } from '../ui/TimeSelect.jsx'
+import { BusyEvent } from './Schedule.jsx'
 import { TaskDialog } from './TaskDialog.jsx'
 import '../ui/events.css'
 import './planner.css'
@@ -26,9 +27,10 @@ const VIEW_KEY = 'livingos.planView'
 
 // Plan your days the way you'd fill a calendar: drag on the grid to make a block, drag a task in
 // from the side, drag a block to move it (to another day, in the week), pull its bottom edge to
-// make it longer. One day at a time, or the whole week.
+// make it longer. One day at a time, or the whole week. Busy time from Google Calendar sits in
+// grey beside your blocks.
 export function Planner({ data }) {
-  const { tasks, settings, today, focus } = data
+  const { tasks, settings, today, focus, busy } = data
   const now = useNow(10_000)
   const [day, setDay] = useState(today)
   const [view, setView] = useState(() => (localStorage.getItem(VIEW_KEY) === 'day' ? 'day' : 'week'))
@@ -46,7 +48,8 @@ export function Planner({ data }) {
   const nowMin = (now - new Date(now).setHours(0, 0, 0, 0)) / 60000
   const startMin = hmToMin(settings.dayStart)
   const endMin = Math.max(hmToMin(settings.dayEnd), startMin + 60)
-  const columns = days.map((d) => layoutBlocks(tasks, d))
+  const laid = days.map((d) => layoutDay(tasks, busy, d))
+  const columns = laid.map((l) => l.blocks)
   const blockCount = columns.reduce((n, c) => n + c.length, 0)
   const plannedMin = columns.flat().reduce((s, b) => s + b.end - b.start, 0)
   const marks = new Set(tasks.filter((t) => t.start && t.day).map((t) => t.day))
@@ -339,6 +342,23 @@ export function Planner({ data }) {
             >
               {days.map((d, col) => (
                 <div key={d} className={`pl-day ${d === today ? 'is-today' : ''}`} style={{ left: `${(col / days.length) * 100}%`, width: `${100 / days.length}%` }}>
+                  {laid[col].busy.map((b) => (
+                    <BusyEvent
+                      key={b.busy.key}
+                      item={b.busy}
+                      start={b.start}
+                      end={b.end}
+                      short={px(b.end - b.start) < 44}
+                      past={d < today || (d === today && nowMin >= b.end)}
+                      className="plan-busy"
+                      style={{
+                        top: px(b.start) + 1,
+                        height: Math.max(px(b.end - b.start) - 3, 14),
+                        left: `${(b.col / b.cols) * 100}%`,
+                        width: `calc(${100 / b.cols}% - 6px)`,
+                      }}
+                    />
+                  ))}
                   {columns[col].map((b) =>
                     moving?.id === b.task.id ? null : (
                       <Block key={b.task.id} b={b} start={b.start} end={b.end} today={today} nowMin={nowMin} isToday={d === today} onPointerDown={(e) => onBlockDown(e, b, col)} />

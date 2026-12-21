@@ -1,11 +1,12 @@
-import { Check } from 'lucide-react'
+import { CalendarSync, Check } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { colorHex } from '../shared/colors.js'
 import { hmToMin, secOfDay } from '../shared/dates.js'
 import { hm } from '../shared/format.js'
-import { blockOf, DAY_MIN, DEFAULT_BLOCK, layoutBlocks, minLabel, SNAP } from '../shared/plan.js'
+import { DAY_MIN, DEFAULT_BLOCK, layoutDay, minLabel, SNAP } from '../shared/plan.js'
 import { send } from '../shared/store.js'
 import { setDone, todayTasks, withTaskDefaults } from '../shared/tasks.js'
+import { connectCalendar } from '../ui/gcal.js'
 import { PriorityIcon } from '../ui/Priority.jsx'
 import '../ui/events.css'
 
@@ -14,15 +15,17 @@ const px = (min) => (min * HOUR) / 60
 const ANYTIME_SHOWN = 5
 
 // Today as a calendar under the search: tasks without a time in a row at the top, then the hours,
-// with your blocks in their colours, a thin track of what actually happened and the now-line.
-// Click an empty hour to add a task there; click a block to edit it; tick it when it's done.
+// with your blocks in their colours, busy time from Google Calendar in grey, a thin track of what
+// actually happened and the now-line. Click an empty hour to add a task there; click a block to
+// edit it; tick it when it's done. At the end, the way to connect Google Calendar.
 export function Schedule({ data, now, current, onAdd, onEdit }) {
-  const { settings, tasks, day, focus, today } = data
+  const { settings, tasks, day, focus, today, gcal } = data
   const from = hmToMin(settings.dayStart)
   const to = Math.max(hmToMin(settings.dayEnd), from + 60)
   const nowMin = (now - new Date(now).setHours(0, 0, 0, 0)) / 60000
-  const blocks = layoutBlocks(tasks.map(withTaskDefaults), today)
+  const { blocks, busy } = layoutDay(tasks.map(withTaskDefaults), data.busy, today)
   const anytime = todayTasks(tasks, today).filter((t) => !t.start)
+  const allDay = data.busy.filter((b) => b.day === today && b.allDay)
   const scroller = useRef(null)
   const lane = useRef(null)
   const [hover, setHover] = useState(null)
@@ -51,8 +54,8 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
 
   return (
     <section className="sched" aria-label="Today's schedule">
-      <StatusLine blocks={blocks} current={current} nowMin={nowMin} from={from} to={to} />
-      {anytime.length > 0 && <Anytime tasks={anytime} onToggle={toggle} onEdit={onEdit} />}
+      <StatusLine blocks={blocks} busy={busy} current={current} nowMin={nowMin} from={from} to={to} />
+      {(anytime.length > 0 || allDay.length > 0) && <Anytime tasks={anytime} busy={allDay} onToggle={toggle} onEdit={onEdit} />}
 
       <div className="sched-scroll" ref={scroller}>
         <div className="sched-grid" style={{ height: px(DAY_MIN) }}>
@@ -84,6 +87,23 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
             }}
             onMouseLeave={() => setHover(null)}
           >
+            {busy.map((b) => {
+              const short = px(b.end - b.start) < 44
+              return (
+                <div
+                  key={b.busy.key}
+                  className={`evt-slot ${short ? 'short' : ''}`}
+                  style={{
+                    top: px(b.start) + 1,
+                    height: Math.max(px(b.end - b.start) - 3, 20),
+                    left: `${(b.col / b.cols) * 100}%`,
+                    width: `calc(${100 / b.cols}% - ${b.cols > 1 ? 4 : 0}px)`,
+                  }}
+                >
+                  <BusyEvent item={b.busy} start={b.start} end={b.end} short={short} past={nowMin >= b.end} />
+                </div>
+              )
+            })}
             {blocks.map((b) => {
               const len = b.end - b.start
               const short = px(len) < 44 // too short for two lines: title and start time on one
@@ -129,7 +149,52 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
           </span>
         </div>
       </div>
+      <CalendarLink gcal={gcal} />
     </section>
+  )
+}
+
+// Busy time from Google Calendar: someone else's event, or one from another calendar. It opens in Google.
+export function BusyEvent({ item, start, end, short, past, className = '', style }) {
+  const time = short ? minLabel(start) : `${minLabel(start)} – ${minLabel(end)}`
+  return (
+    <a
+      className={`evt busy ${short ? 'short' : ''} ${past ? 'is-past' : ''} ${className}`}
+      style={style}
+      href={item.link ?? undefined}
+      target="_blank"
+      rel="noreferrer"
+      title={`${item.title} · ${time} · Google Calendar`}
+      draggable={false}
+    >
+      <span className="evt-title">
+        <span>{item.title}</span>
+      </span>
+      <span className="evt-time">{time}</span>
+    </a>
+  )
+}
+
+// The end of the schedule: connect Google Calendar, or sign in again when Google let go.
+// Once it's connected and working, nothing shows here.
+function CalendarLink({ gcal }) {
+  const [problem, setProblem] = useState(null)
+  if (gcal.connected && gcal.error !== 'signin') return null
+
+  async function connect() {
+    setProblem(null)
+    const { reason } = await connectCalendar()
+    if (reason) setProblem(reason)
+  }
+
+  return (
+    <div className="sched-gcal">
+      <button className="sched-gcal-btn" onClick={connect}>
+        <CalendarSync size={14} strokeWidth={1.75} />
+        {gcal.connected ? 'Google Calendar signed out · Reconnect' : 'Connect Google Calendar'}
+      </button>
+      {problem && <span className="sched-gcal-note small">{problem}</span>}
+    </div>
   )
 }
 
@@ -150,7 +215,7 @@ function Tick({ done, title, className, onClick }) {
 
 // Tasks for today without a time, like a calendar's all-day row. Open ones show; the done ones
 // and any past the first few fold into a '+N' chip.
-function Anytime({ tasks, onToggle, onEdit }) {
+function Anytime({ tasks, busy, onToggle, onEdit }) {
   const [all, setAll] = useState(false)
   const open = tasks.filter((t) => !t.done)
   const done = tasks.filter((t) => t.done)
@@ -163,6 +228,13 @@ function Anytime({ tasks, onToggle, onEdit }) {
     <div className="anytime">
       <span className="anytime-gutter">Any time</span>
       <ul className="anytime-list">
+        {busy.map((b) => (
+          <li key={b.key} className="any busy">
+            <a className="any-title" href={b.link ?? undefined} target="_blank" rel="noreferrer" title={`${b.title} · Google Calendar`}>
+              <span>{b.title}</span>
+            </a>
+          </li>
+        ))}
         {shown.map((t) => {
           const hex = colorHex(t.color)
           return (
@@ -191,10 +263,15 @@ function Anytime({ tasks, onToggle, onEdit }) {
   )
 }
 
-// 'Now · Physics revision · 22 min left' or 'Next · CS50 at 16:00'
-function StatusLine({ blocks, current, nowMin, from, to }) {
-  const live = blocks.find((b) => !b.task.done && b.start <= nowMin && nowMin < b.end)
-  const next = blocks.find((b) => !b.task.done && b.start > nowMin)
+// 'Now · Physics revision · 22 min left' or 'Next · CS50 at 16:00'. Your blocks come first;
+// busy time from Google Calendar counts when none of yours is on.
+function StatusLine({ blocks, busy, current, nowMin, from, to }) {
+  const items = [
+    ...blocks.filter((b) => !b.task.done).map((b) => ({ title: b.task.title, start: b.start, end: b.end, mine: true })),
+    ...busy.map((b) => ({ title: b.busy.title, start: b.start, end: b.end, mine: false })),
+  ]
+  const live = items.filter((i) => i.start <= nowMin && nowMin < i.end).sort((a, b) => b.mine - a.mine)[0]
+  const next = items.filter((i) => i.start > nowMin).sort((a, b) => a.start - b.start || b.mine - a.mine)[0]
   let tag = 'Free'
   let title = null
   let note = blocks.length ? null : 'Click an hour to plan it'
@@ -207,11 +284,11 @@ function StatusLine({ blocks, current, nowMin, from, to }) {
     note = null
   } else if (live) {
     tag = 'Now'
-    title = live.task.title
-    note = `${Math.max(1, Math.ceil(blockOf(live.task).end - nowMin))} min left`
+    title = live.title
+    note = `${Math.max(1, Math.ceil(live.end - nowMin))} min left`
   } else if (next) {
     tag = 'Next'
-    title = next.task.title
+    title = next.title
     note = minLabel(next.start)
   } else if (current) {
     tag = 'Up'

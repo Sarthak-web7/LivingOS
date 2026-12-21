@@ -19,9 +19,14 @@
     "declarativeNetRequest",
     "history",
     "bookmarks",
-    "notifications"
+    "notifications",
+    "identity"
   ],
   "host_permissions": ["<all_urls>"],
+  "oauth2": {
+    "client_id": "753641959496-7ojos5q0carcpb1cb4m07uep6gt72ee2.apps.googleusercontent.com",
+    "scopes": ["https://www.googleapis.com/auth/calendar"]
+  },
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },

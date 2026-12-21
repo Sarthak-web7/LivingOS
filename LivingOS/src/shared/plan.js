@@ -32,10 +32,22 @@ export function blockOf(task) {
 
 // The blocks on `day`, each with its column among the blocks it overlaps.
 export function layoutBlocks(tasks, day) {
-  const blocks = tasks
-    .filter((t) => t.day === day && t.start)
-    .map((task) => ({ task, ...blockOf(task), col: 0, cols: 1 }))
-    .sort((a, b) => a.start - b.start || b.end - a.end)
+  return layoutDay(tasks, [], day).blocks
+}
+
+// Your blocks and the busy time from Google Calendar on `day`, sharing the width where they overlap.
+// `busy` holds items from gcal.js busyItems(); all-day ones aren't on the grid.
+export function layoutDay(tasks, busy, day) {
+  const blocks = tasks.filter((t) => t.day === day && t.start).map((task) => ({ task, ...blockOf(task), col: 0, cols: 1 }))
+  const others = busy.filter((b) => b.day === day && !b.allDay).map((b) => ({ busy: b, start: b.start, end: b.end, col: 0, cols: 1 }))
+  placeSideBySide([...blocks, ...others])
+  const order = (a, b) => a.start - b.start || b.end - a.end
+  return { blocks: blocks.sort(order), busy: others.sort(order) }
+}
+
+// Gives each item ({ start, end }) its column among the items it overlaps: `col` of `cols`.
+function placeSideBySide(items) {
+  const blocks = [...items].sort((a, b) => a.start - b.start || b.end - a.end)
 
   let cluster = []
   let clusterEnd = -1

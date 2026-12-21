@@ -1,7 +1,9 @@
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { BOSS_LEVELS, PASS_OPTIONS, saveSettings, splitChange } from '../shared/settings.js'
+import { calendarStatus, connectCalendar, disconnectCalendar, syncCalendar } from '../ui/gcal.js'
 import { HoldButton } from '../ui/HoldButton.jsx'
+import { useNow } from '../ui/hooks.js'
 import { SiteList } from '../ui/SiteList.jsx'
 import { Stepper } from '../ui/Stepper.jsx'
 
@@ -10,6 +12,7 @@ const SECTIONS = [
   { id: 'gate', name: 'Gate rules' },
   { id: 'getting-in', name: 'Getting in' },
   { id: 'day', name: 'Your day' },
+  { id: 'calendar', name: 'Google Calendar' },
 ]
 
 export function Settings({ data }) {
@@ -124,6 +127,8 @@ export function Settings({ data }) {
               <input className="field num" type="time" value={draft.dayEnd} onChange={(e) => set({ dayEnd: e.target.value })} aria-label="Day ends" />
             </Row>
           </section>
+
+          <CalendarSection gcal={data.gcal} />
         </div>
       </div>
 
@@ -156,6 +161,60 @@ export function Settings({ data }) {
         </div>
       )}
     </div>
+  )
+}
+
+// Google Calendar works on its own: connecting, syncing and disconnecting take effect at once.
+function CalendarSection({ gcal }) {
+  const now = useNow(30_000)
+  const [problem, setProblem] = useState(null)
+  const [asked, setAsked] = useState(null) // what was just clicked, until storage shows it happened
+
+  useEffect(() => setAsked(null), [gcal.connected, gcal.lastSync, gcal.error])
+  // Nothing to show for it (Google had no changes and the error stayed the same): stop waiting.
+  useEffect(() => {
+    if (!asked) return
+    const id = setTimeout(() => setAsked(null), 15_000)
+    return () => clearTimeout(id)
+  }, [asked])
+
+  async function connect() {
+    setProblem(null)
+    const { reason } = await connectCalendar()
+    if (reason) setProblem(reason)
+  }
+
+  return (
+    <section id="calendar" className="group">
+      <h2 className="group-title">Google Calendar</h2>
+      <p className="group-desc">
+        Events you make yourself, on your phone or anywhere, become tasks here. Tasks you give a time show up in Google. Invites and your other calendars show as busy time.
+      </p>
+      {!gcal.connected ? (
+        <Row title="Not connected" desc={problem ?? 'Uses the Google account Chrome is signed in to.'}>
+          <button className="pill" onClick={connect}>
+            Connect
+          </button>
+        </Row>
+      ) : (
+        <Row title="Connected" desc={asked === 'sync' ? 'Syncing…' : calendarStatus(gcal, now)}>
+          <div className="chips">
+            {gcal.error === 'signin' ? (
+              <button className="pill" onClick={connect}>
+                Reconnect
+              </button>
+            ) : (
+              <button className="chip" disabled={asked === 'sync'} onClick={() => (setAsked('sync'), syncCalendar())}>
+                Sync now
+              </button>
+            )}
+            <button className="link" disabled={asked === 'off'} onClick={() => (setAsked('off'), disconnectCalendar())}>
+              Disconnect
+            </button>
+          </div>
+        </Row>
+      )}
+    </section>
   )
 }
 

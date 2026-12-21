@@ -86,6 +86,28 @@
   text-decoration-color: color-mix(in srgb, var(--paper) 50%, transparent);
 }
 
+/* Busy time from Google Calendar (invites, other calendars): hatched grey, quieter than your
+   own blocks, and it opens in Google rather than in LivingOS. */
+.evt.busy {
+  --c: #6e6e78;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.045) 0 5px, transparent 5px 10px),
+    color-mix(in srgb, var(--c) 12%, #111114);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  color: color-mix(in srgb, var(--paper) 78%, transparent);
+  padding-left: 9px;
+}
+
+.evt.busy:hover {
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0 5px, transparent 5px 10px),
+    color-mix(in srgb, var(--c) 20%, #111114);
+}
+
+.evt.busy .evt-time {
+  color: var(--ash);
+}
+
 /* ---------- A task's colour elsewhere ---------- */
 .color-dot {
   flex: none;

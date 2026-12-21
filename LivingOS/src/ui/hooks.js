@@ -15,7 +15,7 @@ export function useNow(ms = 1000) {
   return now
 }
 
-const KEYS = ['settings', 'pending', 'tasks', 'focus', 'passes', 'taskTime', 'ntp', 'recentSearches', 'ritual']
+const KEYS = ['settings', 'pending', 'tasks', 'focus', 'passes', 'taskTime', 'ntp', 'recentSearches', 'ritual', 'gcal', 'gcalBusy']
 
 // Everything a page needs from storage, kept live. Null until the first read lands
 // (a few milliseconds; pages render nothing until then rather than a spinner).
@@ -43,6 +43,8 @@ export function useData() {
         ntp: withNtpDefaults(raw.ntp),
         recent: raw.recentSearches ?? [],
         ritual: raw.ritual ?? {},
+        gcal: raw.gcal ?? { connected: false }, // Google Calendar: { connected, lastSync, error }
+        busy: raw.gcal?.connected ? (raw.gcalBusy?.items ?? []) : [], // its busy time, from gcal.js busyItems()
       })
     }
 

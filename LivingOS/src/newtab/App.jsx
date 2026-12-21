@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { send } from '../shared/store.js'
 import { useData, useRoute } from '../ui/hooks.js'
 import { Focus } from './Focus.jsx'
 import { Home } from './Home.jsx'
@@ -9,6 +11,12 @@ import { Time } from './Time.jsx'
 export function App() {
   const data = useData()
   const route = useRoute()
+
+  // A new tab catches up on Google Calendar (the worker skips it if it synced in the last minute).
+  useEffect(() => {
+    send('gcal:sync', { soon: true }).catch(() => {})
+  }, [])
+
   if (!data) return null
 
   if (!data.settings.setupDone || route === '/setup') return <Setup data={data} />

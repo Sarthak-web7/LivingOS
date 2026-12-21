@@ -806,6 +806,14 @@ button.focus-go {
   opacity: 0.5;
 }
 
+/* An all-day event from Google Calendar that isn't yours to tick. */
+.any.busy {
+  padding-left: 12px;
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.045) 0 5px, transparent 5px 10px), rgba(17, 17, 20, 0.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  color: color-mix(in srgb, var(--paper) 78%, transparent);
+}
+
 .any.done .any-title > span {
   text-decoration: line-through;
 }
@@ -933,6 +941,40 @@ button.focus-go {
   inset: 0;
   padding-right: 34px;
   cursor: pointer;
+}
+
+.evt-slot > .evt.busy {
+  padding-right: 8px;
+}
+
+/* The end of the schedule: connect Google Calendar (or sign in again). */
+.sched-gcal {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin: 10px 0 0 66px;
+}
+
+.sched-gcal-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ash);
+  transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+
+.sched-gcal-btn:hover {
+  color: var(--paper);
+  background: var(--graphite);
+}
+
+.sched-gcal-note {
+  color: var(--rose);
 }
 
 .evt-slot > .evt-check {
