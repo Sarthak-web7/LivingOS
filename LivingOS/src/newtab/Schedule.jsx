@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { colorHex } from '../shared/colors.js'
 import { hmToMin, secOfDay } from '../shared/dates.js'
 import { hm } from '../shared/format.js'
-import { DAY_MIN, DEFAULT_BLOCK, layoutDay, minLabel, SNAP } from '../shared/plan.js'
+import { blockLength, DAY_MIN, DEFAULT_BLOCK, elapsed, layoutDay, minLabel, SNAP } from '../shared/plan.js'
 import { send } from '../shared/store.js'
 import { setDone, todayTasks, withTaskDefaults } from '../shared/tasks.js'
 import { connectCalendar } from '../ui/gcal.js'
@@ -106,14 +106,18 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
             })}
             {blocks.map((b) => {
               const len = b.end - b.start
-              const short = px(len) < 44 // too short for two lines: title and start time on one
+              const short = px(len) < 44 // too short for two lines: title and length on one
               const done = b.task.done
               const state = done ? 'is-done' : nowMin >= b.end ? 'is-past' : nowMin >= b.start ? 'is-now' : ''
+              const live = state === 'is-now'
+              // On the slot for the tick, and on the block, whose own default would hide the slot's.
+              const c = colorHex(b.task.color) ?? undefined
               return (
                 <div
                   key={b.task.id}
                   className={`evt-slot ${short ? 'short' : ''}`}
                   style={{
+                    '--c': c,
                     top: px(b.start) + 1,
                     height: Math.max(px(len) - 3, 20),
                     left: `${(b.col / b.cols) * 100}%`,
@@ -122,7 +126,7 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
                 >
                   <button
                     className={`evt ${state} ${short ? 'short' : ''}`}
-                    style={{ '--c': colorHex(b.task.color) ?? undefined }}
+                    style={{ '--c': c, '--p': live ? `${elapsed(b.start, b.end, nowMin) * 100}%` : undefined }}
                     title={`${b.task.title} · ${minLabel(b.start)}–${minLabel(b.end)}`}
                     onClick={() => onEdit(b.task)}
                   >
@@ -130,7 +134,7 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
                       {b.task.priority < 3 && !done && <PriorityIcon level={b.task.priority} size={11} />}
                       <span>{b.task.title}</span>
                     </span>
-                    <span className="evt-time">{short ? minLabel(b.start) : `${minLabel(b.start)} – ${minLabel(b.end)}`}</span>
+                    <span className="evt-time">{blockLength(b.start, b.end, live ? nowMin : undefined)}</span>
                   </button>
                   <Tick done={done} title={b.task.title} className="evt-check" onClick={() => toggle(b.task)} />
                 </div>
@@ -155,8 +159,9 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
 }
 
 // Busy time from Google Calendar: someone else's event, or one from another calendar. It opens in Google.
+// Like your blocks it shows its length; the times are in the tooltip.
 export function BusyEvent({ item, start, end, short, past, className = '', style }) {
-  const time = short ? minLabel(start) : `${minLabel(start)} – ${minLabel(end)}`
+  const time = `${minLabel(start)} – ${minLabel(end)}`
   return (
     <a
       className={`evt busy ${short ? 'short' : ''} ${past ? 'is-past' : ''} ${className}`}
@@ -170,7 +175,7 @@ export function BusyEvent({ item, start, end, short, past, className = '', style
       <span className="evt-title">
         <span>{item.title}</span>
       </span>
-      <span className="evt-time">{time}</span>
+      <span className="evt-time">{blockLength(start, end)}</span>
     </a>
   )
 }

@@ -1,5 +1,6 @@
 /* Tasks drawn as calendar events, on the new tab's schedule and in the planner.
-   A task's colour (or neutral ash) shows as a tint behind it and a bar down its left edge. */
+   A solid fill in a muted shade of the task's colour (or neutral ash), a faint rim in the colour and a soft light
+   along the top, like the glass panels around it. The hours beside a block say when; the block says how long. */
 .evt {
   --c: #8a8a93;
   position: absolute;
@@ -7,19 +8,32 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 5px 8px 5px 12px;
+  padding: 6px 9px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--c) 17%, #111114);
-  box-shadow: inset 3px 0 0 var(--c);
-  color: var(--paper);
+  background: linear-gradient(
+    to bottom,
+    oklch(from var(--c) calc(l * 0.5) calc(c * 0.72) h),
+    oklch(from var(--c) calc(l * 0.42) calc(c * 0.72) h)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    inset 0 0 0 1px oklch(from var(--c) l c h / 0.2),
+    0 2px 8px rgba(0, 0, 0, 0.18);
+  color: #f2f2f2;
   font-size: 12.5px;
   line-height: 1.3;
   text-align: left;
-  transition: background var(--fast) var(--ease), box-shadow var(--fast) var(--ease), opacity var(--fast) var(--ease);
+  transition: filter var(--fast) var(--ease), box-shadow var(--fast) var(--ease), opacity var(--fast) var(--ease);
 }
 
 .evt:hover {
-  background: color-mix(in srgb, var(--c) 27%, #111114);
+  filter: brightness(1.1);
+}
+
+/* Above the running block's shade. */
+.evt-title,
+.evt-time {
+  position: relative;
 }
 
 .evt-title {
@@ -46,13 +60,12 @@
   font-family: var(--num);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  color: color-mix(in srgb, var(--c) 40%, var(--paper));
-  opacity: 0.8;
+  color: oklch(from var(--c) calc(l * 1.08) calc(c * 0.55) h / 0.85);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-/* Half an hour or less: one line, the time at the end. */
+/* Half an hour or less: one line, the length at the end. */
 .evt.short {
   flex-direction: row;
   align-items: center;
@@ -69,21 +82,65 @@
   flex: none;
 }
 
+/* Running: a soft white ring, and the part already gone shaded down to now (--p). */
 .evt.is-now {
-  box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px color-mix(in srgb, var(--c) 75%, transparent);
+  outline: 1.5px solid rgba(255, 255, 255, 0.7);
+  outline-offset: 1px;
+}
+
+.evt.is-now::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--p, 0);
+  background: rgba(0, 0, 0, 0.2);
+  pointer-events: none;
 }
 
 .evt.is-past {
   opacity: 0.55;
 }
 
+/* Done: the fill goes, an outline in the colour stays, the title is struck through. */
 .evt.is-done {
-  opacity: 0.45;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px oklch(from var(--c) l c h / 0.45);
+  color: rgba(237, 237, 237, 0.6);
+}
+
+.evt.is-done:hover {
+  filter: none;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.evt.is-done .evt-time {
+  color: rgba(237, 237, 237, 0.45);
 }
 
 .evt.is-done .evt-title > span {
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--paper) 50%, transparent);
+}
+
+/* Where relative colour isn't supported, the colour maths above is dropped as a whole: a plainer mix instead. */
+@supports not (color: oklch(from red l c h)) {
+  .evt {
+    background: color-mix(in srgb, var(--c) 30%, #141418);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.13),
+      inset 0 0 0 1px color-mix(in srgb, var(--c) 20%, transparent),
+      0 2px 8px rgba(0, 0, 0, 0.18);
+  }
+
+  .evt-time {
+    color: color-mix(in srgb, var(--c) 45%, #ededed);
+  }
+
+  .evt.is-done {
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
+  }
 }
 
 /* Busy time from Google Calendar (invites, other calendars): hatched grey, quieter than your
@@ -99,6 +156,7 @@
 }
 
 .evt.busy:hover {
+  filter: none;
   background:
     repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.06) 0 5px, transparent 5px 10px),
     color-mix(in srgb, var(--c) 20%, #111114);

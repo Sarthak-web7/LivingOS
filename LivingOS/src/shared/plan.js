@@ -1,6 +1,7 @@
 // The day plan: tasks with a start time become blocks on the day, as events do in a calendar.
 // Times are minutes after midnight. Imports nothing from tasks.js (tasks.js imports this).
 import { hmToMin } from './dates.js'
+import { estimate } from './format.js'
 
 export const SNAP = 15
 export const DEFAULT_BLOCK = 60
@@ -15,6 +16,18 @@ export function minLabel(min) {
   const h = Math.floor(min / 60)
   const m = Math.round(min % 60)
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+// What a block says about its time, since the hours beside it already say when: its length ('1h 30m'),
+// or, while it runs (`liveAt` inside it), what's left ('25m left', never '0m').
+export function blockLength(start, end, liveAt) {
+  if (liveAt >= start && liveAt < end) return `${estimate(Math.max(1, Math.ceil(end - liveAt)))} left`
+  return estimate(end - start)
+}
+
+// How much of a block is behind `nowMin`, from 0 to 1.
+export function elapsed(start, end, nowMin) {
+  return Math.min(Math.max((nowMin - start) / (end - start), 0), 1)
 }
 
 // Which of `n` equal columns across `width` pixels holds the point `x` (clamped to the ends).

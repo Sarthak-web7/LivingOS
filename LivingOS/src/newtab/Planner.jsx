@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { colorHex } from '../shared/colors.js'
 import { addDays, hmToMin, longDate, parseKey, weekOf } from '../shared/dates.js'
 import { duration, estimate, hm } from '../shared/format.js'
-import { columnAt, DAY_MIN, DEFAULT_BLOCK, layoutDay, minLabel, SNAP, snap } from '../shared/plan.js'
+import { blockLength, columnAt, DAY_MIN, DEFAULT_BLOCK, elapsed, layoutDay, minLabel, SNAP, snap } from '../shared/plan.js'
 import { saveRitual } from '../shared/ritual.js'
 import { send } from '../shared/store.js'
 import { daysLeft, isUrgent, leftText } from '../shared/tally.js'
@@ -423,13 +423,16 @@ export function Planner({ data }) {
 
 function Block({ b, start, end, today, nowMin, isToday, dragging, onPointerDown }) {
   const len = end - start
-  const short = px(len) < 44 // too short for two lines: title and start time on one
+  const short = px(len) < 44 // too short for two lines: title and length on one
   const state = b.task.done ? 'is-done' : isToday && nowMin >= end ? 'is-past' : isToday && nowMin >= start ? 'is-now' : ''
+  const live = state === 'is-now'
   return (
     <div
       className={`evt plan-block ${state} ${short ? 'short' : ''} ${dragging ? 'dragging' : ''}`}
+      title={`${b.task.title} · ${minLabel(start)}–${minLabel(end)}`}
       style={{
         '--c': colorHex(b.task.color) ?? undefined,
+        '--p': live ? `${elapsed(start, end, nowMin) * 100}%` : undefined,
         top: px(start) + 1,
         height: Math.max(px(len) - 3, 14),
         left: dragging ? 0 : `${(b.col / b.cols) * 100}%`,
@@ -443,7 +446,7 @@ function Block({ b, start, end, today, nowMin, isToday, dragging, onPointerDown 
         <span>{b.task.title}</span>
       </div>
       <div className="evt-time">
-        {short ? minLabel(start) : `${minLabel(start)} – ${minLabel(end)}`}
+        {blockLength(start, end, live ? nowMin : undefined)}
         {!short && b.task.due && <span className={isUrgent(b.task, today) ? 'amber-c' : ''}> · {leftText(daysLeft(b.task, today)).toLowerCase()}</span>}
       </div>
       <div className="plan-resize" aria-hidden="true" />

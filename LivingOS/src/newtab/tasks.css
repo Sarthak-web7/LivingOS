@@ -782,9 +782,28 @@ button.focus-go {
   font-size: 13px;
 }
 
+/* With a colour, a chip is filled like a block on the schedule (see events.css). */
 .any.has-color {
-  padding-left: 11px;
-  box-shadow: inset 3px 0 0 var(--c);
+  background: linear-gradient(
+    to bottom,
+    oklch(from var(--c) calc(l * 0.5) calc(c * 0.72) h),
+    oklch(from var(--c) calc(l * 0.42) calc(c * 0.72) h)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    inset 0 0 0 1px oklch(from var(--c) l c h / 0.2),
+    0 2px 8px rgba(0, 0, 0, 0.18);
+  color: #f2f2f2;
+}
+
+@supports not (color: oklch(from red l c h)) {
+  .any.has-color {
+    background: color-mix(in srgb, var(--c) 30%, #141418);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.13),
+      inset 0 0 0 1px color-mix(in srgb, var(--c) 20%, transparent),
+      0 2px 8px rgba(0, 0, 0, 0.18);
+  }
 }
 
 .any-title {
@@ -939,12 +958,12 @@ button.focus-go {
 
 .evt-slot > .evt {
   inset: 0;
-  padding-right: 34px;
   cursor: pointer;
 }
 
-.evt-slot > .evt.busy {
-  padding-right: 8px;
+/* Room in the title row for the tick. */
+.evt-slot > .evt:not(.busy) {
+  padding-left: 30px;
 }
 
 /* The end of the schedule: connect Google Calendar (or sign in again). */
@@ -977,22 +996,36 @@ button.focus-go {
   color: var(--rose);
 }
 
+/* A block's tick: in its title row, always there; ticked, it takes the block's colour. */
 .evt-slot > .evt-check {
   position: absolute;
+  z-index: 1;
   top: 7px;
-  right: 9px;
-  opacity: 0;
+  left: 9px;
+  width: 14px;
+  height: 14px;
+  color: #141416;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55);
 }
 
 .evt-slot.short > .evt-check {
   top: 50%;
-  margin-top: -8px;
+  margin-top: -7px;
 }
 
-.evt-slot:hover > .evt-check,
-.evt-check:focus-visible,
-.evt-check.on {
-  opacity: 1;
+.evt-slot > .evt-check:hover {
+  box-shadow: inset 0 0 0 1.5px #fff;
+}
+
+.evt-slot > .evt-check.on {
+  background: oklch(from var(--c, #8a8a93) calc(l * 0.85) calc(c * 0.8) h);
+  box-shadow: none;
+}
+
+@supports not (color: oklch(from red l c h)) {
+  .evt-slot > .evt-check.on {
+    background: var(--c, #8a8a93);
+  }
 }
 
 .sched-ghost {

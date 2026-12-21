@@ -309,7 +309,7 @@
 .plan-block.dragging {
   z-index: 3;
   cursor: grabbing;
-  box-shadow: inset 3px 0 0 var(--c), inset 0 0 0 1px var(--paper), 0 12px 30px rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 0 0 1px var(--paper), 0 12px 30px rgba(0, 0, 0, 0.55);
 }
 
 .plan-resize {
