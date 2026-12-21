@@ -35,6 +35,11 @@ export async function loadUpload() {
   return blob instanceof Blob ? blob : null
 }
 
+// Forgets your photo. The file you picked is still on your computer, so there's no asking first.
+export async function removeUpload() {
+  await run('readwrite', (s) => s.delete(KEY))
+}
+
 export async function saveUpload(file) {
   const blob = await shrinkImage(file)
   await run('readwrite', (s) => s.put(blob, KEY))

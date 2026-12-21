@@ -1,0 +1,384 @@
+/* The bookmarks bar: a strip hanging from the window's top edge, the whole width of the window but for
+   8 px each side, so its rounded corners show, like Apple's Dynamic Island stretched out.
+   Its room is reserved in the page's top padding from the first frame, so nothing moves when the bookmarks arrive.
+   On a wallpaper the strip is glass (wallpaper.css); on the plain page it matches the search field. */
+
+/* The strip's 36 px, then 16 px to the date row. */
+.shell.ntp.with-bar {
+  padding-top: 52px;
+}
+
+/* Nothing above the page is positioned, so this measures from the window, not the page's centred column. */
+.bm-row {
+  position: absolute;
+  top: 0;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  height: 36px;
+}
+
+/* Side padding 8 px plus a 1 px border each side: BookmarksBar's CHROME constant. The 8 px gap is its GAP. */
+.bm-island {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid #2a2a30;
+  border-top: 0;
+  border-radius: 0 0 16px 16px;
+  background: #18181b;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.3);
+}
+
+.bm-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--paper);
+  font-size: 13px;
+  line-height: 1;
+  white-space: nowrap;
+  transition: background var(--fast) var(--ease);
+}
+
+.bm-item > svg {
+  flex: none;
+  color: var(--ash);
+}
+
+/* The island is lighter than --graphite, so the plain hover steps up to --line instead. */
+.bm-item:hover,
+.bm-item:focus-visible,
+.bm-item.open {
+  background: var(--line);
+}
+
+.ntp.walled .bm-item:hover,
+.ntp.walled .bm-item:focus-visible,
+.ntp.walled .bm-item.open {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.bm-item[aria-disabled='true'] {
+  color: var(--ash);
+  cursor: default;
+}
+
+.bm-item[aria-disabled='true']:hover {
+  background: transparent;
+}
+
+.bm-title {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* », Other and Mobile sit at the far right, as in Chrome. */
+.bm-more {
+  width: 28px;
+  padding: 0;
+  justify-content: center;
+  margin-left: auto;
+}
+
+.bm-tail {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  margin-left: auto;
+}
+
+.bm-more + .bm-tail {
+  margin-left: 0;
+}
+
+.bm-split {
+  width: 1px;
+  height: 16px;
+  background: var(--line);
+}
+
+.ntp.walled .bm-split {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+/* Every item laid out once, unseen, to learn how many fit. Clipped so it never adds a scrollbar. */
+.bm-measure {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.bm-measure > div {
+  display: flex;
+  gap: 8px;
+  width: max-content;
+}
+
+/* ---------- Dropdowns ----------
+   Portalled to the body, so they sit outside .ntp: the look variables come in on their own style.
+   They hang straight from the island, so the top corners are square and they fade rather than slide. */
+.popover.bm-pop {
+  padding: 0;
+  border-radius: 0 0 14px 14px;
+  max-height: 70vh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  background: rgba(24, 24, 27, 0.88);
+  backdrop-filter: blur(24px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 18px 48px rgba(0, 0, 0, 0.5);
+  animation: bm-fade 120ms var(--ease);
+}
+
+@keyframes bm-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.bm-list {
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  outline: none;
+}
+
+.bm-row-item,
+.bm-back {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--paper);
+  font-size: 13px;
+  line-height: 1;
+  text-align: left;
+  white-space: nowrap;
+  transition: background var(--fast) var(--ease);
+}
+
+.bm-row-item > svg,
+.bm-back > svg {
+  flex: none;
+  color: var(--ash);
+}
+
+.bm-row-item .bm-title,
+.bm-back .bm-title {
+  flex: 1;
+  min-width: 0;
+  max-width: none;
+}
+
+.bm-row-item:hover,
+.bm-row-item:focus-visible,
+.bm-back:hover,
+.bm-back:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.bm-row-item[aria-disabled='true'] {
+  color: var(--ash);
+  cursor: default;
+}
+
+.bm-row-item[aria-disabled='true']:hover {
+  background: transparent;
+}
+
+.bm-back {
+  color: var(--ash);
+  margin-bottom: 4px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
+  border-radius: 8px 8px 0 0;
+}
+
+.bm-back:hover,
+.bm-back:focus-visible {
+  color: var(--paper);
+}
+
+.bm-empty {
+  padding: 9px 10px;
+  color: var(--ash);
+  font-size: 13px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover.bm-pop {
+    animation: none;
+  }
+}
+
+/* ---------- The empty bar ---------- */
+.bm-add {
+  color: var(--ash);
+}
+
+.bm-add:hover,
+.bm-add:focus-visible {
+  color: var(--paper);
+}
+
+/* ---------- Right-click menu ----------
+   The dropdowns' glass, as a free-floating menu: rounded all round. */
+.popover.bm-ctx {
+  min-width: 200px;
+  padding: 4px;
+  border-radius: var(--r-row);
+  background: rgba(24, 24, 27, 0.88);
+  backdrop-filter: blur(24px);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.06),
+    0 18px 48px rgba(0, 0, 0, 0.5);
+  animation: bm-fade 120ms var(--ease);
+}
+
+.bm-ctx-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.bm-ctx-item {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 6px;
+  color: var(--paper);
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  transition: background var(--fast) var(--ease);
+}
+
+.bm-ctx-item:hover:not(:disabled),
+.bm-ctx-item:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.bm-ctx-item:disabled {
+  color: var(--ash);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.bm-ctx-sep {
+  height: 1px;
+  margin: 4px 6px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* ---------- Add, edit and rename ---------- */
+.dialog.bm-dialog {
+  width: min(440px, 100%);
+}
+
+.bm-field {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.bm-field + .bm-field {
+  margin-top: 14px;
+}
+
+.bm-field .field {
+  width: 100%;
+  color: var(--paper);
+}
+
+.bm-error {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--rose);
+}
+
+/* "Open 23 tabs?" says it all in its title. */
+.bm-ask .dialog-body {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popover.bm-ctx {
+    animation: none;
+  }
+}
+
+/* ---------- Drag and drop ----------
+   A thin line where the bookmark would land; a folder that would take it lights up. */
+.bm-item,
+.bm-row-item {
+  position: relative;
+}
+
+.bm-drop-line {
+  position: absolute;
+  border-radius: 1px;
+  background: var(--paper);
+  opacity: 0.8;
+  pointer-events: none;
+}
+
+/* On the strip the line stands in the middle of the 8 px gap between items. */
+.bm-item > .bm-drop-line {
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+}
+
+.bm-item > .bm-drop-line.before {
+  left: -5px;
+}
+
+.bm-item > .bm-drop-line.after {
+  right: -5px;
+}
+
+.bm-row-item > .bm-drop-line {
+  left: 8px;
+  right: 8px;
+  height: 2px;
+}
+
+.bm-row-item > .bm-drop-line.before {
+  top: -1px;
+}
+
+.bm-row-item > .bm-drop-line.after {
+  bottom: -1px;
+}
+
+.bm-item.drop-into {
+  background: var(--line);
+}
+
+.ntp.walled .bm-item.drop-into,
+.bm-row-item.drop-into {
+  background: rgba(255, 255, 255, 0.1);
+}

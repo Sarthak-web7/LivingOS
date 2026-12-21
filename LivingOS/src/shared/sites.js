@@ -72,3 +72,12 @@ export function faviconUrl(domain, size = 32) {
   url.searchParams.set('size', String(size))
   return url.toString()
 }
+
+// The same cache, for a full page URL (a bookmark's own page, not just its site).
+export function pageFaviconUrl(pageUrl, size = 32) {
+  if (typeof chrome === 'undefined' || !chrome.runtime?.getURL) return ''
+  const url = new URL(chrome.runtime.getURL('/_favicon/'))
+  url.searchParams.set('pageUrl', pageUrl)
+  url.searchParams.set('size', String(size))
+  return url.toString()
+}

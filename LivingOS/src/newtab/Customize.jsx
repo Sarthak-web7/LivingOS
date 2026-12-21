@@ -42,6 +42,7 @@ export function CustomizePanel({ ntp, onClose, onPreview }) {
 
         <p className="sheet-label">On the page</p>
         <div className="sheet-group">
+          <Toggle label="Bookmarks bar" note="Your Chrome bookmarks, across the top." on={ntp.bookmarks} onChange={set('bookmarks')} />
           <Toggle label="Focus time" note="Focused and distracted minutes, beside the search." on={ntp.sites} onChange={set('sites')} />
           <Toggle label="Schedule" note="Today as a calendar, under the search." on={ntp.plan} onChange={set('plan')} />
           <Toggle label="Top priority" note="Deadlines counting down, beside the schedule." on={ntp.deadlines} onChange={set('deadlines')} />

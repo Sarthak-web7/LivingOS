@@ -40,15 +40,14 @@ Glass:
 
 "Reset look" puts these five back to their defaults and keeps the photo. All defaults come from the tuning below. "Reset to default" at the bottom of Customize also turns the wallpaper off.
 
-**Built-in photos.** All are under the free Unsplash License:
-- Joshua Tree Milky Way, Wallace Henry
-- Foggy beach, Inc inductgroup
-- Moon over a wave, Garrett Schmid
-- Sintra forest, Daniel Angele
-- Ocean wave, Tim Marshall
-- Monument Valley, Joseph Corl
+**Built-in photos.** All are under the free Unsplash License. Revised 2026-12-21: Joshua Tree, Foggy beach and Monument Valley were dropped, and 30 were added, for 33 in three groups. They're mostly dark and misty, kept in the look of the three that stayed (Sintra forest, Moon over a wave, Ocean wave), with a lean toward green misty forest:
+- Nature (14): misty and green forests, a mountain in haze, dark seas and shores.
+- City (10): foggy towers, night streets and streetlights in fog, rain on glass.
+- Abstract (9): dark 3D curves, fluid paint, grain gradients, smoke.
 
-Each ships in `public/wallpapers/` as a WebP about 2560 px wide, plus a small thumbnail. The photographer's name shows in the tile's tooltip. A bright foggy-forest photo (Ryota Nomura) is used for testing only and doesn't ship.
+`WALLPAPERS` in `src/shared/wallpaper.js` lists each one with its photographer and Unsplash page. The picker shows a small label over each group. A saved choice of a dropped photo falls back to no wallpaper.
+
+Each ships in `public/wallpapers/` as an AVIF 2560 px wide (quality 80; 86 for smooth renders), plus a 320 × 180 thumbnail. AVIF keeps the texture in dark shadows and smooth gradients that WebP smears or bands at the same size, and it decodes faster. The photographer's name shows in the tile's tooltip. A bright foggy-forest photo (Ryota Nomura) is used for testing only and doesn't ship.
 
 **Uploads.** The upload accepts any image. Anything wider than 2560 px is shrunk in the browser before it's saved. Only one upload is kept, and a new upload replaces it. It's stored in the extension's IndexedDB on this computer, not in `chrome.storage`, so the live data reads that every page relies on don't carry a multi-MB image. The choice itself (`wallpaper`, `dim`, `blur`, `frost`, `tint`, `bend`) lives in the existing `ntp` prefs.
 

@@ -4,6 +4,7 @@ import { pushRecent } from './omnibox.js'
 import { LOOK_DEFAULTS } from './wallpaper.js'
 
 export const NTP_DEFAULTS = {
+  bookmarks: true, // the bookmarks bar across the top
   header: 'greeting', // greeting | clock | none
   plan: true, // under the search: today's schedule, top to bottom
   deadlines: true, // beside the schedule: top-priority tallies, then the other deadlines

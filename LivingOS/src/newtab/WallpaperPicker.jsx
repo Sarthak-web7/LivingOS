@@ -1,9 +1,9 @@
-import { Plus } from 'lucide-react'
+import { Plus, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { saveNtp } from '../shared/ntp.js'
-import { LOOK_DEFAULTS, LOOK_RANGES, normalizeLook, thumbSrc, wallpaperChoice, WALLPAPERS } from '../shared/wallpaper.js'
+import { LOOK_DEFAULTS, LOOK_RANGES, normalizeLook, thumbSrc, wallpaperChoice, WALLPAPER_GROUPS, WALLPAPERS } from '../shared/wallpaper.js'
 import { Toggle } from '../ui/Toggle.jsx'
-import { loadUpload, saveUpload } from '../ui/wallStore.js'
+import { loadUpload, removeUpload, saveUpload } from '../ui/wallStore.js'
 
 const pct = (v) => `${Math.round(v * 100)}%`
 const px = (v) => `${v} px`
@@ -23,9 +23,9 @@ export function WallpaperPicker({ ntp, onPreview }) {
     let cancelled = false
     loadUpload()
       .then((blob) => {
-        if (cancelled || !blob) return
-        url = URL.createObjectURL(blob)
-        setMine(url)
+        if (cancelled) return
+        url = blob ? URL.createObjectURL(blob) : null
+        setMine(url) // null once it's been removed, here or in another tab
       })
       .catch(() => {})
     return () => {
@@ -55,6 +55,16 @@ export function WallpaperPicker({ ntp, onPreview }) {
     }
   }
 
+  // Removing the photo that's showing puts the plain page back; saving uploadedAt tells every open tab.
+  async function removeMine() {
+    try {
+      await removeUpload()
+      await saveNtp({ uploadedAt: Date.now(), ...(choice === 'upload' ? { wallpaper: 'none' } : {}) })
+    } catch {
+      setError("Couldn't remove your photo.")
+    }
+  }
+
   const resetLook = () => {
     onPreview(null)
     saveNtp({ ...LOOK_DEFAULTS })
@@ -70,11 +80,26 @@ export function WallpaperPicker({ ntp, onPreview }) {
         <Tile label="Upload" className="add" onClick={() => file.current?.click()} disabled={busy}>
           <Plus size={16} strokeWidth={1.75} />
         </Tile>
-        {mine && <Tile label="Your photo" on={choice === 'upload'} img={mine} onClick={() => choose('upload')} />}
-        {WALLPAPERS.map((w) => (
-          <Tile key={w.id} label={w.name} title={`${w.name} · Photo by ${w.by}`} on={choice === w.id} img={thumbSrc(w.id)} onClick={() => choose(w.id)} />
-        ))}
+        {mine && (
+          // The × is a sibling laid over the tile: a button can't hold another button.
+          <div className="wall-tile-wrap">
+            <Tile label="Your photo" on={choice === 'upload'} img={mine} onClick={() => choose('upload')} />
+            <button type="button" className="wall-remove" aria-label="Remove your photo" title="Remove your photo" onClick={removeMine}>
+              <X size={12} strokeWidth={2} />
+            </button>
+          </div>
+        )}
       </div>
+      {WALLPAPER_GROUPS.map((g) => (
+        <section key={g.id} className="wall-group" aria-label={g.name}>
+          <p className="wall-group-label">{g.name}</p>
+          <div className="wall-tiles">
+            {WALLPAPERS.filter((w) => w.group === g.id).map((w) => (
+              <Tile key={w.id} label={w.name} title={`${w.name} · Photo by ${w.by}`} on={choice === w.id} img={thumbSrc(w.id)} onClick={() => choose(w.id)} />
+            ))}
+          </div>
+        </section>
+      ))}
       <input ref={file} className="wall-file" type="file" accept="image/*" hidden onChange={upload} />
       {error && (
         <p className="wall-error" role="alert">
@@ -115,7 +140,7 @@ function Tile({ label, title, on, img, className = '', onClick, disabled, childr
       onClick={onClick}
       disabled={disabled}
     >
-      {img ? <img src={img} alt="" draggable="false" /> : children}
+      {img ? <img src={img} alt="" draggable="false" loading="lazy" decoding="async" /> : children}
     </button>
   )
 }

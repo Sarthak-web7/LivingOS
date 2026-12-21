@@ -8,7 +8,8 @@ let nextId = 0
 
 // A small floating panel next to `anchor` (an element or a DOMRect). Esc and a click outside close it;
 // Esc stops there, so a dialog underneath stays open.
-export function Popover({ anchor, onClose, children, className = '', side = 'bottom', gap = 6, label }) {
+// `style` adds to the box (CSS variables, a width); the placement still wins.
+export function Popover({ anchor, onClose, children, className = '', side = 'bottom', gap = 6, label, style }) {
   const box = useRef(null)
   const [pos, setPos] = useState(null)
 
@@ -70,7 +71,7 @@ export function Popover({ anchor, onClose, children, className = '', side = 'bot
       role="dialog"
       aria-label={label}
       // Off-screen (not hidden) while it measures itself, so an input inside can take focus at once.
-      style={pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0, opacity: 0 }}
+      style={{ ...style, ...(pos ? { left: pos.left, top: pos.top } : { left: -9999, top: 0, opacity: 0 }) }}
     >
       {children}
     </div>,

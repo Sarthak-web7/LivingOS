@@ -12,17 +12,33 @@ import {
   normalizeLook,
   thumbSrc,
   wallKey,
+  WALLPAPER_GROUPS,
   wallpaperChoice,
   WALLPAPERS,
 } from './wallpaper.js'
 
-test('six built-ins with unique ids, names, photographers and Unsplash pages', () => {
-  assert.equal(WALLPAPERS.length, 6)
-  assert.equal(new Set(WALLPAPERS.map((w) => w.id)).size, 6)
+test('33 built-ins with unique ids, names, photographers and Unsplash pages', () => {
+  assert.equal(WALLPAPERS.length, 33)
+  assert.equal(new Set(WALLPAPERS.map((w) => w.id)).size, 33)
+  assert.equal(new Set(WALLPAPERS.map((w) => w.name)).size, 33)
   for (const w of WALLPAPERS) {
     assert.ok(w.name && w.by, `${w.id} has a name and a photographer`)
     assert.match(w.page, /^https:\/\/unsplash\.com\/photos\//)
   }
+})
+
+test('every built-in sits in a group, and every group has some', () => {
+  const groups = WALLPAPER_GROUPS.map((g) => g.id)
+  assert.deepEqual(groups, ['nature', 'city', 'abstract'])
+  for (const w of WALLPAPERS) assert.ok(groups.includes(w.group), `${w.id} is in a known group`)
+  for (const g of WALLPAPER_GROUPS) {
+    assert.ok(g.name, `${g.id} has a name`)
+    assert.ok(WALLPAPERS.some((w) => w.group === g.id), `${g.id} has photos`)
+  }
+})
+
+test('the retired photos are gone, so a saved choice of one falls back to none', () => {
+  for (const id of ['joshua-tree', 'foggy-beach', 'monument-valley']) assert.equal(wallpaperChoice(id), 'none')
 })
 
 test('the choice is none, upload or a known built-in', () => {
@@ -52,8 +68,8 @@ test('look values are clamped and junk falls back to defaults', () => {
 })
 
 test('built-in files live under /wallpapers', () => {
-  assert.equal(builtinSrc('ocean-wave'), '/wallpapers/ocean-wave.webp')
-  assert.equal(thumbSrc('ocean-wave'), '/wallpapers/ocean-wave-thumb.webp')
+  assert.equal(builtinSrc('ocean-wave'), '/wallpapers/ocean-wave.avif')
+  assert.equal(thumbSrc('ocean-wave'), '/wallpapers/ocean-wave-thumb.avif')
   for (const id of ['upload', 'nope']) {
     assert.equal(builtinSrc(id), null)
     assert.equal(thumbSrc(id), null)
@@ -91,15 +107,15 @@ test('each picture has its own key: a new upload is a new picture', () => {
 
 test('the next tab gets the photo and the saved look to put up before its script runs', () => {
   const ntp = withNtpDefaults({ wallpaper: 'moon-wave', dim: 0.5, blur: 99 })
-  assert.deepEqual(bootWall(ntp, '/wallpapers/moon-wave.webp'), {
+  assert.deepEqual(bootWall(ntp, '/wallpapers/moon-wave.avif'), {
     key: 'moon-wave',
-    image: '/wallpapers/moon-wave.webp',
+    image: '/wallpapers/moon-wave.avif',
     vars: { '--wall-dim': '0.5', '--wall-blur': '20px', '--glass-frost': '24px', '--glass-tint': '0.6' },
   })
 })
 
 test('nothing is kept for the next tab without a photo to show', () => {
   assert.equal(bootWall(withNtpDefaults({}), null), null)
-  assert.equal(bootWall(withNtpDefaults({ wallpaper: 'none' }), '/wallpapers/moon-wave.webp'), null)
+  assert.equal(bootWall(withNtpDefaults({ wallpaper: 'none' }), '/wallpapers/moon-wave.avif'), null)
   assert.equal(bootWall(withNtpDefaults({ wallpaper: 'upload', uploadedAt: 5 }), null), null) // still loading, or gone
 })

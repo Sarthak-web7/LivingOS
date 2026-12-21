@@ -7,6 +7,7 @@ import { ritualDue } from '../shared/ritual.js'
 import { nowAndNext } from '../shared/tasks.js'
 import { go, useNow } from '../ui/hooks.js'
 import '../ui/events.css'
+import { BookmarksBar } from './BookmarksBar.jsx'
 import { CustomizePanel } from './Customize.jsx'
 import { DayStats } from './DayStats.jsx'
 import { DeadlineList, TopPriority } from './Deadlines.jsx'
@@ -27,6 +28,7 @@ export function Home({ data }) {
   const [customizing, setCustomizing] = useState(false)
   const [ritual, setRitual] = useState(null) // 'plan' | 'tally'
   const [preview, setPreview] = useState({}) // look changes while a slider is being dragged
+  const [bmBusy, setBmBusy] = useState(false) // a bookmarks dropdown, menu or dialog is open
   const search = useRef(null)
   const { settings, tasks, focus, today, ntp } = data
   const closeCustomize = useCallback(() => {
@@ -35,7 +37,7 @@ export function Home({ data }) {
   }, [])
   const previewLook = useCallback((patch) => setPreview((p) => (patch ? { ...p, ...patch } : {})), [])
   const closeRitual = useCallback(() => setRitual(null), [])
-  const busy = Boolean(dialog || customizing || ritual)
+  const busy = Boolean(dialog || customizing || ritual || (ntp.bookmarks && bmBusy))
   const due = ritualDue({ ritual: data.ritual, settings, tasks, now, today })
   const { now: current } = nowAndNext(tasks, focus, today)
   const { walled, look } = useWallpaper(ntp, preview)
@@ -75,8 +77,9 @@ export function Home({ data }) {
   }, [busy])
 
   return (
-    <div className={`shell ntp${walled ? ' walled' : ''}${walled && look.bend ? ' bend' : ''}`}>
+    <div className={`shell ntp${walled ? ' walled' : ''}${walled && look.bend ? ' bend' : ''}${ntp.bookmarks ? ' with-bar' : ''}`}>
       {walled && <GlassDefs />}
+      {ntp.bookmarks && <BookmarksBar walled={walled} look={look} onBusy={setBmBusy} />}
       <header className="top">
         <span className="top-date muted">{longDate(now)}</span>
         <nav className="top-nav">

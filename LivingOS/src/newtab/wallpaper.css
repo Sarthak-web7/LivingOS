@@ -47,7 +47,7 @@ html.walled body::after {
 
 /* ---------- Glass ---------- */
 /* Frosted, tinted, a thin bright rim along the top like light catching the edge, a soft shadow. */
-.ntp.walled :is(.search-field, .daystats, .sched, .ntp-side) {
+.ntp.walled :is(.search-field, .daystats, .sched, .ntp-side, .bm-island) {
   background: rgba(16, 16, 20, var(--glass-tint, 0.6));
   backdrop-filter: blur(var(--glass-frost, 24px)) saturate(1.6);
   border-color: transparent;
@@ -58,8 +58,19 @@ html.walled body::after {
     0 16px 48px rgba(0, 0, 0, 0.28);
 }
 
-.ntp.walled.bend :is(.search-field, .daystats, .sched, .ntp-side) {
+.ntp.walled.bend :is(.search-field, .daystats, .sched, .ntp-side, .bm-island) {
   backdrop-filter: blur(var(--glass-frost, 24px)) saturate(1.6) url(#lg-bend);
+}
+
+/* The bookmarks strip runs the photo's whole width, so at the tiles' tint it reads as a solid band:
+   its glass is lighter, in step with the tint slider. No bright rim on top, where it meets the window's edge.
+   The tiles' deep shadow stays: it's what keeps the date under the strip readable on bright photos. */
+.ntp.walled .bm-island {
+  background: rgba(16, 16, 20, calc(var(--glass-tint, 0.6) * 0.7));
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 16px 48px rgba(0, 0, 0, 0.28);
 }
 
 .ntp.walled .search-field:hover,
@@ -147,6 +158,13 @@ html.walled body::after {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+}
+
+/* Nature, City, Abstract: a quieter label than the panel's own section labels. */
+.wall-group-label {
+  margin: 16px 0 8px;
+  font-size: 12px;
+  color: var(--ash);
 }
 
 .wall-tile {
@@ -246,4 +264,49 @@ html.walled body::after {
 .wall-reset {
   display: block;
   margin-top: 12px;
+}
+
+/* Bookmark dropdowns and the right-click menu: the tiles' glass. They lie over the greeting and the search,
+   so they stay a step darker than the strip they hang from. Portalled outside .ntp, they hang off their own .walled. */
+.popover:is(.bm-pop, .bm-ctx).walled {
+  --ash: #bebec7; /* the page's grey on a photo, which these miss by living outside .ntp */
+  background: rgba(16, 16, 20, var(--glass-tint, 0.6));
+  backdrop-filter: blur(var(--glass-frost, 24px)) saturate(1.6);
+  box-shadow:
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 16px 48px rgba(0, 0, 0, 0.28);
+}
+
+/* Your photo's remove button: a small round × in the corner, shown on hover or keyboard focus.
+   Hidden by opacity only, so it stays in the tab order. */
+.wall-tile-wrap {
+  position: relative;
+  display: grid;
+}
+
+.wall-remove {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(11, 11, 12, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  color: var(--paper);
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+
+.wall-tile-wrap:hover .wall-remove,
+.wall-tile-wrap:focus-within .wall-remove {
+  opacity: 1;
+}
+
+.wall-remove:hover,
+.wall-remove:focus-visible {
+  background: rgba(11, 11, 12, 0.92);
 }
