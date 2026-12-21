@@ -1,15 +1,15 @@
 import { ArrowLeft } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { hmToMin, parseKey, secOfDay, weekOf } from '../shared/dates.js'
+import { hmToMin, parseKey, weekOf } from '../shared/dates.js'
 import { duration } from '../shared/format.js'
-import { dayStoreKey, distractedSeconds, focusedSeconds, normalizeDay } from '../shared/store.js'
+import { byYouSeconds, dayStoreKey, distractedSeconds, liveDay as withTimer, normalizeDay, productiveSeconds } from '../shared/store.js'
 import { matchDomain, siteName } from '../shared/sites.js'
 import { Favicon } from '../ui/Favicon.jsx'
 import { useNow } from '../ui/hooks.js'
 
 // Seconds of each kind inside [from, to) seconds-of-day.
 function within(segs, from, to) {
-  const out = { f: 0, d: 0, n: 0 }
+  const out = { f: 0, m: 0, d: 0, n: 0 }
   for (const [a, b, k] of segs) {
     const s = Math.max(a, from)
     const e = Math.min(b, to)
@@ -38,7 +38,7 @@ export function Time({ data }) {
   const now = useNow(5000)
   const [range, setRange] = useState('today')
   const week = useWeek(data.today)
-  const { settings, tasks, focus } = data
+  const { settings, tasks, timer } = data
 
   useEffect(() => {
     document.title = 'LivingOS · Time'
@@ -46,13 +46,13 @@ export function Time({ data }) {
 
   if (!week) return null
 
-  // The focus stretch in progress counts as part of today.
-  const liveDay = { ...data.day, segs: [...data.day.segs] }
-  if (focus?.runningSince) liveDay.segs.push([secOfDay(focus.runningSince), secOfDay(now), 'f'])
+  // The timer's stretch in progress counts as part of today.
+  const liveDay = withTimer(data.day, timer, now)
   const days = week.map((w) => (w.key === data.today ? { ...w, day: liveDay } : w))
   const pool = range === 'today' ? [liveDay] : days.map((d) => d.day)
 
-  const focused = pool.reduce((s, d) => s + focusedSeconds(d), 0)
+  const productive = pool.reduce((s, d) => s + productiveSeconds(d), 0)
+  const byYou = pool.reduce((s, d) => s + byYouSeconds(d), 0)
   const distracted = pool.reduce((s, d) => s + distractedSeconds(d), 0)
   const other = pool.reduce((s, d) => s + d.segs.reduce((x, [a, b, k]) => (k === 'n' ? x + b - a : x), 0), 0)
   const turnedBack = pool.reduce((s, d) => s + d.gate.back, 0)
@@ -63,14 +63,13 @@ export function Time({ data }) {
     for (const [host, sec] of Object.entries(d.sites)) sites[host] = (sites[host] ?? 0) + sec
     for (const [id, sec] of Object.entries(d.tasks)) perTask[id] = (perTask[id] ?? 0) + sec
   }
-  if (focus?.runningSince && range) perTask[focus.taskId] = (perTask[focus.taskId] ?? 0) + Math.max(0, Math.floor((now - focus.runningSince) / 1000))
 
   const columns =
     range === 'today'
       ? hourColumns(liveDay, settings)
       : days.map(({ key, day }) => {
           const t = within(day.segs, 0, 86400)
-          return { label: parseKey(key).toLocaleDateString('en-GB', { weekday: 'short' }), title: parseKey(key).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), f: t.f, d: t.d }
+          return { label: parseKey(key).toLocaleDateString('en-GB', { weekday: 'short' }), title: parseKey(key).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }), f: t.f + t.m, d: t.d }
         })
 
   const budget = settings.budgetMin * 60 * (range === 'today' ? 1 : 7)
@@ -92,8 +91,9 @@ export function Time({ data }) {
 
       <section className="stats">
         <div className="stat hero">
-          <span className="label">Focused</span>
-          <span className="num stat-value">{duration(focused)}</span>
+          <span className="label">Productive</span>
+          <span className="num stat-value">{duration(productive)}</span>
+          {byYou > 0 && <span className="muted small">{duration(byYou)} added by you</span>}
         </div>
         <div className="stat">
           <span className="label">Distracted</span>
@@ -140,7 +140,7 @@ export function Time({ data }) {
             rows={Object.entries(perTask)
               .sort((a, b) => b[1] - a[1])
               .map(([id, sec]) => ({ id, name: tasks.find((t) => t.id === id)?.title ?? 'Deleted task', sec, kind: 'f' }))}
-            empty="No focus time yet. Start focus on a task from Home."
+            empty="No productive time yet. Add a site to a task, or start its timer."
           />
         </section>
       </div>
@@ -163,12 +163,12 @@ function hourColumns(day, settings) {
   for (let h = first; h < Math.min(last, 24); h++) {
     const t = within(day.segs, h * 3600, (h + 1) * 3600)
     const label = String(h).padStart(2, '0')
-    cols.push({ label, title: `${label}:00–${String(h + 1).padStart(2, '0')}:00`, f: t.f, d: t.d })
+    cols.push({ label, title: `${label}:00–${String(h + 1).padStart(2, '0')}:00`, f: t.f + t.m, d: t.d })
   }
   return cols
 }
 
-// Stacked columns: focused (bottom) and distracted (top), one baseline, hairline grid.
+// Stacked columns: productive (bottom) and distracted (top), one baseline, hairline grid.
 function BarChart({ columns, unit }) {
   const [hover, setHover] = useState(null)
   const peak = Math.max(...columns.map((c) => c.f + c.d), 1)
@@ -179,9 +179,9 @@ function BarChart({ columns, unit }) {
   const H = 160
 
   return (
-    <figure className="chart" aria-label={`Focused and distracted time per ${unit}`}>
+    <figure className="chart" aria-label={`Productive and distracted time per ${unit}`}>
       <div className="chart-legend">
-        <span><i className="swatch focus" /> Focused</span>
+        <span><i className="swatch focus" /> Productive</span>
         <span><i className="swatch distract" /> Distracted</span>
       </div>
       <div className="chart-plot" style={{ height: H }}>
@@ -203,7 +203,7 @@ function BarChart({ columns, unit }) {
                 tabIndex={0}
                 onFocus={() => setHover(i)}
                 onBlur={() => setHover(null)}
-                aria-label={`${c.title}: focused ${duration(c.f)}, distracted ${duration(c.d)}`}
+                aria-label={`${c.title}: productive ${duration(c.f)}, distracted ${duration(c.d)}`}
               >
                 <div className="chart-stack">
                   {c.d > 0 && <div className="bar distract" style={{ height: Math.max(dh, 2) }} />}
@@ -213,7 +213,7 @@ function BarChart({ columns, unit }) {
                 {hover === i && (
                   <div className="tooltip" role="tooltip">
                     <div className="tooltip-title">{c.title}</div>
-                    <div><i className="swatch focus" /> Focused <span className="num">{duration(c.f)}</span></div>
+                    <div><i className="swatch focus" /> Productive <span className="num">{duration(c.f)}</span></div>
                     <div><i className="swatch distract" /> Distracted <span className="num">{duration(c.d)}</span></div>
                   </div>
                 )}
@@ -223,9 +223,9 @@ function BarChart({ columns, unit }) {
         </div>
       </div>
       <table className="sr-only">
-        <caption>Focused and distracted time per {unit}</caption>
+        <caption>Productive and distracted time per {unit}</caption>
         <thead>
-          <tr><th>{unit}</th><th>Focused</th><th>Distracted</th></tr>
+          <tr><th>{unit}</th><th>Productive</th><th>Distracted</th></tr>
         </thead>
         <tbody>
           {columns.map((c) => (

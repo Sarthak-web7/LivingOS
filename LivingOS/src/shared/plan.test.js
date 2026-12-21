@@ -1,7 +1,7 @@
 // The day plan: time blocks, snapping, and how blocks sit side by side. Run with: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blockLength, blockOf, columnAt, elapsed, layoutBlocks, minLabel, snap } from './plan.js'
+import { blockLength, blockOf, canMarkDone, columnAt, elapsed, layoutBlocks, minLabel, planReached, plannedSeconds, snap } from './plan.js'
 
 const DAY = '2026-12-20'
 let n = 0
@@ -71,4 +71,33 @@ test('elapsed: share of a block already gone, clamped', () => {
   assert.equal(elapsed(570, 630, 600), 0.5)
   assert.equal(elapsed(570, 630, 500), 0)
   assert.equal(elapsed(570, 630, 700), 1)
+})
+
+test("a task's planned length: its estimate, else a block's hour, else nothing", () => {
+  assert.equal(plannedSeconds(task({ estimate: 90 })), 5400)
+  assert.equal(plannedSeconds(task({ start: '10:00' })), 3600)
+  assert.equal(plannedSeconds(task({})), 0)
+  assert.equal(plannedSeconds(null), 0)
+})
+
+test('the tick shows once the block is over; untimed tasks have it all day', () => {
+  const block = task({ start: '10:00', estimate: 60 }) // 10:00 to 11:00 on DAY
+  assert.equal(canMarkDone(block, DAY, 630), false, 'during the block')
+  assert.equal(canMarkDone(block, DAY, 540), false, 'before it')
+  assert.equal(canMarkDone(block, DAY, 660), true, 'at 11:00')
+  assert.equal(canMarkDone(block, '2026-12-21', 0), true, 'a day later')
+  assert.equal(canMarkDone(block, '2026-12-19', 1439), false, 'a day before')
+  assert.equal(canMarkDone(task({}), DAY, 0), true, 'no time')
+  assert.equal(canMarkDone(task({ start: '10:00', day: null }), DAY, 0), true, 'no day')
+})
+
+test('tasks whose planned time is all in, from the seconds worked today', () => {
+  const ml = task({ id: 'ml', estimate: 90 })
+  const essay = task({ id: 'essay', start: '14:00' }) // an hour
+  const loose = task({ id: 'loose' }) // nothing planned
+  const shut = task({ id: 'shut', estimate: 30, done: true })
+  const tasks = [ml, essay, loose, shut]
+  assert.deepEqual(planReached(tasks, { ml: 5399, essay: 3600, loose: 9000, shut: 9000 }), ['essay'])
+  assert.deepEqual(planReached(tasks, { ml: 5400 }), ['ml'])
+  assert.deepEqual(planReached(tasks, {}), [])
 })

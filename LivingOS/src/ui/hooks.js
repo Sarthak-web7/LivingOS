@@ -15,7 +15,7 @@ export function useNow(ms = 1000) {
   return now
 }
 
-const KEYS = ['settings', 'pending', 'tasks', 'focus', 'passes', 'taskTime', 'ntp', 'recentSearches', 'ritual', 'gcal', 'gcalBusy']
+const KEYS = ['settings', 'pending', 'tasks', 'timer', 'passes', 'taskTime', 'ntp', 'recentSearches', 'ritual', 'gcal', 'gcalBusy']
 
 // Everything a page needs from storage, kept live. Null until the first read lands
 // (a few milliseconds; pages render nothing until then rather than a spinner).
@@ -36,7 +36,7 @@ export function useData() {
         settings,
         pending: raw.pending ?? null,
         tasks: (raw.tasks ?? []).map(withTaskDefaults),
-        focus: raw.focus ?? null,
+        timer: raw.timer ?? null, // the manual timer: { taskId, startedAt, accMs, runningSince, lastSeen }
         passes: raw.passes ?? {},
         taskTime: raw.taskTime ?? {},
         day: normalizeDay(raw[dayKeyName]),

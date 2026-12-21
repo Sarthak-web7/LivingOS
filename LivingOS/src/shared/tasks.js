@@ -1,8 +1,12 @@
-// Tasks live in chrome.storage.local under 'tasks'. Pages write them; the worker only reads.
+// Tasks live in chrome.storage.local under 'tasks'. Pages write them; the worker reads them and writes
+// only `helpers` (a site you said helps) and `done` (a task whose planned time is all in), through its queue.
 // A task is like a calendar event: a day, an optional start time (its block lasts `estimate`
 // minutes), a deadline, a priority (1 Top, 2 High, 3 Normal), the tally of days crossed out,
-// and your own touches: a colour (a key from colors.js) and notes.
-import { dayKey, hmToMin } from './dates.js'
+// your own touches: a colour (a key from colors.js) and notes, and for online work the task's
+// sites (tasksites.js) and the helper domains you said help with it.
+// A block repeated up to its deadline is a set of copies, one per day, sharing a `series` (the first
+// one's id): each is a session you mark done on its own, and they share one deadline and one tally.
+import { addDays, dayKey, hmToMin, parseKey } from './dates.js'
 import { blockOf } from './plan.js'
 
 export const NORMAL = 3
@@ -21,6 +25,8 @@ export function withTaskDefaults(task) {
     tallyFrom: task.tallyFrom ?? null,
     color: task.color ?? null,
     notes: task.notes ?? null,
+    sites: task.sites ?? [],
+    helpers: task.helpers ?? [],
   }
 }
 
@@ -50,6 +56,8 @@ export function newTask(fields) {
     tallyFrom: null,
     color: null,
     notes: null,
+    sites: [],
+    helpers: [],
     done: false,
     doneAt: null,
     createdAt: Date.now(),
@@ -76,10 +84,42 @@ export function setDone(id, done) {
   return patchTask(id, { done, doneAt: done ? Date.now() : null })
 }
 
+// Crosses `key` off the task's tally, and off every session of it when it's repeated.
+export function crossSeries(tasks, id, key) {
+  const series = tasks.find((t) => t.id === id)?.series
+  const hit = (t) => t.id === id || (series && t.series === series)
+  return tasks.map((t) => (hit(t) && !(t.tally ?? []).includes(key) ? { ...t, tally: [...(t.tally ?? []), key] } : t))
+}
+
 export function crossDay(id, key = dayKey()) {
-  return updateTasks((tasks) =>
-    tasks.map((t) => (t.id === id && !(t.tally ?? []).includes(key) ? { ...t, tally: [...(t.tally ?? []), key] } : t)),
-  )
+  return updateTasks((tasks) => crossSeries(tasks, id, key))
+}
+
+// The days after `from`, up to the deadline, whose weekday (0 Sunday to 6 Saturday) is in `weekdays`.
+export function repeatDays(from, due, weekdays) {
+  const days = []
+  if (!from || !due) return days
+  for (let d = addDays(from, 1); d <= due; d = addDays(d, 1)) if (weekdays.includes(parseKey(d).getDay())) days.push(d)
+  return days
+}
+
+// Copies task `id`'s block to each of `days` as a session of its series, skipping days that already
+// have one. Returns the new list.
+export function withRepeats(tasks, id, days) {
+  const source = tasks.find((t) => t.id === id)
+  if (!source) return tasks
+  const series = source.series ?? source.id
+  const taken = new Set(tasks.filter((t) => t.id === series || t.series === series).map((t) => t.day))
+  const copies = days
+    .filter((day) => !taken.has(day))
+    .map((day) => ({ ...source, id: crypto.randomUUID(), day, series, done: false, doneAt: null }))
+  return [...tasks.map((t) => (t.id === series && !t.series ? { ...t, series } : t)), ...copies]
+}
+
+// Whether an open task from an earlier day still shows on `today`: a one-off left over does; a missed
+// session of a repeated task doesn't, its next session is already planned.
+export function carriesOver(task, today) {
+  return !task.series || !task.day || task.day >= today
 }
 
 // Open tasks first: those with a time, by time; then the rest, by priority and your order.
@@ -97,16 +137,19 @@ function byPlan(a, b) {
 export function todayTasks(tasks, today = dayKey()) {
   return tasks
     .map(withTaskDefaults)
-    .filter((t) => (t.done ? t.doneAt && dayKey(t.doneAt) === today : t.day && t.day <= today))
+    .filter((t) => (t.done ? t.doneAt && dayKey(t.doneAt) === today : t.day && t.day <= today && carriesOver(t, today)))
     .map((t) => (!t.done && t.start && t.day < today ? { ...t, start: null } : t))
     .sort(byPlan)
 }
 
-// Open tasks with a deadline: top priority first, then the nearest deadline.
+// Open tasks with a deadline: top priority first, then the nearest deadline. A repeated task is one
+// deadline, shown by its earliest open session.
 export function deadlineTasks(tasks) {
-  return tasks
-    .map(withTaskDefaults)
-    .filter((t) => !t.done && t.due)
+  const open = tasks.map(withTaskDefaults).filter((t) => !t.done && t.due)
+  const first = new Map()
+  for (const t of open) if (t.series && (!first.has(t.series) || (t.day ?? '') < (first.get(t.series).day ?? ''))) first.set(t.series, t)
+  return open
+    .filter((t) => !t.series || first.get(t.series) === t)
     .sort((a, b) => a.priority - b.priority || a.due.localeCompare(b.due) || a.order - b.order)
 }
 
@@ -129,15 +172,15 @@ const minuteNow = () => {
   return d.getHours() * 60 + d.getMinutes()
 }
 
-// What to work on now: the task in focus, else the block running at this minute, else the first open task today.
-export function nowAndNext(tasks, focus, today = dayKey(), nowMin = minuteNow()) {
+// What to work on now: the task on the timer, else the block running at this minute, else the first open task today.
+export function nowAndNext(tasks, timer, today = dayKey(), nowMin = minuteNow()) {
   const open = todayTasks(tasks, today).filter((t) => !t.done)
-  const focused = focus && tasks.find((t) => t.id === focus.taskId)
+  const timed = timer && tasks.find((t) => t.id === timer.taskId)
   const running = open.find((t) => {
     const b = t.day === today && blockOf(t)
     return b && b.start <= nowMin && nowMin < b.end
   })
-  const now = (focused && withTaskDefaults(focused)) ?? running ?? open[0] ?? null
+  const now = (timed && withTaskDefaults(timed)) ?? running ?? open[0] ?? null
   const next = open.find((t) => t.id !== now?.id) ?? null
   return { now, next, open }
 }

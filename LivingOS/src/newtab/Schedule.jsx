@@ -1,10 +1,10 @@
 import { CalendarSync, Check } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { colorHex } from '../shared/colors.js'
-import { hmToMin, secOfDay } from '../shared/dates.js'
+import { hmToMin } from '../shared/dates.js'
 import { hm } from '../shared/format.js'
-import { blockLength, DAY_MIN, DEFAULT_BLOCK, elapsed, layoutDay, minLabel, SNAP } from '../shared/plan.js'
-import { send } from '../shared/store.js'
+import { blockLength, canMarkDone, DAY_MIN, DEFAULT_BLOCK, elapsed, layoutDay, minLabel, SNAP } from '../shared/plan.js'
+import { liveDay, send } from '../shared/store.js'
 import { setDone, todayTasks, withTaskDefaults } from '../shared/tasks.js'
 import { connectCalendar } from '../ui/gcal.js'
 import { PriorityIcon } from '../ui/Priority.jsx'
@@ -17,9 +17,9 @@ const ANYTIME_SHOWN = 5
 // Today as a calendar under the search: tasks without a time in a row at the top, then the hours,
 // with your blocks in their colours, busy time from Google Calendar in grey, a thin track of what
 // actually happened and the now-line. Click an empty hour to add a task there; click a block to
-// edit it; tick it when it's done. At the end, the way to connect Google Calendar.
+// edit it; tick it once its time is over. At the end, the way to connect Google Calendar.
 export function Schedule({ data, now, current, onAdd, onEdit }) {
-  const { settings, tasks, day, focus, today, gcal } = data
+  const { settings, tasks, day, timer, today, gcal } = data
   const from = hmToMin(settings.dayStart)
   const to = Math.max(hmToMin(settings.dayEnd), from + 60)
   const nowMin = (now - new Date(now).setHours(0, 0, 0, 0)) / 60000
@@ -40,12 +40,11 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
   }, [])
 
   async function toggle(task) {
-    if (!task.done && focus?.taskId === task.id) await send('focus:end')
+    if (!task.done && timer?.taskId === task.id) await send('timer:stop')
     await setDone(task.id, !task.done)
   }
 
-  const segs = [...day.segs]
-  if (focus?.runningSince) segs.push([secOfDay(focus.runningSince), secOfDay(now), 'f'])
+  const segs = liveDay(day, timer, now).segs
   const actual = segs.filter(([a, b, k]) => k !== 'n' && b > a)
 
   const minuteAt = (clientY) => Math.floor(((clientY - lane.current.getBoundingClientRect().top) / HOUR) * 60)
@@ -69,7 +68,7 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
 
           <div className="sched-actual" aria-label="What actually happened today">
             {actual.map(([a, b, k], i) => (
-              <span key={i} className={k === 'f' ? 'sched-f' : 'sched-d'} style={{ top: px(a / 60), height: Math.max(px((b - a) / 60), 2) }} />
+              <span key={i} className={k === 'f' || k === 'm' ? 'sched-f' : 'sched-d'} style={{ top: px(a / 60), height: Math.max(px((b - a) / 60), 2) }} />
             ))}
           </div>
 
@@ -110,12 +109,15 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
               const done = b.task.done
               const state = done ? 'is-done' : nowMin >= b.end ? 'is-past' : nowMin >= b.start ? 'is-now' : ''
               const live = state === 'is-now'
+              // Done is for after the time you meant to work: the tick shows once the block is over. A task
+              // that marked itself done before then shows its tick without the press.
+              const tick = canMarkDone(b.task, today, nowMin) ? 'press' : done ? 'shown' : null
               // On the slot for the tick, and on the block, whose own default would hide the slot's.
               const c = colorHex(b.task.color) ?? undefined
               return (
                 <div
                   key={b.task.id}
-                  className={`evt-slot ${short ? 'short' : ''}`}
+                  className={`evt-slot ${short ? 'short' : ''} ${tick ? '' : 'no-tick'}`}
                   style={{
                     '--c': c,
                     top: px(b.start) + 1,
@@ -136,7 +138,12 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
                     </span>
                     <span className="evt-time">{blockLength(b.start, b.end, live ? nowMin : undefined)}</span>
                   </button>
-                  <Tick done={done} title={b.task.title} className="evt-check" onClick={() => toggle(b.task)} />
+                  {tick === 'press' && <Tick done={done} title={b.task.title} className="evt-check" onClick={() => toggle(b.task)} />}
+                  {tick === 'shown' && (
+                    <span className="evt-check on" aria-hidden="true">
+                      <Check size={10} strokeWidth={3} />
+                    </span>
+                  )}
                 </div>
               )
             })}

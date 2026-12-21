@@ -1,7 +1,7 @@
 import { ArrowUpRight } from 'lucide-react'
 import { useState } from 'react'
 import { clock, duration, estimate, hm } from '../shared/format.js'
-import { distractedSeconds, focusElapsed, send } from '../shared/store.js'
+import { distractedSeconds, liveDay, productiveSeconds, send, timerElapsed } from '../shared/store.js'
 import { siteName } from '../shared/sites.js'
 import { nowAndNext } from '../shared/tasks.js'
 import { QuickAddInput } from '../newtab/QuickAdd.jsx'
@@ -18,9 +18,9 @@ export function Popup() {
   const [added, setAdded] = useState('')
   if (!data) return null
 
-  const { tasks, focus, settings, day, passes, today } = data
-  const { now: task } = nowAndNext(tasks, focus, today)
-  const inFocus = focus && task && focus.taskId === task.id
+  const { tasks, timer, settings, day, passes, today } = data
+  const { now: task } = nowAndNext(tasks, timer, today)
+  const onTimer = timer && task && timer.taskId === task.id
   const usedMin = Math.floor(distractedSeconds(day) / 60)
   const share = settings.budgetMin ? Math.min(usedMin / settings.budgetMin, 1) : 1
   const live = Object.entries(passes).filter(([, p]) => p.end > now)
@@ -36,31 +36,31 @@ export function Popup() {
           <>
             <div className="p-title">{task.title}</div>
             <div className="num muted small">
-              {inFocus
-                ? `${focus.runningSince ? 'Focusing' : 'Paused'} · ${clock(focusElapsed(focus, now))}`
+              {onTimer
+                ? `${timer.runningSince ? 'Timer' : 'Paused'} ${clock(timerElapsed(timer, now))}`
                 : task.estimate
                   ? `estimate ${estimate(task.estimate)}`
                   : 'Not started'}
             </div>
             <div className="p-actions">
-              {!inFocus && (
-                <button className="pill p-pill" onClick={() => send('focus:start', { taskId: task.id })}>
-                  Start focus
+              {!onTimer && (
+                <button className="pill p-pill" onClick={() => send('timer:start', { taskId: task.id })}>
+                  Start timer
                 </button>
               )}
-              {inFocus && focus.runningSince && (
-                <button className="pill p-pill" onClick={() => send('focus:pause')}>
+              {onTimer && timer.runningSince && (
+                <button className="pill p-pill" onClick={() => send('timer:pause')}>
                   Pause
                 </button>
               )}
-              {inFocus && !focus.runningSince && (
-                <button className="pill p-pill" onClick={() => send('focus:resume')}>
+              {onTimer && !timer.runningSince && (
+                <button className="pill p-pill" onClick={() => send('timer:resume')}>
                   Resume
                 </button>
               )}
-              {inFocus && (
-                <button className="link small" onClick={() => send('focus:end')}>
-                  End
+              {onTimer && (
+                <button className="link small" onClick={() => send('timer:stop')}>
+                  Stop
                 </button>
               )}
             </div>
@@ -90,9 +90,9 @@ export function Popup() {
           </div>
         ))}
         <div className="p-row muted small">
-          <span>Focused today</span>
+          <span>Productive today</span>
           <span className="num">
-            {duration(day.segs.reduce((s, [a, b, k]) => (k === 'f' ? s + b - a : s), 0) + (focus?.runningSince ? (now - focus.runningSince) / 1000 : 0))}
+            {duration(productiveSeconds(liveDay(day, timer, now)))}
           </span>
         </div>
       </section>

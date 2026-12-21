@@ -83,3 +83,24 @@ function placeSideBySide(items) {
   close()
   return blocks
 }
+
+// How long a task is planned for, in seconds: its estimate, else a block's default hour, else 0.
+export function plannedSeconds(task) {
+  if (task?.estimate) return task.estimate * 60
+  return task?.start ? DEFAULT_BLOCK * 60 : 0
+}
+
+// Whether the tick to mark a task done (or not done) shows: once its block is over, since done is
+// for after the time you meant to work. A task with no time or no day has it all day.
+export function canMarkDone(task, today, nowMin) {
+  const block = blockOf(task)
+  if (!block || !task.day) return true
+  if (task.day !== today) return task.day < today
+  return nowMin >= block.end
+}
+
+// The open tasks whose planned time is all in, from `seconds` (today's seconds per task id). They mark
+// themselves done.
+export function planReached(tasks, seconds) {
+  return tasks.filter((t) => !t.done && plannedSeconds(t) > 0 && (seconds[t.id] ?? 0) >= plannedSeconds(t)).map((t) => t.id)
+}

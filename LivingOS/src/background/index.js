@@ -1,26 +1,28 @@
-// LivingOS background worker: tracking, focus sessions, the gate, Google Calendar.
+// LivingOS background worker: productive time and the site stopwatch, the gate, Google Calendar.
 import * as calendar from './calendar.js'
-import * as focus from './focus.js'
+import * as counter from './counter.js'
 import * as gate from './gate.js'
+import { endFocusMode } from './migrate.js'
 import * as nudge from './nudge.js'
 import { run } from './queue.js'
-import { setupIdle, sync } from './tracker.js'
 
 const CHECKPOINT = 'checkpoint'
 
 // Listeners are registered at the top level so Chrome finds them when it wakes the worker.
-chrome.tabs.onActivated.addListener(() => run(sync, 'sync'))
-chrome.tabs.onRemoved.addListener(() => run(sync, 'sync'))
-chrome.windows.onFocusChanged.addListener(() => run(sync, 'sync'))
-chrome.idle.onStateChanged.addListener(() => run(sync, 'sync'))
-chrome.tabs.onUpdated.addListener((_id, change, tab) => {
-  if (tab.active && (change.url || change.audible !== undefined)) run(sync, 'sync')
+const tick = () => run(counter.tick, 'tick')
+chrome.tabs.onActivated.addListener(tick)
+chrome.windows.onFocusChanged.addListener(tick)
+chrome.idle.onStateChanged.addListener(tick)
+chrome.tabs.onRemoved.addListener((tabId) => run(() => counter.tabClosed(tabId), 'tab closed'))
+chrome.tabs.onUpdated.addListener((tabId, change, tab) => {
+  // A page loading in the tab: its old heartbeats no longer describe it.
+  if (change.status === 'loading') run(() => counter.tabLoading(tabId), 'tab loading')
+  if (tab.active && (change.url || change.audible !== undefined)) tick()
 })
 
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === CHECKPOINT) {
-    run(sync, 'sync')
-    run(focus.checkpoint, 'focus checkpoint')
+    tick()
     run(gate.sweep, 'pass sweep')
     run(() => nudge.check(), 'nudge')
   } else if (alarm.name === calendar.ALARM) {
@@ -38,7 +40,8 @@ async function ensureCheckpoint() {
 }
 
 chrome.runtime.onInstalled.addListener(({ reason }) => {
-  setupIdle()
+  counter.setupIdle()
+  run(() => endFocusMode(), 'end focus mode')
   ensureCheckpoint()
   calendar.ensureAlarm()
   run(() => gate.rebuildRules(), 'rules')
@@ -46,29 +49,33 @@ chrome.runtime.onInstalled.addListener(({ reason }) => {
 })
 
 chrome.runtime.onStartup.addListener(() => {
-  setupIdle()
+  counter.setupIdle()
   ensureCheckpoint()
   calendar.ensureAlarm()
-  // Time from before Chrome closed wasn't watched.
-  run(() => chrome.storage.local.set({ session: null }), 'startup')
-  run(focus.checkpoint, 'focus checkpoint')
+  run(counter.startup, 'startup')
+  tick()
   run(gate.sweep, 'pass sweep')
   run(() => gate.rebuildRules(), 'rules')
 })
 
 // Settings changes (sites added or removed, a loosening that came due) rebuild the rules.
-// A changed task list goes to Google Calendar.
+// A changed task list goes to Google Calendar. Either one changes what the islands show.
+// (Never on 'track' or 'timer': a tick writes those itself.)
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return
   if ('settings' in changes || 'pending' in changes) run(() => gate.rebuildRules(), 'rules')
   if ('tasks' in changes) calendar.tasksChanged(changes.tasks.oldValue, changes.tasks.newValue)
+  if ('tasks' in changes || 'settings' in changes) tick()
 })
 
 const handlers = {
-  'focus:start': ({ taskId }) => focus.start(taskId),
-  'focus:pause': () => focus.pause(),
-  'focus:resume': () => focus.resume(),
-  'focus:end': () => focus.end(),
+  // From the pages' content scripts: heartbeats (the reply carries the island's view) and island presses.
+  engage: (msg, sender) => counter.beat(msg, sender),
+  'island:act': (msg, sender) => counter.act(msg, sender),
+  'timer:start': ({ taskId }) => counter.timer('start', taskId),
+  'timer:pause': () => counter.timer('pause'),
+  'timer:resume': () => counter.timer('resume'),
+  'timer:stop': () => counter.timer('stop'),
   'pass:start': (msg) => gate.startPass(msg),
   'pass:end': ({ domain }) => gate.endPass(domain, 'ended'),
   'gate:log': ({ field }) => gate.logGate(field),
@@ -78,10 +85,10 @@ const handlers = {
   'gcal:disconnect': () => void calendar.disconnect(),
 }
 
-chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const handler = handlers[msg?.type]
   if (!handler) return false
-  run(() => handler(msg), msg.type)
+  run(() => handler(msg, sender), msg.type)
     .then((result) => reply(result ?? { ok: true }))
     .catch((error) => reply({ ok: false, reason: String(error?.message ?? error) }))
   return true

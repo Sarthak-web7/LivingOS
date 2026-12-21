@@ -20,7 +20,7 @@ import { GlassDefs, useWallpaper } from './Wallpaper.jsx'
 import './ntp.css'
 import './wallpaper.css'
 
-// The new tab: the search box first, like a browser's own, with today's focused and distracted
+// The new tab: the search box first, like a browser's own, with today's productive and distracted
 // time beside it. Under it, today as a calendar (tasks are added by clicking an hour), and beside
 // that your top-priority deadlines counting down.
 export function Home({ data, settingsOpen = false }) {
@@ -31,7 +31,7 @@ export function Home({ data, settingsOpen = false }) {
   const [preview, setPreview] = useState({}) // look changes while a slider is being dragged
   const [bmBusy, setBmBusy] = useState(false) // a bookmarks dropdown, menu or dialog is open
   const search = useRef(null)
-  const { settings, tasks, focus, today, ntp } = data
+  const { settings, tasks, timer, today, ntp } = data
   const closeCustomize = useCallback(() => {
     setCustomizing(false)
     setPreview({})
@@ -45,7 +45,7 @@ export function Home({ data, settingsOpen = false }) {
   const closeRitual = useCallback(() => setRitual(null), [])
   const busy = Boolean(dialog || customizing || settingsOpen || ritual || (ntp.bookmarks && bmBusy))
   const due = ritualDue({ ritual: data.ritual, settings, tasks, now, today })
-  const { now: current } = nowAndNext(tasks, focus, today)
+  const { now: current } = nowAndNext(tasks, timer, today)
   const { walled, look } = useWallpaper(ntp, preview)
 
   const add = (initial = {}) => setDialog({ initial })
@@ -110,7 +110,7 @@ export function Home({ data, settingsOpen = false }) {
         )}
       </main>
 
-      {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} focusId={focus?.taskId} onClose={() => setDialog(null)} />}
+      {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} timerId={timer?.taskId} gated={settings.sites} onClose={() => setDialog(null)} />}
       {customizing && <CustomizePanel ntp={{ ...ntp, ...preview }} onClose={closeCustomize} onPreview={previewLook} />}
       {settingsOpen && <SettingsPanel data={data} onClose={() => go('/')} />}
       {ritual === 'plan' && <PlanNudge data={data} onPlan={() => go('/plan')} onClose={closeRitual} />}

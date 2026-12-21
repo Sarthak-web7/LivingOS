@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { send } from '../shared/store.js'
 import { useData, useRoute } from '../ui/hooks.js'
-import { Focus } from './Focus.jsx'
 import { Home } from './Home.jsx'
 import { Planner } from './Planner.jsx'
 import { Setup } from './Setup.jsx'
@@ -19,7 +18,6 @@ export function App() {
   if (!data) return null
 
   if (!data.settings.setupDone || route === '/setup') return <Setup data={data} />
-  if (route === '/focus') return <Focus data={data} />
   if (route === '/plan') return <Planner data={data} />
   if (route === '/time') return <Time data={data} />
   // Settings is a panel on the new tab: the same Home, with it open.

@@ -1,4 +1,4 @@
-import { AlignLeft, Clock, Flag, Hash, Palette, Trash2, X } from 'lucide-react'
+import { AlignLeft, Clock, Flag, Globe, Hash, Palette, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { colorHex, knownColor, tagColor } from '../shared/colors.js'
 import { hmToMin } from '../shared/dates.js'
@@ -7,9 +7,11 @@ import { DEFAULT_BLOCK, minLabel } from '../shared/plan.js'
 import { send } from '../shared/store.js'
 import { isUrgent, leftText, daysLeft } from '../shared/tally.js'
 import { addTask, parseQuickAdd, patchTask, removeTask, withTaskDefaults } from '../shared/tasks.js'
+import { addSite, siteDomain } from '../shared/tasksites.js'
 import { ColorSwatches } from '../ui/ColorSwatches.jsx'
 import { DateButton } from '../ui/DatePicker.jsx'
 import { Dialog } from '../ui/Dialog.jsx'
+import { Favicon } from '../ui/Favicon.jsx'
 import { Popover } from '../ui/Popover.jsx'
 import { PRIORITIES, PriorityIcon } from '../ui/Priority.jsx'
 import { spanText, TimeButton } from '../ui/TimeSelect.jsx'
@@ -19,8 +21,9 @@ const ESTIMATES = [15, 30, 45, 60, 90, 120, 180, 240]
 
 // Add or edit a task the way you'd make a calendar event: a title, when it happens,
 // when it's due, how much it matters and its colour. Typing '45m', 'at 3pm', 'due fri',
-// 'p1' or '#tag' in the title fills the fields too.
-export function TaskDialog({ task, initial = {}, tasks = [], today, focusId, onClose, onSaved }) {
+// 'p1' or '#tag' in the title fills the fields too. `gated` is the distraction list: those sites
+// can't be a task's sites.
+export function TaskDialog({ task, initial = {}, tasks = [], today, timerId, gated = [], onClose, onSaved }) {
   const editing = Boolean(task)
   const base = withTaskDefaults(task ?? { day: today, ...initial })
   const [title, setTitle] = useState(task?.title ?? initial.title ?? '')
@@ -38,6 +41,11 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, focusId, onC
   const priority = value('priority')
   const tag = value('tag')
   const notes = value('notes')
+  const sites = value('sites') ?? []
+  const helpers = value('helpers') ?? []
+  const [online, setOnline] = useState(base.sites.length > 0 || base.helpers.length > 0)
+  const [siteText, setSiteText] = useState('')
+  const [siteError, setSiteError] = useState('')
   // Until you pick one, a task wears the colour you last gave its tag.
   const color = 'color' in picked ? picked.color : (knownColor(base.color) ?? tagColor(tasks, tag))
   const startMin = start ? hmToMin(start) : null
@@ -54,11 +62,40 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, focusId, onC
     return () => removeEventListener('keydown', onKey)
   })
 
+  // Adds what's typed in the site box. Returns the new list, or null when it isn't a site.
+  function addTyped() {
+    const r = addSite(sites, siteText, gated)
+    if (r.error) {
+      setSiteError(r.error)
+      return null
+    }
+    pick('sites', r.list)
+    setSiteText('')
+    setSiteError('')
+    return r.list
+  }
+
+  function toggleOnline() {
+    if (online) {
+      pick('sites', [])
+      pick('helpers', [])
+      setSiteText('')
+      setSiteError('')
+    }
+    setOnline(!online)
+  }
+
   async function save() {
     const clean = (parsed.fields.title ?? title).trim()
     if (!clean) {
       titleRef.current?.focus()
       return
+    }
+    // A site still in the box counts as added; one that isn't a site keeps the dialog open.
+    let siteList = sites
+    if (online && siteText.trim()) {
+      siteList = addTyped()
+      if (!siteList) return
     }
     const fields = {
       title: clean,
@@ -71,6 +108,9 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, focusId, onC
       color: color ?? null,
       notes: notes?.trim() || null,
     }
+    // Only what you changed here, so a helper added in the background meanwhile isn't lost.
+    if ('sites' in picked || siteList !== sites) fields.sites = siteList
+    if ('helpers' in picked) fields.helpers = helpers
     if (editing) {
       if (due && !task.due) fields.tallyFrom = today
       await patchTask(task.id, fields)
@@ -82,7 +122,7 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, focusId, onC
   }
 
   async function remove() {
-    if (focusId === task.id) await send('focus:end')
+    if (timerId === task.id) await send('timer:stop')
     await removeTask(task.id)
     onClose()
   }
@@ -149,6 +189,41 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, focusId, onC
           {startMin === null && <EstimateButton value={est} onChange={(v) => pick('estimate', v)} />}
         </Prop>
 
+        <Prop name="online" icon={<Globe size={16} strokeWidth={1.5} />} label="Online" top>
+          <button type="button" role="switch" aria-checked={online} aria-label="Online" className="switch td-online" onClick={toggleOnline}>
+            <span />
+          </button>
+          {online && (
+            <div className="td-sites">
+              <input
+                className="prop-input"
+                value={siteText}
+                placeholder="Paste a link or type a site"
+                aria-label="Add a site"
+                aria-invalid={Boolean(siteError)}
+                spellCheck={false}
+                onChange={(e) => {
+                  setSiteText(e.target.value)
+                  setSiteError('')
+                }}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || e.ctrlKey || e.metaKey) return
+                  e.preventDefault()
+                  addTyped()
+                }}
+              />
+              {siteError && <p className="small rose-c td-site-error">{siteError}</p>}
+              {sites.length > 0 && <SiteChips list={sites} onRemove={(s) => pick('sites', sites.filter((x) => x !== s))} />}
+              {helpers.length > 0 && (
+                <div className="td-helpers">
+                  <span className="small muted">Helpers</span>
+                  <SiteChips list={helpers} onRemove={(s) => pick('helpers', helpers.filter((x) => x !== s))} />
+                </div>
+              )}
+            </div>
+          )}
+        </Prop>
+
         <Prop name="deadline" icon={<Flag size={16} strokeWidth={1.5} />} label="Deadline">
           <DateButton value={due} today={today} min={today} placeholder="Add deadline" clearable onChange={(v) => pick('due', v)} />
           {due && <span className={`small prop-note ${isUrgent({ due }, today) ? 'amber-c' : 'muted'}`}>{leftText(left)}</span>}
@@ -192,6 +267,23 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, focusId, onC
         </Prop>
       </div>
     </Dialog>
+  )
+}
+
+// A task's sites as chips: the site's icon, the entry, and an × to take it off.
+function SiteChips({ list, onRemove }) {
+  return (
+    <div className="td-chips">
+      {list.map((entry) => (
+        <span key={entry} className="chip td-chip">
+          <Favicon domain={siteDomain(entry)} size={14} />
+          <span className="td-chip-name">{entry}</span>
+          <button type="button" className="icon-btn" aria-label={`Remove ${entry}`} title="Remove" onClick={() => onRemove(entry)}>
+            <X size={12} strokeWidth={1.75} />
+          </button>
+        </span>
+      ))}
+    </div>
   )
 }
 

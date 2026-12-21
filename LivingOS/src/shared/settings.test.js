@@ -1,7 +1,7 @@
 // The line Settings shows while a looser rule waits for tomorrow. Run with: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_SETTINGS, fromTomorrowText } from './settings.js'
+import { DEFAULT_SETTINGS, fromTomorrowText, splitChange } from './settings.js'
 
 const base = { ...DEFAULT_SETTINGS, setupDone: true }
 const waiting = (patch) => ({ from: '2026-12-22', settings: { ...base, ...patch } })
@@ -24,4 +24,14 @@ test('every rule loosened at once still has no middle dot', () => {
   )
   assert.match(text, /^From tomorrow: /)
   assert.ok(!text.includes('·'), text)
+})
+
+test('the island switch applies on Save, either way', () => {
+  assert.equal(DEFAULT_SETTINGS.island, true)
+  const off = splitChange({ ...base, island: true }, { ...base, island: false })
+  assert.equal(off.now.island, false)
+  assert.deepEqual(off.loosened, [])
+  const on = splitChange({ ...base, island: false }, { ...base, island: true })
+  assert.equal(on.now.island, true)
+  assert.deepEqual(on.loosened, [])
 })

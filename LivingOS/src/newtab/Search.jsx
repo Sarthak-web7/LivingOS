@@ -122,8 +122,8 @@ export const SearchBox = forwardRef(function SearchBox({ data, onCustomize }, re
     } else if (row.kind === 'url') {
       visit(row.url, newTab)
     } else if (row.kind === 'task') {
-      await send('focus:start', { taskId: row.id })
-      go('/focus')
+      await send('timer:start', { taskId: row.id })
+      change('')
     } else if (row.kind === 'page') {
       change('')
       if (row.route === 'customize') onCustomize()
@@ -279,6 +279,6 @@ function RowMeta({ row, selected }) {
     )
   }
   if (!selected) return null
-  const words = { query: 'Google Search', url: 'Open', task: 'Start focus', page: 'Open' }
+  const words = { query: 'Google Search', url: 'Open', task: 'Start timer', page: 'Open' }
   return <span className="sug-meta">{words[row.kind]}</span>
 }

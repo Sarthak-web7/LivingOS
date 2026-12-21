@@ -6,6 +6,7 @@ import { useNow } from '../ui/hooks.js'
 import { Sheet } from '../ui/Sheet.jsx'
 import { SiteList } from '../ui/SiteList.jsx'
 import { Stepper } from '../ui/Stepper.jsx'
+import { Toggle } from '../ui/Toggle.jsx'
 
 // Settings, as a side panel on the same frame as Customize. Unlike Customize, nothing applies
 // until it's saved: stricter rules start at once, looser ones are held to commit and start tomorrow.
@@ -117,6 +118,11 @@ export function SettingsPanel({ data, onClose }) {
             {l[0].toUpperCase() + l.slice(1)}
           </button>
         ))}
+      </div>
+
+      <p className="sheet-label">Productive time</p>
+      <div className="sheet-group">
+        <Toggle label="Show the island" note="The counter in the corner of websites, except gated ones (YouTube keeps it)" on={draft.island !== false} onChange={(island) => set({ island })} />
       </div>
 
       <p className="sheet-label">Your day</p>

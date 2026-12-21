@@ -103,10 +103,12 @@
   opacity: 0.55;
 }
 
-/* Done: the fill goes, an outline in the colour stays, the title is struck through. */
+/* Done: the fill goes, a dashed line in the colour marks it finished, the title is struck through. */
 .evt.is-done {
   background: transparent;
-  box-shadow: inset 0 0 0 1px oklch(from var(--c) l c h / 0.45);
+  box-shadow: none;
+  outline: 1.5px dashed oklch(from var(--c) l c h / 0.7);
+  outline-offset: -1.5px;
   color: rgba(237, 237, 237, 0.6);
 }
 
@@ -139,7 +141,7 @@
   }
 
   .evt.is-done {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent);
+    outline-color: color-mix(in srgb, var(--c) 70%, transparent);
   }
 }
 

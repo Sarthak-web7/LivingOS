@@ -1,13 +1,13 @@
-import { AlignLeft, ArrowLeft, Check, ChevronLeft, ChevronRight, Flag, Hash, Pencil, Play, Plus, Trash2, Undo2, X } from 'lucide-react'
+import { AlignLeft, ArrowLeft, Check, ChevronLeft, ChevronRight, Flag, Hash, Pencil, Play, Plus, Repeat, Trash2, Undo2, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { colorHex } from '../shared/colors.js'
 import { addDays, hmToMin, longDate, parseKey, weekOf } from '../shared/dates.js'
 import { duration, estimate, hm } from '../shared/format.js'
-import { blockLength, columnAt, DAY_MIN, DEFAULT_BLOCK, elapsed, layoutDay, minLabel, SNAP, snap } from '../shared/plan.js'
+import { blockLength, canMarkDone, columnAt, DAY_MIN, DEFAULT_BLOCK, elapsed, layoutDay, minLabel, SNAP, snap } from '../shared/plan.js'
 import { saveRitual } from '../shared/ritual.js'
 import { send } from '../shared/store.js'
 import { daysLeft, isUrgent, leftText } from '../shared/tally.js'
-import { addTask, parseQuickAdd, patchTask, removeTask, setDone } from '../shared/tasks.js'
+import { addTask, carriesOver, parseQuickAdd, patchTask, removeTask, repeatDays, setDone, updateTasks, withRepeats } from '../shared/tasks.js'
 import { ColorSwatches } from '../ui/ColorSwatches.jsx'
 import { Calendar, DateButton, dayText } from '../ui/DatePicker.jsx'
 import { go, useNow } from '../ui/hooks.js'
@@ -38,7 +38,7 @@ const noop = () => {}
 // grey beside your blocks. It sits on the new tab's photo and glass, under the same bookmarks bar
 // and top bar, and Customize and Settings open over it as they do over the new tab.
 export function Planner({ data }) {
-  const { tasks, settings, today, focus, busy, ntp } = data
+  const { tasks, settings, today, timer, busy, ntp } = data
   const [panel, setPanel] = useState(null) // 'customize' | 'settings'
   const [preview, setPreview] = useState({}) // look changes while a Customize slider is being dragged
   const { walled, look } = useWallpaper(ntp, preview)
@@ -69,8 +69,9 @@ export function Planner({ data }) {
   const plannedMin = columns.flat().reduce((s, b) => s + b.end - b.start, 0)
   const marks = new Set(tasks.filter((t) => t.start && t.day).map((t) => t.day))
 
-  // Tasks for the picked day (or left over from before it) with no time on that day.
-  const unplaced = tasks.filter((t) => !t.done && t.day && t.day <= day && (!t.start || t.day < day))
+  // Tasks for the picked day (or left over from before it) with no time on that day. A missed session
+  // of a repeated task isn't left over: its next session is already planned.
+  const unplaced = tasks.filter((t) => !t.done && t.day && t.day <= day && carriesOver(t, day) && (!t.start || t.day < day))
   const later = tasks.filter((t) => !t.done && !t.start && (!t.day || t.day > day))
   const sortList = (list) => [...list].sort((a, b) => a.priority - b.priority || (a.due ?? '9').localeCompare(b.due ?? '9') || a.order - b.order)
 
@@ -434,7 +435,8 @@ export function Planner({ data }) {
           task={detailTask}
           anchor={detail.rect}
           today={today}
-          focusId={focus?.taskId}
+          nowMin={nowMin}
+          timerId={timer?.taskId}
           onClose={() => setDetail(null)}
           onEdit={() => {
             setDetail(null)
@@ -442,7 +444,7 @@ export function Planner({ data }) {
           }}
         />
       )}
-      {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} focusId={focus?.taskId} onClose={() => setDialog(null)} />}
+      {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} timerId={timer?.taskId} gated={settings.sites} onClose={() => setDialog(null)} />}
       {panel === 'customize' && <CustomizePanel ntp={{ ...ntp, ...preview }} onClose={closePanel} onPreview={previewLook} />}
       {panel === 'settings' && <SettingsPanel data={data} onClose={closePanel} />}
     </div>
@@ -510,6 +512,7 @@ function QuickBlock({ anchor, day, today, range, onClose, onMore }) {
   const [priority, setPriority] = useState(3)
   const [due, setDue] = useState(null)
   const [color, setColor] = useState(null)
+  const [weekdays, setWeekdays] = useState([]) // repeat on these days up to the deadline
   const input = useRef(null)
 
   useEffect(() => {
@@ -533,7 +536,9 @@ function QuickBlock({ anchor, day, today, range, onClose, onMore }) {
   async function save() {
     const f = fields()
     if (!f.title) return input.current?.focus()
-    await addTask(f)
+    const task = await addTask(f)
+    const days = repeatDays(f.day, f.due, weekdays)
+    if (days.length) await updateTasks((list) => withRepeats(list, task.id, days))
     onClose()
   }
 
@@ -569,6 +574,12 @@ function QuickBlock({ anchor, day, today, range, onClose, onMore }) {
           <span className="muted small">Deadline</span>
           <DateButton value={due} today={today} min={today} placeholder="None" clearable onChange={setDue} />
         </div>
+        {due && due > day && (
+          <div className="quick-row">
+            <span className="muted small">Repeat</span>
+            <RepeatDays value={weekdays} onChange={setWeekdays} from={day} due={due} />
+          </div>
+        )}
         <div className="quick-row">
           <span className="muted small">Colour</span>
           <ColorSwatches value={color} onChange={setColor} size="sm" />
@@ -588,7 +599,10 @@ function QuickBlock({ anchor, day, today, range, onClose, onMore }) {
 }
 
 // A block's card: what it is, when it's due, and what you can do with it.
-function BlockDetail({ task, anchor, today, focusId, onClose, onEdit }) {
+function BlockDetail({ task, anchor, today, nowMin, timerId, onClose, onEdit }) {
+  const [weekdays, setWeekdays] = useState(null) // the Repeat row, once opened
+  const repeatable = !task.done && task.due && task.day && task.due > task.day
+  const days = weekdays ? repeatDays(task.day, task.due, weekdays) : []
   const start = hmToMin(task.start)
   const end = Math.min(start + (task.estimate || DEFAULT_BLOCK), DAY_MIN)
   const act = (fn) => async () => {
@@ -608,7 +622,7 @@ function BlockDetail({ task, anchor, today, focusId, onClose, onEdit }) {
           aria-label={`Delete ${task.title}`}
           title="Delete"
           onClick={act(async () => {
-            if (focusId === task.id) await send('focus:end')
+            if (timerId === task.id) await send('timer:stop')
             await removeTask(task.id)
           })}
         >
@@ -652,20 +666,75 @@ function BlockDetail({ task, anchor, today, focusId, onClose, onEdit }) {
           <button
             className="chip"
             onClick={act(async () => {
-              await send('focus:start', { taskId: task.id })
-              go('/focus')
+              await send('timer:start', { taskId: task.id })
             })}
           >
-            <Play size={12} strokeWidth={1.75} /> Focus
+            <Play size={12} strokeWidth={1.75} /> Start timer
           </button>
         )}
-        <button className="chip" onClick={act(() => setDone(task.id, !task.done))}>
-          {task.done ? <Undo2 size={12} strokeWidth={1.75} /> : <Check size={12} strokeWidth={1.75} />} {task.done ? 'Not done' : 'Done'}
-        </button>
+        {/* Done is for after the time you meant to work: once the block is over. */}
+        {canMarkDone(task, today, nowMin) && (
+          <button
+            className="chip"
+            onClick={act(async () => {
+              if (!task.done && timerId === task.id) await send('timer:stop')
+              await setDone(task.id, !task.done)
+            })}
+          >
+            {task.done ? <Undo2 size={12} strokeWidth={1.75} /> : <Check size={12} strokeWidth={1.75} />} {task.done ? 'Not done' : 'Done'}
+          </button>
+        )}
         <button className="chip" onClick={act(() => patchTask(task.id, { start: null }))}>
           Remove time
         </button>
+        {repeatable && !weekdays && (
+          <button className="chip" onClick={() => setWeekdays([])}>
+            <Repeat size={12} strokeWidth={1.75} /> Repeat
+          </button>
+        )}
       </div>
+      {weekdays && (
+        <div className="detail-repeat">
+          <RepeatDays value={weekdays} onChange={setWeekdays} from={task.day} due={task.due} />
+          <button className="pill" disabled={!days.length} onClick={act(() => updateTasks((list) => withRepeats(list, task.id, days)))}>
+            Copy
+          </button>
+        </div>
+      )}
     </Popover>
+  )
+}
+
+const WEEK = [
+  [1, 'M', 'Mondays'],
+  [2, 'T', 'Tuesdays'],
+  [3, 'W', 'Wednesdays'],
+  [4, 'T', 'Thursdays'],
+  [5, 'F', 'Fridays'],
+  [6, 'S', 'Saturdays'],
+  [0, 'S', 'Sundays'],
+]
+const EVERY_DAY = WEEK.map(([d]) => d)
+
+// Which days a block repeats on, up to its deadline: each weekday, or every day at once. The count
+// is how many sessions that adds.
+function RepeatDays({ value, onChange, from, due }) {
+  const all = value.length === EVERY_DAY.length
+  const added = repeatDays(from, due, value).length
+  const flip = (d) => onChange(value.includes(d) ? value.filter((x) => x !== d) : [...value, d])
+  return (
+    <div className="repeat" role="group" aria-label={`Repeat until ${due}`}>
+      <button type="button" className="repeat-all" aria-pressed={all} onClick={() => onChange(all ? [] : EVERY_DAY)}>
+        Every day
+      </button>
+      <span className="repeat-week">
+        {WEEK.map(([d, letter, name]) => (
+          <button type="button" key={d} className="repeat-day" aria-pressed={value.includes(d)} aria-label={name} title={name} onClick={() => flip(d)}>
+            {letter}
+          </button>
+        ))}
+        {added > 0 && <span className="num muted small repeat-n">+{added}</span>}
+      </span>
+    </div>
   )
 }

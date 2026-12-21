@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS = {
   holdSec: 5,
   attempts: 3,
   bossLevel: 'standard',
+  island: true, // the island in the corner of web pages (not gated ones, but YouTube), and its questions
 }
 
 const PASS_OPTIONS = [5, 10, 15, 20, 30, 45, 60]

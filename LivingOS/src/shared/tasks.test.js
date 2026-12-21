@@ -1,7 +1,7 @@
 // Tasks: the fields a task carries, quick-add parsing, and the lists built from them. Run with: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { deadlineTasks, nowAndNext, parseQuickAdd, todayTasks, withTaskDefaults } from './tasks.js'
+import { carriesOver, crossSeries, deadlineTasks, nowAndNext, parseQuickAdd, repeatDays, todayTasks, withRepeats, withTaskDefaults } from './tasks.js'
 
 const TODAY = '2026-12-20' // a Sunday
 let n = 0
@@ -12,6 +12,11 @@ test('tasks saved before colours and notes read as having none', () => {
   assert.equal(t.color, null)
   assert.equal(t.notes, null)
   assert.equal(withTaskDefaults({ id: 'c', color: 'teal', notes: 'chapter 3' }).color, 'teal')
+})
+
+test('tasks saved before task sites read as having none', () => {
+  const old = withTaskDefaults({ id: 'x', title: 'old', day: TODAY })
+  assert.deepEqual([old.sites, old.helpers], [[], []])
 })
 
 test('quick add reads priority, a start time and a deadline', () => {
@@ -79,12 +84,12 @@ test('deadline tasks: open ones with a deadline, top priority first, then neares
   )
 })
 
-test('now is the block running at this minute when nothing is in focus', () => {
+test('now is the block running at this minute when no timer runs', () => {
   const tasks = [task({ title: 'first' }), task({ title: 'block', start: '14:00', estimate: 90 })]
   assert.equal(nowAndNext(tasks, null, TODAY, 14 * 60 + 45).now.title, 'block')
   assert.equal(nowAndNext(tasks, null, TODAY, 16 * 60).now.title, 'block')
-  const focus = { taskId: tasks[0].id }
-  assert.equal(nowAndNext(tasks, focus, TODAY, 14 * 60 + 45).now.title, 'first')
+  const timer = { taskId: tasks[0].id }
+  assert.equal(nowAndNext(tasks, timer, TODAY, 14 * 60 + 45).now.title, 'first')
 })
 
 test('now skips a running block that is already done', () => {
@@ -101,4 +106,42 @@ test("a timed task left over from yesterday shows in today's list without yester
       ['left over', null],
     ],
   )
+})
+
+test("repeat days: each chosen weekday after the block's day, up to the deadline", () => {
+  const every = [0, 1, 2, 3, 4, 5, 6]
+  assert.deepEqual(repeatDays('2026-12-20', '2026-12-24', every), ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24'])
+  assert.deepEqual(repeatDays('2026-12-20', '2027-01-02', [1, 3]), ['2026-12-21', '2026-12-23', '2026-12-28', '2026-12-30'])
+  assert.deepEqual(repeatDays('2026-12-20', '2026-12-20', every), [])
+  assert.deepEqual(repeatDays('2026-12-20', null, every), [])
+})
+
+test('repeating copies the block to each day as its own session, once per day', () => {
+  const ml = task({ title: 'ML course', start: '11:00', estimate: 60, due: '2026-12-23', priority: 1, color: 'blue', sites: ['coursera.org'], tally: ['2026-12-20'], createdAt: 5 })
+  const next = withRepeats([ml], ml.id, ['2026-12-21', '2026-12-22'])
+  assert.equal(next[0].series, ml.id)
+  const copies = next.slice(1)
+  assert.deepEqual(
+    copies.map((c) => [c.day, c.start, c.estimate, c.title, c.series, c.done, c.due, c.priority, c.color]),
+    [
+      ['2026-12-21', '11:00', 60, 'ML course', ml.id, false, '2026-12-23', 1, 'blue'],
+      ['2026-12-22', '11:00', 60, 'ML course', ml.id, false, '2026-12-23', 1, 'blue'],
+    ],
+  )
+  assert.ok(copies.every((c) => c.id !== ml.id && c.createdAt === 5))
+  assert.deepEqual(copies[0].sites, ['coursera.org'])
+  assert.deepEqual(copies[0].tally, ['2026-12-20'], 'one tally for the whole deadline')
+  assert.equal(withRepeats(next, copies[1].id, ['2026-12-21', '2026-12-23']).length, 4, 'a day that already has a session is skipped')
+})
+
+test("a repeated task is one deadline, crossed out as one, and a missed session isn't carried to today", () => {
+  const first = task({ title: 'ML', day: '2026-12-19', start: '11:00', due: '2026-12-24' })
+  const all = withRepeats([first], first.id, ['2026-12-20', '2026-12-21'])
+  assert.deepEqual(deadlineTasks(all).map((t) => t.day), ['2026-12-19'], 'its earliest open session stands for it')
+  assert.deepEqual(todayTasks(all, TODAY).map((t) => t.day), ['2026-12-20'])
+  assert.equal(carriesOver(all[0], TODAY), false)
+  assert.equal(carriesOver(task({ day: '2026-12-19' }), TODAY), true, 'a one-off task left over still does')
+  assert.ok(crossSeries(all, all[2].id, TODAY).every((t) => t.tally.includes(TODAY)))
+  const other = task({ title: 'other' })
+  assert.deepEqual(crossSeries([other, ...all], other.id, TODAY).map((t) => t.tally.includes(TODAY)), [true, false, false, false])
 })

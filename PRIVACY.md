@@ -1,12 +1,13 @@
 # LivingOS privacy policy
 
-Last updated: 21 December 2026
+Last updated: 22 December 2026
 
 LivingOS is a Chrome extension that plans your day, tracks your time and gates distracting sites. It has no server. Everything it keeps stays in your browser.
 
 ## What LivingOS keeps, and where
 
-- **Your tasks, plans, time per site, focus sessions and settings** are stored in your browser's own extension storage.
+- **Your tasks, plans, time per site, timers and settings** are stored in your browser's own extension storage.
+- **Whether you're typing, scrolling or playing a video on a page, and when**, to count productive time. Never what you type or watch. It stays in your browser.
 - **A wallpaper you upload** is stored in your browser.
 - **Bookmarks and history** are read in your browser to show the bookmarks bar and search suggestions. They are never sent anywhere.
 

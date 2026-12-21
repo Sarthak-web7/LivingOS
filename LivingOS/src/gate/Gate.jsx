@@ -61,16 +61,16 @@ export function Gate() {
   // so a gate that loads during the instant a pass is starting doesn't count as a visit.
   if (!domain || (pass && pass.end > Date.now() && step !== 'over')) return null
 
-  const { settings, day, tasks, focus, today } = data
+  const { settings, day, tasks, timer, today } = data
   const usedMin = Math.floor(distractedSeconds(day) / 60)
   const leftMin = settings.budgetMin - usedMin
-  const { now: task } = nowAndNext(tasks, focus, today)
+  const { now: task } = nowAndNext(tasks, timer, today)
   const backLabel = task ? `Back to ${task.title}` : 'Back to LivingOS'
   const passNo = day.gate.passes + 1
 
   const goBack = async () => {
     await send('gate:log', { field: 'back' })
-    location.href = home(focus ? '/focus' : '/')
+    location.href = home('/')
   }
 
   const boss = { name: bossName(task, passNo) }

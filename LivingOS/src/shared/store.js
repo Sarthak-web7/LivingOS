@@ -1,13 +1,16 @@
 // Storage keys and small helpers shared by every surface.
-import { dayKey } from './dates.js'
+import { dayKey, midnightOf } from './dates.js'
 
 export const dayStoreKey = (key = dayKey()) => `day:${key}`
 
 export function emptyDay() {
   return {
     sites: {}, // host -> seconds
-    segs: [], // [startSec, endSec, kind] with kind 'f' focus, 'd' distracted, 'n' other browsing
-    tasks: {}, // taskId -> focused seconds
+    // [startSec, endSec, kind] with kind 'f' productive (measured), 'm' productive (added by you),
+    // 'd' distracted, 'n' other browsing
+    segs: [],
+    tasks: {}, // taskId -> productive seconds ('f' and 'm')
+    byYou: {}, // taskId -> the part of those seconds added by you ('m')
     gate: { visits: 0, back: 0, passes: 0, fights: 0, wins: 0, losses: 0, emergencies: 0 },
   }
 }
@@ -28,15 +31,38 @@ export function distractedSeconds(day) {
   return day.segs.reduce((sum, [a, b, k]) => (k === 'd' ? sum + (b - a) : sum), 0)
 }
 
-export function focusedSeconds(day) {
-  return day.segs.reduce((sum, [a, b, k]) => (k === 'f' ? sum + (b - a) : sum), 0)
+const sumKinds = (day, kinds) => day.segs.reduce((sum, [a, b, k]) => (kinds.includes(k) ? sum + (b - a) : sum), 0)
+
+// Productive seconds: measured on task sites plus added by you.
+export function productiveSeconds(day) {
+  return sumKinds(day, ['f', 'm'])
 }
 
-// Seconds of the focus session so far, including the stretch that is running now.
-export function focusElapsed(focus, now = Date.now()) {
-  if (!focus) return 0
-  const running = focus.runningSince ? now - focus.runningSince : 0
-  return Math.floor((focus.accMs + running) / 1000)
+// The part of the productive seconds added by you (the away question, the timer).
+export function byYouSeconds(day) {
+  return sumKinds(day, ['m'])
+}
+
+// Seconds on the timer so far, including the stretch that is running now.
+export function timerElapsed(timer, now = Date.now()) {
+  if (!timer) return 0
+  const running = timer.runningSince ? now - timer.runningSince : 0
+  return Math.floor((timer.accMs + running) / 1000)
+}
+
+// Today's record with the timer's running stretch, which the worker hasn't written yet, added as
+// time added by you. Returns a copy.
+export function liveDay(day, timer, now = Date.now()) {
+  const copy = { ...day, segs: day.segs.map((s) => [...s]), tasks: { ...day.tasks }, byYou: { ...(day.byYou ?? {}) } }
+  if (!timer?.runningSince) return copy
+  const from = Math.max(timer.runningSince, midnightOf(now))
+  const start = Math.round((from - midnightOf(now)) / 1000)
+  const seconds = Math.min(Math.round((now - from) / 1000), 86400 - start)
+  if (seconds < 1) return copy
+  copy.segs.push([start, start + seconds, 'm'])
+  copy.tasks[timer.taskId] = (copy.tasks[timer.taskId] ?? 0) + seconds
+  copy.byYou[timer.taskId] = (copy.byYou[timer.taskId] ?? 0) + seconds
+  return copy
 }
 
 // Ask the background worker to do something. Resolves with its reply.

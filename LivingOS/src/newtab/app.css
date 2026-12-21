@@ -1,4 +1,4 @@
-/* New tab + app pages: Home, Focus, Time, Settings, Setup. */
+/* New tab + app pages: Home, Time, Settings, Setup. */
 
 .shell {
   max-width: 1120px;
@@ -47,8 +47,7 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
-.page-back,
-.stage-back {
+.page-back {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -260,66 +259,6 @@
 
 .foot-clock {
   margin-left: auto;
-}
-
-/* ---------- Focus (and other centered stages) ---------- */
-.stage {
-  min-height: 100vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 48px;
-  position: relative;
-}
-
-.stage-back {
-  position: absolute;
-  top: 32px;
-  left: 48px;
-}
-
-.stage-title {
-  margin: 12px 0 0;
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  max-width: 720px;
-}
-
-.timer {
-  margin-top: 24px;
-  font-size: 96px;
-  line-height: 1;
-  font-weight: 500;
-  letter-spacing: -0.03em;
-}
-
-.stage-meta {
-  margin: 16px 0 0;
-  font-size: 13px;
-}
-
-.stage-actions {
-  margin-top: 48px;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-}
-
-.stage-links {
-  display: flex;
-  gap: 24px;
-}
-
-.stage-dayline {
-  position: absolute;
-  left: 48px;
-  right: 48px;
-  bottom: 32px;
 }
 
 /* ---------- Pages: Time, Settings ---------- */
@@ -842,7 +781,5 @@
   .home-grid,
   .time-lists { grid-template-columns: 1fr; gap: 48px; padding-top: 48px; }
   .site-grid { grid-template-columns: repeat(2, 1fr); }
-  .timer { font-size: 64px; }
-  .stage-back, .stage-dayline { left: 24px; right: 24px; }
   .ritual { padding: 24px; }
 }

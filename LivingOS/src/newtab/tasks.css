@@ -220,6 +220,60 @@
   margin-left: 4px;
 }
 
+/* Online: a switch, then the task's sites and helpers under it. */
+.prop[data-prop='online'] .prop-label {
+  padding-top: 14px;
+}
+
+.td-online {
+  margin: 13px 0;
+}
+
+.td-sites {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex-basis: 100%;
+  min-width: 0;
+  margin: -4px 0 10px;
+}
+
+.td-site-error {
+  margin: -2px 0 0 2px;
+}
+
+.td-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.td-chip {
+  max-width: 100%;
+  padding: 0 3px 0 9px;
+  gap: 7px;
+  color: var(--paper);
+}
+
+.td-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.td-chip .icon-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+}
+
+.td-helpers {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .prop-input {
   width: 100%;
   max-width: 320px;
@@ -616,11 +670,12 @@
   align-self: center;
   display: flex;
   align-items: flex-start;
-  gap: 32px;
+  gap: 24px;
   min-width: 0;
 }
 
 .ds {
+  flex: none;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -660,43 +715,108 @@
   background: var(--rose);
 }
 
-.focus-go {
-  flex: none;
-  align-self: center;
-  margin-left: auto;
-  display: inline-flex;
+/* The third number: the timer. With none, a round play and the task on now; running, the clock in the
+   numbers' type with a live amber dot, the task under it, and a line toward its planned time. */
+.ds-timer {
+  flex: 0 1 auto;
+  min-width: 0;
+  border-radius: 8px;
+  text-align: left;
+}
+
+.ds-timer .ds-num {
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 14px;
-  border-radius: 999px;
-  font-size: 14px;
-  color: var(--paper);
-  box-shadow: inset 0 0 0 1px var(--line);
-  transition: background var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+  gap: 9px;
+  white-space: nowrap;
 }
 
-button.focus-go {
-  width: 40px;
-  padding: 0 0 0 2px;
+.ds-timer .ds-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.focus-go:hover {
-  background: var(--graphite);
-  box-shadow: inset 0 0 0 1px #3a3a42;
-}
-
-.focus-go.on {
-  color: var(--daylight);
-  box-shadow: inset 0 0 0 1px rgba(157, 189, 255, 0.35);
-}
-
-.focus-go .dot {
-  width: 6px;
-  height: 6px;
+.ds-live {
+  flex: none;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: var(--daylight);
+  background: var(--amber);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 22%, transparent);
+  animation: ds-live 2.4s ease-in-out infinite;
+}
+
+@keyframes ds-live {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+.ds-paused {
+  flex: none;
+  color: var(--ash);
+}
+
+.ds-timer.paused .ds-num {
+  color: var(--ash);
+}
+
+.ds-meter.amber span {
+  background: var(--amber);
+}
+
+/* Play: a small round of glass that turns solid when you reach for it. */
+.ds-play {
+  display: grid;
+  place-items: center;
+  width: 29px;
+  height: 29px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  color: var(--paper);
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+.ds-play svg {
+  margin-left: 2px;
+}
+
+.ds-timer:hover .ds-play,
+.ds-timer:focus-visible .ds-play {
+  background: var(--paper);
+  color: #0b0b0c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-live {
+    animation: none;
+  }
+}
+
+/* The timer's card, from the chip: the Plan page's block card with a clock in it. */
+.timer-pop {
+  width: 300px;
+}
+
+.timer-pop-clock {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 10px 0 0 14px;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.timer-pop-of {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ash);
 }
 
 /* ---------- Schedule: today, top to bottom, under the search ---------- */
@@ -964,6 +1084,15 @@ button.focus-go {
 /* Room in the title row for the tick. */
 .evt-slot > .evt:not(.busy) {
   padding-left: 30px;
+}
+
+/* Before the block is over there's no tick, so no room for one. */
+.evt-slot.no-tick > .evt:not(.busy) {
+  padding-left: 9px;
+}
+
+.evt-slot > span.evt-check {
+  pointer-events: none;
 }
 
 /* The end of the schedule: connect Google Calendar (or sign in again). */
