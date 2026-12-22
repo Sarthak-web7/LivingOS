@@ -3,9 +3,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { colorHex } from '../shared/colors.js'
 import { addDays, hmToMin, longDate, parseKey, weekOf } from '../shared/dates.js'
 import { duration, estimate, hm } from '../shared/format.js'
-import { blockLength, canMarkDone, columnAt, DAY_MIN, DEFAULT_BLOCK, elapsed, layoutDay, minLabel, SNAP, snap } from '../shared/plan.js'
+import { blockLength, canMarkDone, columnAt, DAY_MIN, DEFAULT_BLOCK, doneEarly, elapsed, filledByYou, layoutDay, minLabel, SNAP, snap } from '../shared/plan.js'
 import { saveRitual } from '../shared/ritual.js'
-import { send } from '../shared/store.js'
+import { liveDay, send } from '../shared/store.js'
 import { daysLeft, isUrgent, leftText } from '../shared/tally.js'
 import { addTask, carriesOver, parseQuickAdd, patchTask, removeTask, repeatDays, setDone, updateTasks, withRepeats } from '../shared/tasks.js'
 import { ColorSwatches } from '../ui/ColorSwatches.jsx'
@@ -68,6 +68,9 @@ export function Planner({ data }) {
   const columns = laid.map((l) => l.blocks)
   const plannedMin = columns.flat().reduce((s, b) => s + b.end - b.start, 0)
   const marks = new Set(tasks.filter((t) => t.start && t.day).map((t) => t.day))
+  // Time's in with the timer: an open one asks "Done?" in amber, and its Done works both ways at once.
+  const sofar = liveDay(data.day, timer, now)
+  const filled = new Set(tasks.filter((t) => filledByYou(t, sofar)).map((t) => t.id))
 
   // Tasks for the picked day (or left over from before it) with no time on that day. A missed session
   // of a repeated task isn't left over: its next session is already planned.
@@ -388,7 +391,7 @@ export function Planner({ data }) {
                   ))}
                   {columns[col].map((b) =>
                     moving?.id === b.task.id ? null : (
-                      <Block key={b.task.id} b={b} start={b.start} end={b.end} nowMin={nowMin} isToday={d === today} onPointerDown={(e) => onBlockDown(e, b, col)} />
+                      <Block key={b.task.id} b={b} start={b.start} end={b.end} nowMin={nowMin} isToday={d === today} asks={filled.has(b.task.id)} onPointerDown={(e) => onBlockDown(e, b, col)} />
                     ),
                   )}
                   {moving && moving.col === col && (
@@ -436,6 +439,7 @@ export function Planner({ data }) {
           anchor={detail.rect}
           today={today}
           nowMin={nowMin}
+          filled={filled.has(detailTask.id)}
           timerId={timer?.taskId}
           onClose={() => setDetail(null)}
           onEdit={() => {
@@ -451,14 +455,16 @@ export function Planner({ data }) {
   )
 }
 
-function Block({ b, start, end, nowMin, isToday, dragging, onPointerDown }) {
+function Block({ b, start, end, nowMin, isToday, asks: timeUp, dragging, onPointerDown }) {
   const len = end - start
   const short = px(len) < 44 // too short for two lines: title and length on one
   const state = b.task.done ? 'is-done' : isToday && nowMin >= end ? 'is-past' : isToday && nowMin >= start ? 'is-now' : ''
   const live = state === 'is-now'
+  const asks = timeUp && !b.task.done
+  const early = doneEarly(b.task)
   return (
     <div
-      className={`evt plan-block ${state} ${short ? 'short' : ''} ${dragging ? 'dragging' : ''}`}
+      className={`evt plan-block ${state} ${short ? 'short' : ''} ${dragging ? 'dragging' : ''} ${asks ? 'is-in' : ''} ${early ? 'is-early' : ''}`}
       title={`${b.task.title}, ${minLabel(start)}–${minLabel(end)}`}
       style={{
         '--c': colorHex(b.task.color) ?? undefined,
@@ -475,7 +481,7 @@ function Block({ b, start, end, nowMin, isToday, dragging, onPointerDown }) {
         {b.task.priority < 3 && !b.task.done && <PriorityIcon level={b.task.priority} size={11} />}
         <span>{b.task.title}</span>
       </div>
-      <div className="evt-time">{blockLength(start, end, live ? nowMin : undefined)}</div>
+      <div className="evt-time">{early ? 'Early' : asks ? 'Done?' : blockLength(start, end, live ? nowMin : undefined)}</div>
       <div className="plan-resize" aria-hidden="true" />
     </div>
   )
@@ -599,7 +605,7 @@ function QuickBlock({ anchor, day, today, range, onClose, onMore }) {
 }
 
 // A block's card: what it is, when it's due, and what you can do with it.
-function BlockDetail({ task, anchor, today, nowMin, timerId, onClose, onEdit }) {
+function BlockDetail({ task, anchor, today, nowMin, filled, timerId, onClose, onEdit }) {
   const [weekdays, setWeekdays] = useState(null) // the Repeat row, once opened
   const repeatable = !task.done && task.due && task.day && task.due > task.day
   const days = weekdays ? repeatDays(task.day, task.due, weekdays) : []
@@ -672,8 +678,8 @@ function BlockDetail({ task, anchor, today, nowMin, timerId, onClose, onEdit }) 
             <Play size={12} strokeWidth={1.75} /> Start timer
           </button>
         )}
-        {/* Done is for after the time you meant to work: once the block is over. */}
-        {canMarkDone(task, today, nowMin) && (
+        {/* Done is for after the time you meant to work: once the block is over, or once the timer has put its time in. */}
+        {(canMarkDone(task, today, nowMin) || filled) && (
           <button
             className="chip"
             onClick={act(async () => {

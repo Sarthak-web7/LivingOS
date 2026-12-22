@@ -65,6 +65,13 @@ export function liveDay(day, timer, now = Date.now()) {
   return copy
 }
 
+// A task's seconds today, all of them stacked: earlier timer sessions, its sites, time you counted, and
+// the timer's running stretch the worker hasn't written yet. What the timer's clock shows, so a new
+// timer on a task picks up where the last one left off.
+export function taskToday(day, timer, id, now = Date.now()) {
+  return liveDay(day, timer, now).tasks[id] ?? 0
+}
+
 // Ask the background worker to do something. Resolves with its reply.
 export function send(type, payload = {}) {
   return chrome.runtime.sendMessage({ type, ...payload })

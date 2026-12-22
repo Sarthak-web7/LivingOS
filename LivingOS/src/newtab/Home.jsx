@@ -100,7 +100,7 @@ export function Home({ data, settingsOpen = false }) {
         <div className="ntp-search">
           <SearchBox ref={search} data={data} onCustomize={openCustomize} />
         </div>
-        {ntp.sites && <DayStats data={data} now={now} current={current} />}
+        {ntp.sites && <DayStats data={data} now={now} />}
         {ntp.plan && <Schedule data={data} now={now} current={current} onAdd={add} onEdit={edit} />}
         {ntp.deadlines && (
           <aside className="ntp-side" aria-label="Deadlines">

@@ -1,7 +1,7 @@
 // The day plan: time blocks, snapping, and how blocks sit side by side. Run with: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blockLength, blockOf, canMarkDone, columnAt, elapsed, layoutBlocks, minLabel, planReached, plannedSeconds, snap } from './plan.js'
+import { blockLength, blockOf, canMarkDone, columnAt, doneEarly, elapsed, filledByYou, layoutBlocks, minLabel, nextAsk, planReached, plannedSeconds, siteSeconds, snap, timeIn } from './plan.js'
 
 const DAY = '2026-12-20'
 let n = 0
@@ -91,13 +91,65 @@ test('the tick shows once the block is over; untimed tasks have it all day', () 
   assert.equal(canMarkDone(task({ start: '10:00', day: null }), DAY, 0), true, 'no day')
 })
 
-test('tasks whose planned time is all in, from the seconds worked today', () => {
+const worked = (tasks, byYou = {}) => ({ tasks, byYou })
+
+test("site seconds: what a task got from its own sites, without the part added by you", () => {
+  const day = worked({ ml: 3600, read: 1200 }, { ml: 600, read: 1200 })
+  assert.equal(siteSeconds(day, 'ml'), 3000)
+  assert.equal(siteSeconds(day, 'read'), 0)
+  assert.equal(siteSeconds(day, 'none'), 0)
+  assert.equal(siteSeconds({ tasks: { ml: 60 } }, 'ml'), 60, 'a day saved before byYou')
+})
+
+test('tasks whose planned time is all in from their sites, at any hour, mark themselves done', () => {
   const ml = task({ id: 'ml', estimate: 90 })
-  const essay = task({ id: 'essay', start: '14:00' }) // an hour
+  const essay = task({ id: 'essay', start: '14:00' }) // an hour, planned for later today
   const loose = task({ id: 'loose' }) // nothing planned
   const shut = task({ id: 'shut', estimate: 30, done: true })
   const tasks = [ml, essay, loose, shut]
-  assert.deepEqual(planReached(tasks, { ml: 5399, essay: 3600, loose: 9000, shut: 9000 }), ['essay'])
-  assert.deepEqual(planReached(tasks, { ml: 5400 }), ['ml'])
-  assert.deepEqual(planReached(tasks, {}), [])
+  assert.deepEqual(planReached(tasks, worked({ ml: 5399, essay: 3600, loose: 9000, shut: 9000 })), ['essay'])
+  assert.deepEqual(planReached(tasks, worked({ ml: 5400 })), ['ml'])
+  assert.deepEqual(planReached(tasks, worked({})), [])
+  assert.deepEqual(planReached(tasks, worked({ ml: 5400 }, { ml: 1 })), [], 'a second added by you, and the sites alone fall short')
+})
+
+test("time in only with the timer (or time you added) doesn't mark a task: it asks", () => {
+  const read = task({ id: 'read', estimate: 60 }) // a book: all timer
+  const ml = task({ id: 'ml', estimate: 60 }) // all on its sites
+  const mix = task({ id: 'mix', estimate: 60 })
+  const shut = task({ id: 'shut', estimate: 60, done: true })
+  const short = task({ id: 'short', estimate: 60 })
+  const tasks = [read, ml, mix, shut, short]
+  const day = worked({ read: 3600, ml: 3600, mix: 3600, shut: 3600, short: 3599 }, { read: 3600, mix: 600, shut: 3600, short: 3599 })
+  assert.deepEqual(timeIn(tasks, day), ['read', 'mix'])
+  assert.deepEqual(planReached(tasks, day), ['ml'])
+  assert.equal(filledByYou(shut, day), true, 'done, its tick still works both ways')
+  assert.equal(filledByYou(ml, day), false, 'marked by its sites: the tick waits for the block to end')
+})
+
+test('done early: done before its block was over', () => {
+  const at = (h, m = 0) => new Date(2026, 11, 20, h, m).getTime()
+  const block = (doneAt) => task({ start: '13:00', estimate: 60, done: true, doneAt }) // 13:00 to 14:00 on DAY
+  assert.equal(doneEarly(block(at(11))), true, 'done at 11 for 13:00')
+  assert.equal(doneEarly(block(at(13, 59))), true)
+  assert.equal(doneEarly(block(at(14))), false, 'at the end')
+  assert.equal(doneEarly(block(at(16))), false, 'ticked after')
+  assert.equal(doneEarly(task({ start: '09:00', day: '2026-12-21', done: true, doneAt: at(23) })), true, 'a day ahead')
+  assert.equal(doneEarly({ ...block(at(11)), done: false }), false, 'not done')
+  assert.equal(doneEarly(task({ done: true, doneAt: at(11) })), false, 'no time')
+})
+
+test('"Done?" is asked once a day per task, one at a time', () => {
+  const tasks = [task({ id: 'read' }), task({ id: 'nap' })]
+  let s = nextAsk(null, tasks, ['read', 'nap'], DAY, 100)
+  assert.deepEqual(s, { day: DAY, open: { taskId: 'read', at: 100 }, asked: ['read'] })
+  assert.equal(nextAsk(s, tasks, ['read', 'nap'], DAY, 200), s, 'still open: the same state')
+  s = nextAsk({ ...s, open: null }, tasks, ['read', 'nap'], DAY, 300)
+  assert.deepEqual(s.open, { taskId: 'nap', at: 300 })
+  s = nextAsk({ ...s, open: null }, tasks, ['read', 'nap'], DAY, 400)
+  assert.equal(s.open, null, 'each asked once')
+  assert.deepEqual(nextAsk(s, tasks, ['read'], '2026-12-21', 500).open, { taskId: 'read', at: 500 }, 'again on another day')
+  const open = { day: DAY, open: { taskId: 'read', at: 1 }, asked: ['read'] }
+  assert.equal(nextAsk(open, [{ ...tasks[0], done: true }], [], DAY, 600).open, null, 'closes when its task is done')
+  assert.equal(nextAsk(open, [], [], DAY, 600).open, null, 'or gone')
 })

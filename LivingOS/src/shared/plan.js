@@ -1,6 +1,6 @@
 // The day plan: tasks with a start time become blocks on the day, as events do in a calendar.
 // Times are minutes after midnight. Imports nothing from tasks.js (tasks.js imports this).
-import { hmToMin } from './dates.js'
+import { hmToMin, parseKey } from './dates.js'
 import { estimate } from './format.js'
 
 export const SNAP = 15
@@ -91,7 +91,8 @@ export function plannedSeconds(task) {
 }
 
 // Whether the tick to mark a task done (or not done) shows: once its block is over, since done is
-// for after the time you meant to work. A task with no time or no day has it all day.
+// for after the time you meant to work. A task with no time or no day has it all day. (A task whose
+// time is in with the timer, timeIn below, has it straight away: the schedule adds that.)
 export function canMarkDone(task, today, nowMin) {
   const block = blockOf(task)
   if (!block || !task.day) return true
@@ -99,8 +100,50 @@ export function canMarkDone(task, today, nowMin) {
   return nowMin >= block.end
 }
 
-// The open tasks whose planned time is all in, from `seconds` (today's seconds per task id). They mark
-// themselves done.
-export function planReached(tasks, seconds) {
-  return tasks.filter((t) => !t.done && plannedSeconds(t) > 0 && (seconds[t.id] ?? 0) >= plannedSeconds(t)).map((t) => t.id)
+// Today's seconds a task got from its own sites: all it got, less the part added by you (the timer,
+// and time counted after the away question). `day` is a day record; one saved before `byYou` has none.
+export function siteSeconds(day, id) {
+  return Math.max(0, (day?.tasks?.[id] ?? 0) - (day?.byYou?.[id] ?? 0))
+}
+
+const planned = (t) => !t.done && plannedSeconds(t) > 0
+
+// The open tasks whose planned time is all in from their own sites, whenever in the day that happens:
+// they mark themselves done.
+export function planReached(tasks, day) {
+  return tasks.filter((t) => planned(t) && siteSeconds(day, t.id) >= plannedSeconds(t)).map((t) => t.id)
+}
+
+// Whether a task's planned time is in only with time added by you, mostly the timer. Nothing can tell
+// a book was finished, so such a task isn't marked: its tick works straight away, both ways.
+export function filledByYou(task, day) {
+  const p = plannedSeconds(task)
+  return p > 0 && (day?.tasks?.[task.id] ?? 0) >= p && siteSeconds(day, task.id) < p
+}
+
+// The open tasks filled by you: they ask "Done?" once.
+export function timeIn(tasks, day) {
+  return tasks.filter((t) => planned(t) && filledByYou(t, day)).map((t) => t.id)
+}
+
+// Whether a task was done before its block was over: worked ahead of the plan.
+export function doneEarly(task) {
+  const block = blockOf(task)
+  if (!task?.done || !task.doneAt || !block || !task.day) return false
+  const end = parseKey(task.day)
+  end.setMinutes(block.end)
+  return task.doneAt < end.getTime()
+}
+
+// "Done?" for the tasks in `due` (timeIn's), asked once a day each, one at a time. The state is
+// { day, open: { taskId, at } | null, asked: [taskId] }; an open question closes when its task is done
+// or gone. Returns `prev` itself when nothing changed.
+export function nextAsk(prev, tasks, due, today, now) {
+  let s = prev?.day === today ? prev : { day: today, open: null, asked: [] }
+  if (s.open && !tasks.some((t) => t.id === s.open.taskId && !t.done)) s = { ...s, open: null }
+  if (!s.open) {
+    const id = due.find((d) => !s.asked.includes(d))
+    if (id) s = { ...s, open: { taskId: id, at: now }, asked: [...s.asked, id] }
+  }
+  return s
 }

@@ -159,13 +159,41 @@ test('a done task keeps its island on its sites with a tick, still counting', ()
 
 const segs = (list) => ({ ...day({}), segs: list })
 
-test("everywhere else, a quiet island: today's productive time, and the task on now to start", () => {
-  const c = ctx({ tasks: [ML, ESSAY] })
+test("everywhere else, a quiet island: today's productive time, and today's open tasks to start the timer for, none picked", () => {
+  const read = task('read', { title: 'Read chapter 3', start: '13:00', estimate: 60, color: 'yellow' })
+  const old = task('old', { title: 'Old', day: '2026-12-21', order: 3 }) // left over from yesterday: still today's list
+  const later = task('later', { title: 'Later', day: '2026-12-23' })
+  const shut = task('shut', { title: 'Shut', done: true, doneAt: T0 - 1000 })
+  const c = ctx({ tasks: [ML, ESSAY, read, old, later, shut] })
   const v = keep(view({ url: SO, track: track({ active: null, seen: seenOn(SO) }), ctx: c, day: segs([[36000, 38520, 'f'], [39000, 39600, 'm']]) }))
-  assert.deepEqual([v.mode, v.minutes, v.planned, v.state, v.taskId, v.title, v.buttons], ['rest', '52m', 'productive today', 'Not counting', 'ml', 'Week 3 lecture', ['start']])
+  assert.deepEqual([v.mode, v.minutes, v.planned, v.state, v.taskId, v.title, v.buttons], ['rest', '52m', 'productive today', 'Not counting', null, '', ['start']])
   assert.equal(v.label, 'Not counting here, 52 minutes productive today')
-  const none = keep(view({ url: SO, track: track({ active: null }), ctx: ctx({ tasks: [] }), day: segs([]) }))
-  assert.deepEqual([none.mode, none.minutes, none.buttons, none.taskId], ['rest', '0m', [], null])
+  assert.deepEqual(
+    v.starts.map((t) => [t.id, t.title, t.at]),
+    [['read', 'Read chapter 3', '13:00'], ['ml', 'Week 3 lecture', ''], ['essay', 'Essay', ''], ['old', 'Old', '']],
+  )
+  assert.equal(v.starts[0].color, '#e3c65e')
+  const none = keep(view({ url: SO, track: track({ active: null }), ctx: ctx({ tasks: [later] }), day: segs([]) }))
+  assert.deepEqual([none.mode, none.minutes, none.buttons, none.starts], ['rest', '0m', [], []])
+})
+
+const ask = (taskId, at = T0) => ({ day: '2026-12-22', open: { taskId, at }, asked: [taskId] })
+const READ = task('read', { title: 'Read chapter 3', estimate: 60 })
+
+test('"Done with it?" once its time is in with the timer: on every site, after a tab\'s own question', () => {
+  const timer = { taskId: 'read', startedAt: T0 - 3_600_000, accMs: 0, runningSince: T0 - 3_600_000, lastSeen: T0 }
+  const c = ctx({ tasks: [ML, READ] })
+  const quietTrack = track({ active: null, seen: seenOn(SO) })
+  const v = keep(view({ url: SO, track: quietTrack, timer, ctx: c, ask: ask('read') }))
+  assert.deepEqual(v.question, { id: 'done:read', kind: 'done', before: 'Done with ', strong: 'Read chapter 3', after: '?', yes: 'Done', no: 'Not yet' })
+  assert.equal(keep(view({ tabId: 2, url: SO, track: quietTrack, timer, ctx: c, ask: ask('read') })).question?.id, 'done:read', 'any tab')
+  assert.equal(view({ url: SO, track: quietTrack, ctx: c, ask: ask('read') }).question?.id, 'done:read', 'the quiet island too')
+  const awayQ = { id: `away:${T0}`, kind: 'away', taskId: 'ml', tabId: 1, host: 'coursera.org', at: T0, from: T0 - 840_000, to: T0 }
+  assert.equal(view({ track: track({ question: awayQ }), ctx: c, ask: ask('read') }).question.id, awayQ.id, "the tab's own first")
+  assert.equal(view({ url: SO, track: quietTrack, ctx: ctx({ tasks: [ML, { ...READ, done: true, doneAt: T0 }] }), ask: ask('read') }).question, null, 'not once done')
+  assert.equal(view({ url: SO, track: quietTrack, ctx: c, ask: { ...ask('read'), open: null } }).question, null)
+  assert.notEqual(view({ url: SO, track: quietTrack, ctx: c, ask: ask('read', T0 + 5), dismissedAt: T0 + 1 }), null, 'newer than ×')
+  assert.equal(view({ url: SO, track: quietTrack, ctx: c, ask: ask('read', T0), dismissedAt: T0 + 1 }), null)
 })
 
 test("on a distracting site, the quiet island shows today's distracted time", () => {

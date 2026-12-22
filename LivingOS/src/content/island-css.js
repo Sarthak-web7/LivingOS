@@ -91,8 +91,6 @@ export const ISLAND_CSS = `
   .btn:hover { background: rgba(255,255,255,.16); }
   .btn.light { background: var(--paper); color: #0b0b0c; }
   .btn.light:hover { background: #fff; }
-  .btn.task { max-width: 100%; min-width: 0; }
-  .btn.task .t { overflow: hidden; text-overflow: ellipsis; }
   .btn.quiet { margin-left: auto; padding: 0 4px; background: none; color: var(--ash); }
   .btn.quiet:hover { color: var(--paper); }
 
@@ -104,6 +102,21 @@ export const ISLAND_CSS = `
   .opt .m { margin-left: auto; color: var(--ash); }
   .opt .tick { color: var(--c); }
   .sub { font: 500 11px/1 var(--f); color: var(--ash); padding: 12px 8px 6px; }
+  /* The quiet card's tasks to start the timer for, under the day's number. */
+  .pick { margin: 10px -6px 0; }
+  .pick .sub { padding-top: 4px; }
+  .starts { margin-top: 0; max-height: 190px; }
+
+  /* After ×: Hidden, with Undo, for a few seconds; it fades just before it goes. */
+  .undo {
+    display: inline-flex; align-items: center; gap: 14px;
+    height: 38px; padding: 0 4px 0 15px; border-radius: 19px;
+    background: var(--sheen), var(--glass); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
+    box-shadow: var(--rim), var(--drop);
+    animation: undo-out .35s ease-in 4.65s forwards;
+  }
+  .undo .t { color: var(--ash); }
+  @keyframes undo-out { to { opacity: 0; transform: translateY(4px); } }
 
   .ask {
     box-sizing: border-box; display: inline-flex; align-items: center; gap: 10px;
@@ -124,5 +137,5 @@ export const ISLAND_CSS = `
     0%, 100% { box-shadow: var(--rim), var(--drop), 0 0 0 0 rgba(233,180,76,0); }
     45% { box-shadow: var(--rim), var(--drop), 0 0 0 6px rgba(233,180,76,.35); }
   }
-  @media (prefers-reduced-motion: reduce) { .glow, .full { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .glow, .full, .undo { animation: none; } }
 `

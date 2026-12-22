@@ -1,5 +1,6 @@
 // Tasks live in chrome.storage.local under 'tasks'. Pages write them; the worker reads them and writes
-// only `helpers` (a site you said helps) and `done` (a task whose planned time is all in), through its queue.
+// only `helpers` (a site you said helps) and `done` (a task whose planned time is in on its sites, or
+// Done in answer to "Done with it?"), through its queue.
 // A task is like a calendar event: a day, an optional start time (its block lasts `estimate`
 // minutes), a deadline, a priority (1 Top, 2 High, 3 Normal), the tally of days crossed out,
 // your own touches: a colour (a key from colors.js) and notes, and for online work the task's

@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import { colorHex } from '../shared/colors.js'
 import { hmToMin } from '../shared/dates.js'
 import { hm } from '../shared/format.js'
-import { blockLength, canMarkDone, DAY_MIN, DEFAULT_BLOCK, elapsed, layoutDay, minLabel, SNAP } from '../shared/plan.js'
+import { blockLength, canMarkDone, DAY_MIN, DEFAULT_BLOCK, doneEarly, elapsed, filledByYou, layoutDay, minLabel, SNAP } from '../shared/plan.js'
 import { liveDay, send } from '../shared/store.js'
 import { setDone, todayTasks, withTaskDefaults } from '../shared/tasks.js'
 import { connectCalendar } from '../ui/gcal.js'
@@ -17,7 +17,9 @@ const ANYTIME_SHOWN = 5
 // Today as a calendar under the search: tasks without a time in a row at the top, then the hours,
 // with your blocks in their colours, busy time from Google Calendar in grey, a thin track of what
 // actually happened and the now-line. Click an empty hour to add a task there; click a block to
-// edit it; tick it once its time is over. At the end, the way to connect Google Calendar.
+// edit it; tick it once its time is over, or as soon as the timer has put its time in (the block
+// asks in amber). A block done before its time says Early. At the end, the way to connect Google
+// Calendar.
 export function Schedule({ data, now, current, onAdd, onEdit }) {
   const { settings, tasks, day, timer, today, gcal } = data
   const from = hmToMin(settings.dayStart)
@@ -44,7 +46,10 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
     await setDone(task.id, !task.done)
   }
 
-  const segs = liveDay(day, timer, now).segs
+  const sofar = liveDay(day, timer, now)
+  const segs = sofar.segs
+  // Time's in with the timer: an open one asks "Done?" in amber, and its tick works both ways at once.
+  const filled = new Set(tasks.filter((t) => filledByYou(withTaskDefaults(t), sofar)).map((t) => t.id))
   const actual = segs.filter(([a, b, k]) => k !== 'n' && b > a)
 
   const minuteAt = (clientY) => Math.floor(((clientY - lane.current.getBoundingClientRect().top) / HOUR) * 60)
@@ -54,7 +59,7 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
   return (
     <section className="sched" aria-label="Today's schedule">
       <StatusLine blocks={blocks} busy={busy} current={current} nowMin={nowMin} from={from} to={to} />
-      {(anytime.length > 0 || allDay.length > 0) && <Anytime tasks={anytime} busy={allDay} onToggle={toggle} onEdit={onEdit} />}
+      {(anytime.length > 0 || allDay.length > 0) && <Anytime tasks={anytime} busy={allDay} filled={filled} onToggle={toggle} onEdit={onEdit} />}
 
       <div className="sched-scroll" ref={scroller}>
         <div className="sched-grid" style={{ height: px(DAY_MIN) }}>
@@ -109,15 +114,18 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
               const done = b.task.done
               const state = done ? 'is-done' : nowMin >= b.end ? 'is-past' : nowMin >= b.start ? 'is-now' : ''
               const live = state === 'is-now'
-              // Done is for after the time you meant to work: the tick shows once the block is over. A task
-              // that marked itself done before then shows its tick without the press.
-              const tick = canMarkDone(b.task, today, nowMin) ? 'press' : done ? 'shown' : null
+              const asks = !done && filled.has(b.task.id)
+              const early = doneEarly(b.task)
+              // Done is for after the time you meant to work: the tick shows once the block is over, or once
+              // the timer has put its time in. A task that marked itself done from its sites before then
+              // shows its tick without the press.
+              const tick = canMarkDone(b.task, today, nowMin) || filled.has(b.task.id) ? 'press' : done ? 'shown' : null
               // On the slot for the tick, and on the block, whose own default would hide the slot's.
               const c = colorHex(b.task.color) ?? undefined
               return (
                 <div
                   key={b.task.id}
-                  className={`evt-slot ${short ? 'short' : ''} ${tick ? '' : 'no-tick'}`}
+                  className={`evt-slot ${short ? 'short' : ''} ${tick ? '' : 'no-tick'} ${asks ? 'is-in' : ''}`}
                   style={{
                     '--c': c,
                     top: px(b.start) + 1,
@@ -127,7 +135,7 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
                   }}
                 >
                   <button
-                    className={`evt ${state} ${short ? 'short' : ''}`}
+                    className={`evt ${state} ${short ? 'short' : ''} ${asks ? 'is-in' : ''} ${early ? 'is-early' : ''}`}
                     style={{ '--c': c, '--p': live ? `${elapsed(b.start, b.end, nowMin) * 100}%` : undefined }}
                     title={`${b.task.title} · ${minLabel(b.start)}–${minLabel(b.end)}`}
                     onClick={() => onEdit(b.task)}
@@ -136,7 +144,7 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
                       {b.task.priority < 3 && !done && <PriorityIcon level={b.task.priority} size={11} />}
                       <span>{b.task.title}</span>
                     </span>
-                    <span className="evt-time">{blockLength(b.start, b.end, live ? nowMin : undefined)}</span>
+                    <span className="evt-time">{early ? 'Early' : asks ? 'Done?' : blockLength(b.start, b.end, live ? nowMin : undefined)}</span>
                   </button>
                   {tick === 'press' && <Tick done={done} title={b.task.title} className="evt-check" onClick={() => toggle(b.task)} />}
                   {tick === 'shown' && (
@@ -226,8 +234,9 @@ function Tick({ done, title, className, onClick }) {
 }
 
 // Tasks for today without a time, like a calendar's all-day row. Open ones show; the done ones
-// and any past the first few fold into a '+N' chip.
-function Anytime({ tasks, busy, onToggle, onEdit }) {
+// and any past the first few fold into a '+N' chip. An open one whose time the timer has put in
+// (`filled`) asks in amber.
+function Anytime({ tasks, busy, filled, onToggle, onEdit }) {
   const [all, setAll] = useState(false)
   const open = tasks.filter((t) => !t.done)
   const done = tasks.filter((t) => t.done)
@@ -250,7 +259,7 @@ function Anytime({ tasks, busy, onToggle, onEdit }) {
         {shown.map((t) => {
           const hex = colorHex(t.color)
           return (
-            <li key={t.id} className={`any ${t.done ? 'done' : ''} ${hex ? 'has-color' : ''}`} style={hex ? { '--c': hex } : undefined}>
+            <li key={t.id} className={`any ${t.done ? 'done' : ''} ${hex ? 'has-color' : ''} ${!t.done && filled.has(t.id) ? 'in' : ''}`} style={hex ? { '--c': hex } : undefined}>
               <Tick done={t.done} title={t.title} className="any-check" onClick={() => onToggle(t)} />
               <button className="any-title" onClick={() => onEdit(t)} title={t.title}>
                 {t.priority < 3 && !t.done && <PriorityIcon level={t.priority} size={11} />}

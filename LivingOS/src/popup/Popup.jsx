@@ -1,7 +1,7 @@
 import { ArrowUpRight } from 'lucide-react'
 import { useState } from 'react'
 import { clock, duration, estimate, hm } from '../shared/format.js'
-import { distractedSeconds, liveDay, productiveSeconds, send, timerElapsed } from '../shared/store.js'
+import { distractedSeconds, liveDay, productiveSeconds, send, taskToday } from '../shared/store.js'
 import { siteName } from '../shared/sites.js'
 import { nowAndNext } from '../shared/tasks.js'
 import { QuickAddInput } from '../newtab/QuickAdd.jsx'
@@ -37,7 +37,7 @@ export function Popup() {
             <div className="p-title">{task.title}</div>
             <div className="num muted small">
               {onTimer
-                ? `${timer.runningSince ? 'Timer' : 'Paused'} ${clock(timerElapsed(timer, now))}`
+                ? `${timer.runningSince ? 'Timer' : 'Paused'} ${clock(taskToday(day, timer, timer.taskId, now))}`
                 : task.estimate
                   ? `estimate ${estimate(task.estimate)}`
                   : 'Not started'}

@@ -322,6 +322,16 @@ The user's feedback after using the island, and what was built:
 - **Glass, not black.** The island, its card and question, and the pass pill use the new tab's frosted glass: dark enough that grey text holds on a white page, with a thin bright rim so it stays in sight on a dark one. The quiet island is no longer dimmed: on YouTube's dark theme the dimmed black capsule had all but disappeared. The new tab's timer card is the tiles' glass while a wallpaper is up.
 - **The new tab's timer reads as a third number** beside Productive and Distracted: a live amber dot (pause bars when paused), the clock in the same type, the task under it, and an amber line toward its planned time. With no timer: a round glass play button and the task on now.
 
+## Changes after use (2026-12-22, third round)
+
+- **Undo after ×.** Hiding the island leaves a small "Hidden" capsule with Undo for 5 seconds; Undo brings it back in that tab.
+- **Site time finishes a task at any hour; timer time asks.** A task marks itself done only when time on its own sites (today's seconds minus the part added by you) reaches its planned time, whenever in the day that happens: a Coursera block planned for 13:00 to 14:00 done from 10:00 to 11:00 is done at 11:00. When the planned time is in only with the timer (or time counted after the away question), nothing is marked: the island asks once, "Done with Read chapter 3?" (Done, Not yet), on whatever site you're on, and Done marks it and stops its timer. The new tab's schedule and the Plan page highlight that block in amber with its tick live at once, until it's done or the day ends. Its tick then works both ways straight away, so a misclick can be taken back; a task its sites marked keeps its tick fixed until its block is over.
+- **Done early looks different.** A task done before its block is over, by itself or by you, shows "Early" on its block in place of its length, with a solid outline in its colour instead of the dashed one.
+- **A task's time stacks through the day.** Site time, timer sessions and counted time all add to the task's total for today, and every clock shows that total: 10 minutes this morning, and a new timer starts at 10:00 with 50 left (the new tab's timer, its card, the popup; the island already did). Each day starts its plan again from zero.
+- **The timer's task is always picked.** Both play buttons (the new tab's and the quiet island's) open a list of today's open tasks, with nothing preselected; a book has no site, so the timer can't guess. The other ways to start one (the Plan page's block card, search, the popup) already name a task.
+
+Builder's calls: the question is asked once per task per day and kept as `doneAsk` ({ day, open, asked }) in local storage; it shows on every tab's island, after a tab's own question, and even where × was pressed before it was asked.
+
 ## Later
 
 - Gemini deciding whether a page (including a gated one) belongs to a task.

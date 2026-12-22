@@ -126,8 +126,36 @@
   text-decoration-color: color-mix(in srgb, var(--paper) 50%, transparent);
 }
 
+/* Time's in with the timer: the block asks if it's done, in the timer's amber, with its tick live. */
+.evt.is-in {
+  outline: 1.5px solid var(--amber);
+  outline-offset: 1px;
+}
+
+.evt.is-in .evt-time {
+  color: var(--amber);
+}
+
+/* Done ahead of its time: a solid line in its colour and a faint wash of it, where done on time is dashed. */
+.evt.is-done.is-early {
+  outline-style: solid;
+  background: oklch(from var(--c) l c h / 0.1);
+}
+
+.evt.is-done.is-early .evt-time {
+  color: oklch(from var(--c) calc(l * 1.08) c h / 0.95);
+}
+
 /* Where relative colour isn't supported, the colour maths above is dropped as a whole: a plainer mix instead. */
 @supports not (color: oklch(from red l c h)) {
+  .evt.is-done.is-early {
+    background: color-mix(in srgb, var(--c) 10%, transparent);
+  }
+
+  .evt.is-done.is-early .evt-time {
+    color: var(--c);
+  }
+
   .evt {
     background: color-mix(in srgb, var(--c) 30%, #141418);
     box-shadow:

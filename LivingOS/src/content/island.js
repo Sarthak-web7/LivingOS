@@ -16,6 +16,7 @@ const ARRIVE_OPEN_MS = 4000 // the card opens this long when you arrive
 const ARRIVE_FRESH_MS = 10_000 // an arrival older than this is from an earlier page in the tab
 const LEAVE_MS = 2000 // the arrival card folds this long after the pointer leaves it
 const DRAG_PX = 4 // a press that moves less than this is a click
+const UNDO_MS = 5000 // after ×, the Hidden capsule offers Undo this long
 
 const stroke = (width) => ({ fill: 'none', stroke: 'currentColor', 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
 const ICONS = {
@@ -51,6 +52,8 @@ let dragged = false
 let pressing = 0 // when a press inside the island began: no redraw under it until its click lands
 let closeTimer = 0
 let listening = false
+let hiddenView = null // the view × just hid, while Undo is on offer
+let undoTimer = 0
 
 function attrs(node, values) {
   for (const [k, v] of Object.entries(values)) node.setAttribute(k, String(v))
@@ -156,15 +159,6 @@ function actionButton(v, name) {
       draw()
     }, LABELS.switch)
   }
-  if (name === 'start') {
-    // The quiet island's way into the timer: the task on now, by name.
-    const b = button('btn light task', name, () => {
-      setOpen(false)
-      act({ action: 'start', taskId: v.taskId })
-    }, icon('play', 10), h('span', 't', v.title))
-    b.setAttribute('aria-label', `Start the timer for ${v.title}`)
-    return b
-  }
   return button('btn', name, () => {
     auto = false
     act({ action: name })
@@ -179,20 +173,63 @@ function card(v) {
   box.addEventListener('pointerenter', () => clearTimeout(closeTimer))
   box.addEventListener('pointerleave', () => auto && closeSoon(LEAVE_MS))
   if (picking) return pickList(v, box)
-  const hide = button('xbtn', 'x', () => {
-    act({ action: 'dismiss' })
-    view = null // hidden on this tab until something new happens
-    draw()
-  }, icon('x', 10))
+  const hide = button('xbtn', 'x', hideHere, icon('x', 10))
   hide.setAttribute('aria-label', 'Hide')
+  const acts = v.buttons.filter((name) => name !== 'start')
   add(
     box,
     h('div', 'top', h('span', 'lab', ring(v, 7), v.state), hide),
     quiet(v) ? null : h('div', 'ttl', v.title),
     h('div', 'big', h('span', 'n num', v.minutes), v.planned ? h('span', 'of', v.planned) : null),
     v.planned && !quiet(v) ? h('div', 'prog', h('span')) : null,
-    v.buttons.length ? h('div', 'acts', ...v.buttons.map((name) => actionButton(v, name))) : null,
+    v.buttons.includes('start') ? startList(v) : null,
+    acts.length ? h('div', 'acts', ...acts.map((name) => actionButton(v, name))) : null,
   )
+  return box
+}
+
+// The quiet card's way into the timer: today's open tasks, and you pick. None is picked for you.
+function startList(v) {
+  const list = h('div', 'list starts')
+  for (const t of v.starts ?? []) {
+    const row = button('opt', `start:${t.id}`, () => {
+      setOpen(false)
+      act({ action: 'start', taskId: t.id })
+    }, h('span', 'sw'), h('span', 't', t.title), t.at ? h('span', 'm num', t.at) : null)
+    row.setAttribute('aria-label', `Start the timer for ${t.title}`)
+    list.append(vars(row, { '--c': t.color ?? GREY }))
+  }
+  return add(h('div', 'pick'), h('div', 'sub', 'Start the timer for'), list)
+}
+
+// ×: hidden on this tab until something new happens, with Undo on offer for a few seconds.
+function hideHere() {
+  act({ action: 'dismiss' })
+  hiddenView = view
+  view = null
+  open = false
+  picking = false
+  auto = false
+  clearTimeout(closeTimer)
+  clearTimeout(undoTimer)
+  undoTimer = setTimeout(() => {
+    hiddenView = null
+    draw()
+  }, UNDO_MS)
+  draw()
+}
+
+function undoHide() {
+  clearTimeout(undoTimer)
+  if (!view) view = hiddenView // back at once; the background's view follows
+  hiddenView = null
+  act({ action: 'undismiss' })
+  draw()
+}
+
+function undoCapsule() {
+  const box = h('div', 'undo', h('span', 't', 'Hidden'), button('btn light', 'undo', undoHide, 'Undo'))
+  box.setAttribute('role', 'status')
   return box
 }
 
@@ -352,6 +389,8 @@ function mount() {
 
 function unmount() {
   clearTimeout(closeTimer)
+  clearTimeout(undoTimer)
+  hiddenView = null
   open = false
   auto = false
   picking = false
@@ -369,8 +408,8 @@ function unmount() {
 }
 
 // Puts the island in its corner, above the pass pill when they share one.
-function place() {
-  const spot = spotOverride ?? view?.spot ?? 'br'
+function place(v) {
+  const spot = spotOverride ?? v?.spot ?? 'br'
   spotEl.className = `spot ${spot[0]} ${spot[1]}`
   spotEl.style.bottom = spot[0] === 'b' ? `${bottomGap(spot, pillHeight())}px` : ''
 }
@@ -378,24 +417,28 @@ function place() {
 function draw() {
   if (gone) return
   const v = view
-  if (!v) return unmount()
+  if (!v && !hiddenView) return unmount()
   if (drag) return // a drag is under way: draw when it ends
   if (pressing && Date.now() - pressing < PRESS_MS) return // a press is under way: draw after its click
-  if (picking && !v.choices?.length) picking = false
+  if (picking && !v?.choices?.length) picking = false
   mount()
   spotEl.hidden = Boolean(document.fullscreenElement)
-  place()
-  const q = v.question && v.question.id !== answeredId ? v.question : null
-  const shape = q ? 'ask' : open ? (picking ? 'pick' : 'card') : 'capsule'
-  const key = JSON.stringify([shape, v, q?.id])
+  // While Undo is on offer it stays, whatever comes in; what came shows once it goes.
+  const show = hiddenView ? hiddenView : v
+  place(show)
+  const q = !hiddenView && v.question && v.question.id !== answeredId ? v.question : null
+  const shape = hiddenView ? 'undo' : q ? 'ask' : open ? (picking ? 'pick' : 'card') : 'capsule'
+  const key = JSON.stringify([shape, show, q?.id])
   if (key === drawn) return
   drawn = key
   const focused = shadow.activeElement?.dataset?.k ?? null
-  const next = shape === 'ask' ? question(v, q) : shape === 'capsule' ? capsule(v) : card(v)
+  const next = shape === 'undo' ? undoCapsule() : shape === 'ask' ? question(v, q) : shape === 'capsule' ? capsule(v) : card(v)
   spotEl.replaceChildren(next)
-  // Keeps keyboard focus that was already in the island; a question never takes it.
-  if (focused && shape !== 'ask') {
-    for (const b of spotEl.querySelectorAll('[data-k]')) if (b.dataset.k === focused) b.focus()
+  // Keeps keyboard focus that was already in the island (from × to Undo, and from Undo back to the
+  // island); a question never takes it.
+  const want = focused === 'x' ? 'undo' : focused === 'undo' ? 'isl' : focused
+  if (want && shape !== 'ask') {
+    for (const b of spotEl.querySelectorAll('[data-k]')) if (b.dataset.k === want) b.focus()
   }
 }
 

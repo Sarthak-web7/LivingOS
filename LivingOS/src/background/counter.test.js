@@ -17,7 +17,7 @@ beforeEach(() => {
 const sender = { tab: { id: 1, url: 'https://stackoverflow.com/questions/1' } }
 const ml = (f) => ({ id: 'ml', title: 'ML', day: dayKey(), done: false, doneAt: null, sites: [], helpers: [], ...f })
 
-test("the quiet island's play button starts the timer for the task on now", async () => {
+test("the quiet island's list starts the timer for the task you pick", async () => {
   await chrome.storage.local.set({ tasks: [ml()] })
   await counter.act({ action: 'start', taskId: 'ml' }, sender)
   const { timer } = await chrome.storage.local.get('timer')
@@ -33,29 +33,54 @@ test("the island can't mark a task done or not done: that's the schedule's tick"
   assert.deepEqual(tasks.map((t) => t.done), [false, true])
 })
 
-const workedToday = (seconds) => chrome.storage.local.set({ [dayStoreKey(dayKey())]: { ...normalizeDay(null), tasks: seconds } })
+const workedToday = (seconds, byYou = {}) => chrome.storage.local.set({ [dayStoreKey(dayKey())]: { ...normalizeDay(null), tasks: seconds, byYou } })
 
-test('a task marks itself done once its planned time is in', async () => {
+test('a task marks itself done once its planned time is in on its sites', async () => {
   await chrome.storage.local.set({ tasks: [ml({ estimate: 30 }), ml({ id: 'essay', estimate: 30 }), ml({ id: 'loose' })] })
   await workedToday({ ml: 1800, essay: 1799, loose: 99999 })
   await counter.tick()
-  const { tasks } = await chrome.storage.local.get('tasks')
+  const { tasks, doneAsk } = await chrome.storage.local.get(['tasks', 'doneAsk'])
   assert.deepEqual(tasks.map((t) => t.done), [true, false, false])
   assert.ok(tasks[0].doneAt > 0)
+  assert.equal(doneAsk?.open ?? null, null, 'nothing to ask')
 })
 
-test("a running timer keeps going when its task marks itself done, and Stop still ends it", async () => {
+const timerOn = (taskId, ms) => {
   const now = Date.now()
-  await chrome.storage.local.set({
-    tasks: [ml({ estimate: 30 })],
-    timer: { taskId: 'ml', startedAt: now - 1_800_000, accMs: 1_800_000, runningSince: now, lastSeen: now },
-  })
-  await workedToday({ ml: 1800 })
+  return { taskId, startedAt: now - ms, accMs: ms, runningSince: now, lastSeen: now }
+}
+
+test('time in with the timer asks once instead; Done marks it and stops the timer', async () => {
+  await chrome.storage.local.set({ tasks: [ml({ id: 'read', estimate: 30 })], timer: timerOn('read', 1_800_000) })
+  await workedToday({ read: 1800 }, { read: 1800 })
   await counter.tick()
-  await counter.tick()
-  const got = await chrome.storage.local.get(['tasks', 'timer'])
+  let got = await chrome.storage.local.get(['tasks', 'timer', 'doneAsk'])
+  assert.equal(got.tasks[0].done, false, 'not marked by itself')
+  assert.equal(got.doneAsk.open.taskId, 'read')
+  assert.equal(got.timer?.taskId, 'read', 'the timer keeps going')
+  await counter.act({ action: 'answer', id: 'done:read', choice: 'yes' }, sender)
+  got = await chrome.storage.local.get(['tasks', 'timer', 'doneAsk'])
   assert.equal(got.tasks[0].done, true)
-  assert.equal(got.timer?.taskId, 'ml')
-  await counter.timer('stop')
-  assert.equal((await chrome.storage.local.get('timer')).timer, null)
+  assert.equal(got.timer, null)
+  assert.equal(got.doneAsk.open, null)
+})
+
+test('Not yet closes the question for the day; the timer keeps going', async () => {
+  await chrome.storage.local.set({ tasks: [ml({ id: 'read', estimate: 30 })], timer: timerOn('read', 1_800_000) })
+  await workedToday({ read: 1800 }, { read: 1800 })
+  await counter.tick()
+  await counter.act({ action: 'answer', id: 'done:read', choice: 'no' }, sender)
+  await counter.tick()
+  const got = await chrome.storage.local.get(['tasks', 'timer', 'doneAsk'])
+  assert.equal(got.tasks[0].done, false)
+  assert.equal(got.timer?.taskId, 'read')
+  assert.equal(got.doneAsk.open, null, 'asked once')
+})
+
+test('Undo after × brings the island back in that tab', async () => {
+  await chrome.storage.local.set({ tasks: [ml()] })
+  await counter.act({ action: 'dismiss' }, sender)
+  assert.ok((await chrome.storage.session.get('dismissed')).dismissed[1] > 0)
+  await counter.act({ action: 'undismiss' }, sender)
+  assert.equal((await chrome.storage.session.get('dismissed')).dismissed[1], undefined)
 })

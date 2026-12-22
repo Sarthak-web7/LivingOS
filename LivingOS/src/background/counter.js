@@ -2,12 +2,13 @@
 // writes the time and keeps every island up to date. Call these only from inside run().
 //
 // Storage:
-//   local    track (the counting's state), timer, lastWorked, islandSpots (corner per site)
+//   local    track (the counting's state), timer, lastWorked, islandSpots (corner per site),
+//            doneAsk (the "Done?" question: plan.js nextAsk)
 //   session  beats ({ tabId: { frameId: Beat } }, the pages' heartbeats), dismissed ({ tabId: ms })
 import { dayKey } from '../shared/dates.js'
 import { activeElsewhere, beatMatters, pickPage } from '../shared/engage.js'
 import { islandView } from '../shared/island.js'
-import { planReached } from '../shared/plan.js'
+import { nextAsk, planReached, timeIn } from '../shared/plan.js'
 import { answer, emptyTrack, pause, pin, resume, step, timerStart } from '../shared/productive.js'
 import { getSettings } from '../shared/settings.js'
 import { hostOf } from '../shared/sites.js'
@@ -26,7 +27,7 @@ const minuteOfDay = (ms) => (ms - new Date(ms).setHours(0, 0, 0, 0)) / 60000
 
 async function load(now) {
   const [local, session, settings, tasks] = await Promise.all([
-    chrome.storage.local.get(['track', 'timer', 'lastWorked', 'islandSpots']),
+    chrome.storage.local.get(['track', 'timer', 'lastWorked', 'islandSpots', 'doneAsk']),
     chrome.storage.session.get(['beats', 'dismissed']),
     getSettings(),
     getTasks(),
@@ -36,6 +37,7 @@ async function load(now) {
     track: local.track ?? emptyTrack(now, today),
     timer: local.timer ?? null,
     spots: local.islandSpots ?? {},
+    doneAsk: local.doneAsk ?? null,
     beats: session.beats ?? {},
     dismissed: session.dismissed ?? {},
     ctx: { now, today, nowMin: minuteOfDay(now), tasks, sites: settings.sites, island: settings.island !== false, lastWorked: local.lastWorked ?? {} },
@@ -70,7 +72,7 @@ async function today(key) {
 }
 
 const viewFor = (s, day, tabId, url) =>
-  islandView({ tabId, url, track: s.track, timer: s.timer, day, ctx: s.ctx, dismissedAt: s.dismissed[tabId] ?? 0, spots: s.spots })
+  islandView({ tabId, url, track: s.track, timer: s.timer, day, ctx: s.ctx, dismissedAt: s.dismissed[tabId] ?? 0, spots: s.spots, ask: s.doneAsk })
 
 // Sends each visible tab its view when it changed. A tab whose script is gone just misses it.
 function pushViews(s, day, candidates) {
@@ -83,10 +85,10 @@ function pushViews(s, day, candidates) {
   }
 }
 
-// Marks done the tasks whose planned time is in (`day` holds today's seconds per task), and returns
-// the task list as it now is.
+// Marks done the tasks whose planned time is in on their own sites (`day` is today's record), and
+// returns the task list as it now is.
 async function finishPlanned(tasks, day, now) {
-  const reached = planReached(tasks, day.tasks)
+  const reached = planReached(tasks, day)
   if (!reached.length) return tasks
   for (const id of reached) await setDone(id, true)
   return tasks.map((t) => (reached.includes(t.id) ? { ...t, done: true, doneAt: now } : t))
@@ -104,6 +106,10 @@ export async function tick() {
   s.timer = r.timer
   const day = await today(s.ctx.today)
   s.ctx.tasks = await finishPlanned(s.ctx.tasks, day, now)
+  // A task whose time is in only with the timer isn't marked: it asks, once.
+  const ask = nextAsk(s.doneAsk, s.ctx.tasks, timeIn(s.ctx.tasks, day), s.ctx.today, now)
+  if (ask !== s.doneAsk) await chrome.storage.local.set({ doneAsk: ask })
+  s.doneAsk = ask
   pushViews(s, day, candidates)
   return { s, day, candidates }
 }
@@ -166,8 +172,20 @@ export function timer(op, taskId) {
   return apply((s) => timerOp(s, op, taskId))
 }
 
-// A press on the island: pause, resume, start (a timer, from the quiet island), stop, dismiss, pin
-// (Switch), answer, spot (dragged). Marking done isn't one: that's the schedule's.
+// The answer to "Done with it?": Done marks the task and stops its timer; Not yet closes the question
+// for the day.
+async function answerDone(s, { id, choice }) {
+  const open = s.doneAsk?.open
+  if (!open || id !== `done:${open.taskId}`) return null
+  await chrome.storage.local.set({ doneAsk: { ...s.doneAsk, open: null } })
+  if (choice !== 'yes') return {}
+  await setDone(open.taskId, true)
+  return { timer: s.timer?.taskId === open.taskId ? null : s.timer }
+}
+
+// A press on the island: pause, resume, start (a timer, for the task picked from the quiet island's
+// list), stop, dismiss (×) and undismiss (its Undo), pin (Switch), answer, spot (dragged). The only
+// way to mark done here is answering "Done with it?"; otherwise that's the schedule's tick.
 export function act(msg, sender) {
   const tabId = sender.tab?.id
   const host = hostOf(sender.tab?.url ?? '')
@@ -178,9 +196,15 @@ export function act(msg, sender) {
     if (action === 'resume') return resume(s.track, s.timer, s.ctx)
     if (action === 'start' && msg.taskId) return timerOp(s, 'start', msg.taskId)
     if (action === 'pin' && host && msg.taskId) return pin(s.track, host, msg.taskId, s.ctx)
+    if (action === 'answer' && String(msg.id).startsWith('done:')) return answerDone(s, msg)
     if (action === 'answer') return answer(s.track, { id: msg.id, choice: msg.choice }, s.ctx)
     if (action === 'dismiss' && tabId != null) {
       await chrome.storage.session.set({ dismissed: { ...s.dismissed, [tabId]: s.ctx.now } })
+      return {}
+    }
+    if (action === 'undismiss' && tabId != null) {
+      const { [tabId]: _undone, ...rest } = s.dismissed
+      await chrome.storage.session.set({ dismissed: rest })
       return {}
     }
     if (action === 'spot' && host && ['br', 'bl', 'tr', 'tl'].includes(msg.spot)) {

@@ -6,7 +6,7 @@ import { plannedSeconds } from './plan.js'
 import { classify, heldSeconds } from './productive.js'
 import { hostOf, matchDomain } from './sites.js'
 import { distractedSeconds, normalizeDay, productiveSeconds } from './store.js'
-import { nowAndNext } from './tasks.js'
+import { todayTasks } from './tasks.js'
 import { matchingTasks } from './tasksites.js'
 
 const STATES = {
@@ -26,16 +26,18 @@ const GATED_WITH_ISLAND = ['youtube.com']
 
 // What the page in `tabId` at `url` shows, or null for nothing. Every web page has an island except the
 // sites behind the gate (YouTube keeps it): a task's sites count, and everywhere else a quiet one
-// shows the day so far and the task on now.
+// shows the day so far and today's tasks to start the timer for.
 //   ctx          the same context step() takes (tasks, distraction list, settings.island, now)
 //   dismissedAt  when × was pressed in this tab: hidden until a newer arrival, question or timer
 //   spots        the corner chosen per site: { host: 'br'|'bl'|'tr'|'tl' }
-export function islandView({ tabId, url, track, timer, day, ctx, dismissedAt = 0, spots = {} }) {
+//   ask          the "Done?" question's state (plan.js nextAsk), asked on every tab
+export function islandView({ tabId, url, track, timer, day, ctx, dismissedAt = 0, spots = {}, ask = null }) {
   const host = hostOf(url)
   if (!ctx.island || !host) return null
   if (matchDomain(host, ctx.sites) && !matchDomain(host, GATED_WITH_ISLAND)) return null
-  const latest = Math.max(track.arrival?.at ?? 0, track.question?.at ?? 0, timer?.startedAt ?? 0)
+  const latest = Math.max(track.arrival?.at ?? 0, track.question?.at ?? 0, timer?.startedAt ?? 0, ask?.open?.at ?? 0)
   if (dismissedAt > latest) return null
+  const question = questionView(track.question, tabId, ctx) ?? doneQuestion(ask, ctx)
 
   let mode = null
   let taskId = null
@@ -59,7 +61,7 @@ export function islandView({ tabId, url, track, timer, day, ctx, dismissedAt = 0
   }
   const task = mode && ctx.tasks.find((t) => t.id === taskId)
   const spot = spots[host] ?? 'br'
-  if (!task) return quietView(kind === 'distract', day, ctx, spot)
+  if (!task) return quietView(kind === 'distract', day, ctx, spot, question)
 
   let seconds = (day?.tasks?.[taskId] ?? 0) + heldSeconds(track, taskId)
   if (timer?.runningSince) seconds += Math.max(0, (ctx.now - timer.runningSince) / 1000)
@@ -89,38 +91,52 @@ export function islandView({ tabId, url, track, timer, day, ctx, dismissedAt = 0
     state,
     label: `${task.title}, ${plural(Math.floor(seconds / 60), 'minute')} today, ${state.toLowerCase()}`,
     arriveAt: track.arrival?.tabId === tabId ? track.arrival.at : 0,
-    question: questionView(track.question, tabId, ctx),
+    question,
     choices,
+    starts: [],
     buttons,
     spot,
     done,
   }
 }
 
-// The island where nothing counts: quiet, with today's productive time and the task on now, which
-// its card can start a timer for. On a distracting site it shows today's distracted time instead.
-function quietView(distract, day, ctx, spot) {
+// The island where nothing counts: quiet, with today's productive time, and today's open tasks for its
+// card to start the timer for. None is picked for you: a book has no site, so nothing here can guess.
+// On a distracting site it shows today's distracted time instead.
+function quietView(distract, day, ctx, spot, question) {
   const d = day ?? normalizeDay(null)
   const seconds = distract ? distractedSeconds(d) : productiveSeconds(d)
-  const now = nowAndNext(ctx.tasks, null, ctx.today, ctx.nowMin).now
+  const starts = todayTasks(ctx.tasks, ctx.today)
+    .filter((t) => !t.done)
+    .map((t) => ({ id: t.id, title: t.title, color: colorHex(t.color), at: t.start ?? '' }))
   const mins = plural(Math.floor(seconds / 60), 'minute')
   return {
     mode: distract ? 'distract' : 'rest',
-    taskId: now?.id ?? null,
-    title: now?.title ?? '',
-    color: now ? colorHex(now.color) : null,
+    taskId: null,
+    title: '',
+    color: null,
     minutes: duration(seconds),
     planned: distract ? 'distracted today' : 'productive today',
     progress: 0,
     state: distract ? STATES.distract : STATES.rest,
     label: distract ? `Distracted, ${mins} today` : `Not counting here, ${mins} productive today`,
     arriveAt: 0,
-    question: null,
+    question,
     choices: [],
-    buttons: now ? ['start'] : [],
+    starts,
+    buttons: starts.length ? ['start'] : [],
     spot,
     done: false,
   }
+}
+
+// "Done with Read chapter 3?": asked once when a task's planned time is in with the timer, on every
+// tab until it's answered or the task is done.
+function doneQuestion(ask, ctx) {
+  const id = ask?.open?.taskId
+  const task = id && ctx.tasks.find((t) => t.id === id && !t.done)
+  if (!task) return null
+  return { id: `done:${id}`, kind: 'done', before: 'Done with ', strong: task.title, after: '?', yes: 'Done', no: 'Not yet' }
 }
 
 // The open question, worded for the page it was asked on; null on other pages.
