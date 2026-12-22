@@ -11,8 +11,10 @@
 // `locked` shuts the gated sites during the block, and refuses undoing it once it runs (lock.js).
 import { addDays, dayKey, hmToMin, parseKey } from './dates.js'
 import { lockRefusal } from './lock.js'
-import { blockOf, minLabel, suggestStart } from './plan.js'
+import { blockOf, DAY_MIN, minLabel, suggestStart } from './plan.js'
 import { getSettings } from './settings.js'
+import { matchDomain } from './sites.js'
+import { normalizeSite, siteDomain } from './tasksites.js'
 
 export const NORMAL = 3
 
@@ -245,51 +247,87 @@ function wordToDay(word, today = dayKey()) {
   return null
 }
 
-// Quick-add parsing: '45m', '1h30m', 'tomorrow', 'due fri', '#physics'.
+// A piece of the quick-add line stands between spaces or commas ('1,500 m' is one number, not two).
+const START = String.raw`(?<=[\s,])(?<!\d,(?=\d{3}(?!\d)))`
+const END = String.raw`(?=[\s,])`
+const anywhere = (body) => new RegExp(`${START}${body}${END}`, 'gi')
+// Read only right after a comma, because in a title they could mean something else: 'John 3:16', 'Sat nav'.
+const afterComma = (body) => new RegExp(String.raw`(?<=,\s*)${body}${END}`, 'gi')
+
+const CLOCK = String.raw`(\d{1,2})(?::(\d{2}))?\s?(am|pm)?`
+const RANGE = String.raw`(?:(?:at|from)\s+)?${CLOCK}\s?(?:-|–|to)\s?${CLOCK}`
+const HOURS = String.raw`(\d+(?:\.\d+)?)\s?h(?:(?:ou)?rs?)?(?:\s?(\d+)\s?m(?:in(?:ute)?s?)?|(\d{2}))?`
+const MINUTES = String.raw`(\d+)\s?m(?:in(?:ute)?s?)?`
+const DUE_DAY = String.raw`(today|tomorrow|tmr|mon\w*|tue\w*|wed\w*|thu\w*|fri\w*|sat\w*|sun\w*)`
+const PATTERNS = {
+  url: anywhere(String.raw`(https?:\/\/[^\s,]+)`),
+  due: anywhere(String.raw`due\s+${DUE_DAY}`),
+  range: anywhere(RANGE),
+  at: anywhere(String.raw`(?:at|from)\s+${CLOCK}`),
+  clock: anywhere(CLOCK),
+  priority: anywhere('p([123])'),
+  estimate: anywhere(`(?:for\\s+)?(?:${HOURS}|${MINUTES})`),
+  day: anywhere(String.raw`(?:on\s+)?(today|tomorrow|tmr|monday|tuesday|wednesday|thursday|friday|saturday|sunday)`),
+  tag: anywhere(String.raw`#([\w-]+)`),
+  looseDue: afterComma(String.raw`by\s+${DUE_DAY}`), // 'Drop by Friday' is a title
+  looseRange: afterComma(RANGE),
+  looseClock: afterComma(CLOCK),
+  looseDay: afterComma(String.raw`(mon|tues?|wed|thu(?:rs?)?|fri|sat|sun)`),
+  looseSite: afterComma(String.raw`((?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s,]*)?)`),
+}
+
+// Quick-add parsing: the task, then a comma, then what you know in any order ('Essay, 3pm, 45m,
+// tomorrow'); commas between them are optional. Reads '3pm', '3-4pm', '15:00' (after 'at' or a
+// comma), '45m', '1h30m', 'tomorrow', 'fri' (after a comma), 'due fri', 'by fri' (after a comma), 'p1' and '#physics', and with
+// `gated` (the distraction list) also a site for the task: a link, or 'coursera.org' after a comma.
 // Returns the task fields plus the recognised tokens, for showing as chips.
-export function parseQuickAdd(text, today = dayKey()) {
+export function parseQuickAdd(text, today = dayKey(), { gated = null } = {}) {
   const tokens = []
   let rest = ` ${text} `
 
-  rest = rest.replace(/\sdue\s+(today|tomorrow|tmr|mon\w*|tue\w*|wed\w*|thu\w*|fri\w*|sat\w*|sun\w*)(?=\s)/i, (m, w) => {
-    const due = wordToDay(w.toLowerCase(), today)
-    if (!due) return m
-    tokens.push({ kind: 'due', value: due, label: `due ${w.toLowerCase()}` })
-    return ' '
-  })
+  // Takes one piece off the line. `read` gives its value, or null when it isn't one: the words stay.
+  const take = (kind, pattern, read) => {
+    rest = rest.replace(pattern, (m, ...groups) => {
+      if (tokens.some((t) => t.kind === kind)) return m
+      const value = read(...groups)
+      if (value == null) return m
+      tokens.push({ kind, label: m.trim().toLowerCase(), ...(typeof value === 'object' ? value : { value }) })
+      return ''
+    })
+  }
+  const day = (w) => wordToDay(w.toLowerCase(), today)
+  const site = (typed) => {
+    const entry = normalizeSite(typed)
+    return entry && !matchDomain(siteDomain(entry), gated) ? entry : null
+  }
+  const single = (h, mm, ap) => clockTime(Number(h), Number(mm ?? 0), ap?.toLowerCase(), mm !== undefined)
 
-  rest = rest.replace(/\sat\s+(\d{1,2})(?::(\d{2}))?\s?(am|pm)?(?=\s)/i, (m, h, mm, ap) => {
-    const start = clockTime(Number(h), Number(mm ?? 0), ap?.toLowerCase(), mm !== undefined)
-    if (!start) return m
-    tokens.push({ kind: 'start', value: start, label: m.trim().toLowerCase() })
-    return ' '
+  if (gated) take('site', PATTERNS.url, site)
+  take('due', PATTERNS.due, day)
+  take('due', PATTERNS.looseDue, day)
+  take('start', PATTERNS.range, (h1, m1, ap1, h2, m2, ap2) => (ap1 || ap2 ? clockRange([h1, m1, ap1], [h2, m2, ap2]) : null))
+  take('start', PATTERNS.at, single)
+  take('start', PATTERNS.clock, (h, mm, ap) => (ap ? single(h, mm, ap) : null))
+  take('priority', PATTERNS.priority, Number)
+  take('estimate', PATTERNS.estimate, (h, hm, hm2, mm) => {
+    const minutes = h ? Math.round(Number(h) * 60 + Number(hm ?? hm2 ?? 0)) : Number(mm)
+    return minutes && minutes <= DAY_MIN ? minutes : null
   })
+  take('day', PATTERNS.day, day)
+  take('tag', PATTERNS.tag, (tag) => tag.toLowerCase())
+  // Twice: taking one can bring the next up to the comma ('Essay, fri 15:00').
+  for (let i = 0; i < 2; i++) {
+    take('start', PATTERNS.looseRange, (h1, m1, ap1, h2, m2, ap2) => (m1 && m2 ? clockRange([h1, m1, ap1], [h2, m2, ap2]) : null))
+    take('start', PATTERNS.looseClock, single)
+    take('day', PATTERNS.looseDay, day)
+    if (gated) take('site', PATTERNS.looseSite, site)
+  }
 
-  rest = rest.replace(/\s[pP]([123])(?=\s)/, (m, p) => {
-    tokens.push({ kind: 'priority', value: Number(p), label: `p${p}` })
-    return ' '
-  })
-
-  rest = rest.replace(/\s(\d+(?:\.\d+)?)\s?h(?:\s?(\d+)\s?m)?(?=\s)|\s(\d+)\s?m(?:in)?(?=\s)/i, (m, h, hm, mm) => {
-    const minutes = h ? Math.round(Number(h) * 60 + Number(hm || 0)) : Number(mm)
-    if (!minutes || minutes > 24 * 60) return m
-    tokens.push({ kind: 'estimate', value: minutes, label: m.trim() })
-    return ' '
-  })
-
-  rest = rest.replace(/\s(today|tomorrow|tmr|monday|tuesday|wednesday|thursday|friday|saturday|sunday)(?=\s)/i, (m, w) => {
-    const day = wordToDay(w.toLowerCase(), today)
-    if (!day) return m
-    tokens.push({ kind: 'day', value: day, label: w.toLowerCase() })
-    return ' '
-  })
-
-  rest = rest.replace(/\s#([\w-]+)(?=\s)/, (m, tag) => {
-    tokens.push({ kind: 'tag', value: tag.toLowerCase(), label: `#${tag.toLowerCase()}` })
-    return ' '
-  })
-
-  const fields = { title: rest.replace(/\s+/g, ' ').trim() }
+  const title = rest
+    .replace(/\s+/g, ' ')
+    .replace(/(?:\s*,)+/g, ',')
+    .replace(/^[\s,]+|[\s,]+$/g, '')
+  const fields = { title }
   for (const t of tokens) {
     if (t.kind === 'due') fields.due = t.value
     if (t.kind === 'estimate') fields.estimate = t.value
@@ -297,7 +335,10 @@ export function parseQuickAdd(text, today = dayKey()) {
     if (t.kind === 'tag') fields.tag = t.value
     if (t.kind === 'start') fields.start = t.value
     if (t.kind === 'priority') fields.priority = t.value
+    if (t.kind === 'site') fields.sites = [t.value]
   }
+  const range = tokens.find((t) => t.minutes)
+  if (range && !fields.estimate) fields.estimate = range.minutes // '3-4pm' says how long too
   return { fields, tokens }
 }
 
@@ -310,4 +351,22 @@ function clockTime(h, m, ap, hasMinutes) {
     h = (h % 12) + (ap === 'pm' ? 12 : 0)
   } else if (h > 23) return null
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
+// '3-4pm' -> { value: '15:00', minutes: 60 }, or null. Each side is [hour, minutes, am/pm] as typed. A
+// side without am or pm takes the one that makes the shortest stretch ('11-1pm' starts at 11 in the morning).
+function clockRange(from, to) {
+  const halves = (own, other) => (own ? [own.toLowerCase()] : other ? ['am', 'pm'] : [undefined])
+  const read = ([h, m], ap) => clockTime(Number(h), Number(m ?? 0), ap, m !== undefined)
+  let best = null
+  for (const a of halves(from[2], to[2])) {
+    for (const b of halves(to[2], from[2])) {
+      const start = read(from, a)
+      const end = read(to, b)
+      if (!start || !end) continue
+      const minutes = (hmToMin(end) || DAY_MIN) - hmToMin(start) // 12am as an end is midnight
+      if (minutes > 0 && (!best || minutes < best.minutes)) best = { value: start, minutes }
+    }
+  }
+  return best
 }

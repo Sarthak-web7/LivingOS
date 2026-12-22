@@ -13,7 +13,7 @@ npm run build        # or: npm run dev  (rebuilds on save)
 
 Then in Chrome: `chrome://extensions` → turn on **Developer mode** → **Load unpacked** → pick the `dist` folder. After a rebuild, press the reload icon on the LivingOS card.
 
-Setup opens on install. LivingOS replaces the new tab page.
+Setup opens on install: your name, a photo, a goal, the sites that pull you away, a daily limit, your hours and the first tasks, with a live preview beside the questions. It suggests sites from the last 7 days of history, read on this computer only. Run it again from the end of Settings. LivingOS replaces the new tab page.
 
 ## What's in it
 
@@ -22,11 +22,11 @@ Setup opens on install. LivingOS replaces the new tab page.
 | New tab | Home: the Day Line, **Now** (with Start focus), **Next**, **Today**. Press **A** to add a task. Drag tasks to reorder; double-click to rename. |
 | `#/focus` | The focus timer for one task. Pause, end, or mark done. |
 | `#/time` | Focused vs distracted time by hour or by day, sites, time per task. |
-| `#/settings` | Daily limit, sites that count toward it, pass and break lengths, hold, attempts, boss difficulty, day hours. Loosening a rule takes effect tomorrow and needs a hold to commit; tightening applies now. |
-| Toolbar popup (**Ctrl+Shift+K**) | The task on now with its timer, this page (count it for a task, or call it distracting), today's productive time and what's left of the daily limit, the next tasks, quick add. Opens over the page in the island's glass; where Chrome runs no extensions, as an ordinary popup. |
+| `#/settings` | Daily limit, sites that count toward it, pass and break lengths, hold, attempts, boss difficulty, day hours, your goal. Loosening a rule takes effect tomorrow and needs a hold to commit; tightening applies now. |
+| Toolbar popup (**Ctrl+Shift+K**) | Reminders of today's next three tasks (each with a small timer button), this page (count it for a task, or call it distracting), today's productive time and what's left of the daily limit, quick add, and Show overlay when the island was hidden on the tab. Opens over the page in the island's glass; where Chrome runs no extensions, as an ordinary popup. |
 | The gate | Once the daily limit is used, or during a locked block, replaces any listed site before it loads. A 10-second pause, then beat a boss for a break. |
 
-Quick add understands `45m`, `1h30m`, `today`, `tomorrow`, a weekday, `due fri`, and `#tag`.
+Quick add takes the task, a comma, then any of these in any order: `Essay, 3pm, 45m, tomorrow`. It understands `3pm`, `3-4pm`, `15:00`, `45m`, `1h30m`, `today`, `tomorrow`, a weekday, `due fri`, `by fri` (after a comma), `p1` and `#tag`; in the popup also a site (`coursera.org`).
 
 ### The boss fight
 
@@ -50,4 +50,4 @@ Every attack has a tell (the boss turns rose, crouches, leans, or marks the floo
 
 ## Not built yet
 
-Morning check-in, evening wrap-up, Google Calendar, Gemini, hand-ins, wraps, and the arrangeable Home. See the build order in the screen plan.
+Morning check-in, hand-ins, wraps, and the arrangeable Home. See the build order in the screen plan.

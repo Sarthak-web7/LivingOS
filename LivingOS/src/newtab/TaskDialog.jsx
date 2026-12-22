@@ -1,9 +1,10 @@
-import { AlignLeft, Clock, Flag, Globe, Hash, Lock, Palette, Trash2, X } from 'lucide-react'
+import { AlignLeft, CircleHelp, Clock, Flag, Globe, Hash, Lock, Palette, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { colorHex, knownColor, tagColor } from '../shared/colors.js'
 import { hmToMin } from '../shared/dates.js'
 import { lockText } from '../shared/lock.js'
 import { DEFAULT_BLOCK, minLabel, suggestStart } from '../shared/plan.js'
+import { siteNames } from '../shared/sites.js'
 import { send } from '../shared/store.js'
 import { isUrgent, leftText, daysLeft } from '../shared/tally.js'
 import { addTask, parseQuickAdd, patchTask, removeTask, withTaskDefaults } from '../shared/tasks.js'
@@ -51,6 +52,13 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
   const startMin = hmToMin(start)
   const endMin = Math.min(startMin + (est || DEFAULT_BLOCK), 24 * 60)
   const left = daysLeft({ due }, today)
+  const tips = {
+    lock: `Shuts ${siteNames(gated) || 'your distracting sites'} for as long as this task lasts, even if you have time left on your limit. Once it starts, you can't move, shorten or delete the task until it ends.`,
+    online: 'For work you do on a website. Add the site, and time you spend there counts for this task by itself.',
+    deadline: 'The day it has to be finished. It shows on the new tab with the days left.',
+    priority: 'Higher ones come first in your deadlines.',
+    tag: 'A word that groups tasks. A new task with the same tag gets the same colour.',
+  }
 
   useEffect(() => {
     titleRef.current?.focus()
@@ -184,14 +192,14 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
           <span className="muted small prop-note">{spanText(endMin - startMin)}</span>
         </Prop>
 
-        <Prop name="lock" icon={<Lock size={16} strokeWidth={1.5} />} label="Lock my sites">
-          <button type="button" role="switch" aria-checked={locked} aria-label="Lock my sites" className="switch" onClick={() => pick('locked', !locked)}>
+        <Prop name="lock" icon={<Lock size={16} strokeWidth={1.5} />} label="Lock my sites" tip={tips.lock} help>
+          <button type="button" role="switch" aria-checked={locked} aria-label="Lock my sites" className="switch" data-tip={tips.lock} onClick={() => pick('locked', !locked)}>
             <span />
           </button>
         </Prop>
 
-        <Prop name="online" icon={<Globe size={16} strokeWidth={1.5} />} label="Online" top>
-          <button type="button" role="switch" aria-checked={online} aria-label="Online" className="switch td-online" onClick={toggleOnline}>
+        <Prop name="online" icon={<Globe size={16} strokeWidth={1.5} />} label="Online" tip={tips.online} help top>
+          <button type="button" role="switch" aria-checked={online} aria-label="Online" className="switch td-online" data-tip={tips.online} onClick={toggleOnline}>
             <span />
           </button>
           {online && (
@@ -225,12 +233,12 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
           )}
         </Prop>
 
-        <Prop name="deadline" icon={<Flag size={16} strokeWidth={1.5} />} label="Deadline">
+        <Prop name="deadline" icon={<Flag size={16} strokeWidth={1.5} />} label="Deadline" tip={tips.deadline}>
           <DateButton value={due} today={today} min={today} placeholder="Add deadline" clearable onChange={(v) => pick('due', v)} />
           {due && <span className={`small prop-note ${isUrgent({ due }, today) ? 'amber-c' : 'muted'}`}>{leftText(left)}</span>}
         </Prop>
 
-        <Prop name="priority" icon={<PriorityIcon level={priority} size={16} />} label="Priority">
+        <Prop name="priority" icon={<PriorityIcon level={priority} size={16} />} label="Priority" tip={tips.priority}>
           <div className="segmented prio-seg" role="radiogroup" aria-label="Priority">
             {PRIORITIES.map((p) => (
               <button type="button" key={p.level} role="radio" aria-checked={priority === p.level} aria-selected={priority === p.level} onClick={() => pick('priority', p.level)}>
@@ -245,7 +253,7 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
           <ColorSwatches value={color} onChange={(v) => pick('color', v)} />
         </Prop>
 
-        <Prop name="tag" icon={<Hash size={16} strokeWidth={1.5} />} label="Tag">
+        <Prop name="tag" icon={<Hash size={16} strokeWidth={1.5} />} label="Tag" tip={tips.tag}>
           <input
             className="prop-input"
             value={tag ?? ''}
@@ -298,15 +306,17 @@ const minuteNow = () => {
   return d.getHours() * 60 + d.getMinutes()
 }
 
-// One property of the task: an icon and a name on the left, its controls on the right.
-function Prop({ name, icon, label, top, children }) {
+// One property of the task: an icon and a name on the left, its controls on the right. `tip` says what it
+// does when you rest on the name; `help` puts a question mark there, for a name that doesn't explain itself.
+function Prop({ name, icon, label, tip, help, top, children }) {
   return (
     <div className={`prop ${top ? 'prop-top' : ''}`} data-prop={name}>
-      <span className="prop-label">
+      <span className="prop-label" data-tip={tip}>
         <span className="prop-icon" aria-hidden="true">
           {icon}
         </span>
         {label}
+        {help && <CircleHelp className="prop-help" size={13} strokeWidth={1.6} aria-hidden="true" />}
       </span>
       <div className="prop-value">{children}</div>
     </div>

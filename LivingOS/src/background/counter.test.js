@@ -84,3 +84,20 @@ test('Undo after × brings the island back in that tab', async () => {
   await counter.act({ action: 'undismiss' }, sender)
   assert.equal((await chrome.storage.session.get('dismissed')).dismissed[1], undefined)
 })
+
+test('the popup can tell the island was hidden in a tab, and bring it back there', async () => {
+  const page = { tabId: 1, url: sender.tab.url }
+  const hidden = async (p = page) => (await counter.overlayHidden(p)).hidden
+  assert.equal(await hidden(), false)
+  await counter.act({ action: 'dismiss' }, sender)
+  assert.equal(await hidden(), true)
+  assert.equal(await hidden({ ...page, tabId: 2 }), false)
+  await counter.showOverlay(page)
+  assert.equal(await hidden(), false)
+})
+
+test("an island that's off, or a page that can't have one, isn't hidden", async () => {
+  assert.equal((await counter.overlayHidden({ tabId: 1, url: 'chrome://extensions' })).hidden, false)
+  await chrome.storage.local.set({ settings: { island: false } })
+  assert.equal((await counter.overlayHidden({ tabId: 1, url: sender.tab.url })).hidden, false)
+})

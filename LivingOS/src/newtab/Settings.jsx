@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BOSS_LEVELS, PASS_OPTIONS, fromTomorrowText, saveSettings, splitChange } from '../shared/settings.js'
+import { BOSS_LEVELS, GOAL_MAX, PASS_OPTIONS, fromTomorrowText, saveSettings, splitChange } from '../shared/settings.js'
+import { INSTEAD_IDEAS } from '../shared/setup.js'
+import { DateButton } from '../ui/DatePicker.jsx'
 import { calendarStatus, connectCalendar, disconnectCalendar, syncCalendar } from '../ui/gcal.js'
 import { HoldButton } from '../ui/HoldButton.jsx'
 import { useNow } from '../ui/hooks.js'
@@ -12,7 +14,7 @@ import { Toggle } from '../ui/Toggle.jsx'
 // until it's saved: stricter rules start at once, looser ones are held to commit and start tomorrow.
 export function SettingsPanel({ data, onClose }) {
   const { settings, pending } = data
-  const intended = pending?.settings ?? settings
+  const intended = { ...settings, ...pending?.settings } // one saved by an older version lacks the newer settings
   const [draft, setDraft] = useState(intended)
   const [saved, setSaved] = useState('')
   const set = (patch) => {
@@ -128,7 +130,7 @@ export function SettingsPanel({ data, onClose }) {
 
       <p className="sheet-label">Productive time</p>
       <div className="sheet-group">
-        <Toggle label="Show the island" note="The counter in the corner of websites. On your listed sites it shows the time left" on={draft.island !== false} onChange={(island) => set({ island })} />
+        <Toggle label="Show the overlay" note="The counter in the corner of websites. On your listed sites it shows the time left" on={draft.island !== false} onChange={(island) => set({ island })} />
       </div>
 
       <p className="sheet-label">Reminders</p>
@@ -158,7 +160,26 @@ export function SettingsPanel({ data, onClose }) {
         </Row>
       </div>
 
+      <p className="sheet-label">Your goal</p>
+      <div className="sheet-group">
+        <Row title="Working toward" note="Shown past your limit, and in the morning plan" stack>
+          <input className="field" value={draft.goal} onChange={(e) => set({ goal: e.target.value })} maxLength={GOAL_MAX} placeholder="Pass physics with an A" aria-label="Working toward" autoComplete="off" />
+        </Row>
+        {draft.goal.trim() && (
+          <Row title="By">
+            <DateButton value={draft.goalDue} onChange={(goalDue) => set({ goalDue })} today={data.today} min={data.today} clearable />
+          </Row>
+        )}
+        <Row title="Instead of scrolling, I'll" note="Shown during the 10-second pause" stack>
+          <input className="field" value={draft.instead} onChange={(e) => set({ instead: e.target.value })} maxLength={GOAL_MAX} placeholder={INSTEAD_IDEAS[0]} aria-label="Instead of scrolling, I'll" autoComplete="off" />
+        </Row>
+      </div>
+
       <CalendarSection gcal={data.gcal} />
+
+      <a className="link small set-again" href="#/setup">
+        Run setup again
+      </a>
     </Sheet>
   )
 }

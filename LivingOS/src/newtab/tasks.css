@@ -175,7 +175,7 @@
 
 .prop {
   display: grid;
-  grid-template-columns: 116px minmax(0, 1fr);
+  grid-template-columns: 134px minmax(0, 1fr);
   align-items: center;
   column-gap: 12px;
   min-height: 46px;
@@ -190,11 +190,17 @@
 }
 
 .prop-label {
+  white-space: nowrap;
   display: flex;
   align-items: center;
   gap: 10px;
   font-size: 13px;
   color: var(--ash);
+}
+
+.prop-help {
+  flex: none;
+  margin-left: -4px;
 }
 
 .prop-icon {
@@ -1410,6 +1416,12 @@
   margin: 0 0 20px;
   font-size: 14px;
   line-height: 1.55;
+}
+
+.ritual-goal {
+  margin: -8px 0 20px;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .ritual-list {

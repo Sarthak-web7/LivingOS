@@ -467,6 +467,15 @@
   margin-top: 12px;
 }
 
+.set-again {
+  display: inline-block;
+  margin-top: 28px;
+}
+
+.set-row.stack .field {
+  width: 100%;
+}
+
 .sheet-foot .set-commit {
   flex: 1;
   height: 36px;

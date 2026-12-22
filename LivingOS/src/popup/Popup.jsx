@@ -1,19 +1,22 @@
-import { ArrowUpRight, BarChart3, CalendarDays, ChevronDown, Pause, Play, Plus, Settings as Cog, Square } from 'lucide-react'
+import { ArrowUpRight, BarChart3, CalendarDays, ChevronDown, CircleHelp, Pause, Play, Plus, Settings as Cog, Square } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { colorHex } from '../shared/colors.js'
-import { daysUntil, longDate, parseKey } from '../shared/dates.js'
-import { clock, duration } from '../shared/format.js'
+import { addDays, daysUntil, longDate, parseKey } from '../shared/dates.js'
+import { clock, duration, estimate } from '../shared/format.js'
 import { limitLeftSec } from '../shared/gateFlow.js'
 import { lockedNow } from '../shared/lock.js'
-import { blockOf, minLabel } from '../shared/plan.js'
-import { nowCard, pageRow, withoutSite, withSite } from '../shared/popup.js'
+import { blockOf, DAY_MIN, DEFAULT_BLOCK, minLabel, SNAP, suggestStart } from '../shared/plan.js'
+import { pageRow, reminders, withoutSite, withSite } from '../shared/popup.js'
 import { reviewTasks } from '../shared/review.js'
 import { saveSettings } from '../shared/settings.js'
-import { siteName } from '../shared/sites.js'
+import { hostOf, matchDomain, siteName, siteNames } from '../shared/sites.js'
 import { distractedSeconds, liveDay, productiveSeconds, send } from '../shared/store.js'
 import { addTask, parseQuickAdd, removeTask, todayTasks, updateTasks } from '../shared/tasks.js'
+import { siteDomain } from '../shared/tasksites.js'
+import { dayText } from '../ui/DatePicker.jsx'
 import { Favicon } from '../ui/Favicon.jsx'
 import { useData, useNow } from '../ui/hooks.js'
+import { Tips } from '../ui/Tips.jsx'
 
 // Over a page this runs in a frame (public/panel.js), which only the page's script can size and close.
 const over = window.parent !== window
@@ -26,16 +29,16 @@ const openUrl = async (url) => {
 }
 const open = (route = '/') => openUrl(chrome.runtime.getURL(`newtab.html#${route}`))
 
-// The tab the popup was opened over: undefined until known, then its URL.
-function useTabUrl() {
-  const [url, setUrl] = useState()
+// The tab the popup was opened over: undefined until known, then { id, url }.
+function useTab() {
+  const [tab, setTab] = useState()
   useEffect(() => {
-    const read = () => chrome.tabs.query({ active: true, currentWindow: true }).then(([tab]) => setUrl(tab?.url ?? ''))
+    const read = () => chrome.tabs.query({ active: true, currentWindow: true }).then(([t]) => setTab({ id: t?.id, url: t?.url ?? '' }))
     read()
     chrome.tabs.onUpdated.addListener(read)
     return () => chrome.tabs.onUpdated.removeListener(read)
   }, [])
-  return url
+  return tab
 }
 
 // The counting's state. Read here and not in useData: it changes on every tick, and only this page wants it.
@@ -52,9 +55,9 @@ function useTrack() {
 
 export function Popup() {
   const data = useData()
-  const url = useTabUrl()
+  const tab = useTab()
   const track = useTrack()
-  const ready = Boolean(data) && url !== undefined
+  const ready = Boolean(data) && tab !== undefined
 
   useLayoutEffect(() => {
     if (!over || !ready) return
@@ -71,19 +74,24 @@ export function Popup() {
   }, [ready])
 
   if (!ready) return null
-  return <Panel data={data} url={url} track={track} />
+  return (
+    <>
+      <Panel data={data} tab={tab} track={track} />
+      <Tips />
+    </>
+  )
 }
 
-function Panel({ data, url, track }) {
+function Panel({ data, tab, track }) {
   const now = useNow(1000)
-  const [picking, setPicking] = useState(false) // the page's list is open: it takes the task list's place
+  const [picking, setPicking] = useState(false) // the page's list is open: it takes the reminders' place
   const d = new Date(now)
-  const s = { ...data, url, track, now, nowMin: d.getHours() * 60 + d.getMinutes() }
+  const s = { ...data, url: tab.url, track, now, nowMin: d.getHours() * 60 + d.getMinutes() }
 
   if (!data.settings.setupDone) {
     return (
       <div className="popup">
-        <section className="p-card p-now">
+        <section className="p-card p-setup">
           <p className="p-title">Finish setting up</p>
           <button className="p-btn main" onClick={() => open('/setup')}>Open setup</button>
         </section>
@@ -91,32 +99,31 @@ function Panel({ data, url, track }) {
     )
   }
 
-  const card = nowCard(s)
   const row = pageRow(s)
   return (
     <div className="popup">
       <header className="p-top">
-        <button className="p-home" onClick={() => open()} title="Open LivingOS">
+        <button className="p-home" onClick={() => open()} data-tip="Open LivingOS">
           {longDate(now)}
         </button>
         <nav className="p-nav">
-          <button className="icon-btn" title="Plan your day" aria-label="Plan your day" onClick={() => open('/plan')}>
+          <button className="icon-btn" data-tip="Plan your day" aria-label="Plan your day" onClick={() => open('/plan')}>
             <CalendarDays size={16} strokeWidth={1.5} />
           </button>
-          <button className="icon-btn" title="Time" aria-label="Time" onClick={() => open('/time')}>
+          <button className="icon-btn" data-tip="Time" aria-label="Time" onClick={() => open('/time')}>
             <BarChart3 size={16} strokeWidth={1.5} />
           </button>
-          <button className="icon-btn" title="Settings" aria-label="Settings" onClick={() => open('/settings')}>
+          <button className="icon-btn" data-tip="Settings" aria-label="Settings" onClick={() => open('/settings')}>
             <Cog size={16} strokeWidth={1.5} />
           </button>
         </nav>
       </header>
       {!picking && <Ask data={data} />}
-      <Now card={card} s={s} />
+      <Overlay tab={tab} />
+      {!picking && <UpNext s={s} />}
       {row && <Page key={row.domain} row={row} s={s} onPicking={setPicking} />}
       <Today s={s} skipPass={row?.kind === 'pass' ? row.domain : null} />
-      {!picking && <Upcoming s={s} currentId={card?.task.id} />}
-      <AddTask today={data.today} />
+      <AddTask s={s} />
     </div>
   )
 }
@@ -145,78 +152,97 @@ function Ask({ data }) {
   )
 }
 
-const MODES = { timer: 'Timer', 'timer-paused': 'Timer paused', counting: 'Counting', paused: 'Paused', now: 'Now', next: 'Next', missed: 'Earlier today' }
+// Shows only when × hid the island (the overlay) in this tab, with a way to bring it back.
+function Overlay({ tab }) {
+  const [hidden, setHidden] = useState(false)
+  useEffect(() => {
+    let stale = false
+    send('overlay:hidden', { tabId: tab.id, url: tab.url }).then((r) => !stale && setHidden(Boolean(r?.hidden))).catch(() => {})
+    return () => {
+      stale = true
+    }
+  }, [tab.id, tab.url])
+  if (!hidden) return null
 
-// The task on now, its time today against the plan, and the one thing to do about it.
-function Now({ card, s }) {
-  if (!card) {
-    const any = todayTasks(s.tasks, s.today).length > 0
-    return (
-      <section className="p-card p-now">
-        <p className="p-title">{any ? 'All done for today' : 'Nothing planned today'}</p>
-        {!any && <button className="p-btn main" onClick={() => open('/plan')}>Plan your day</button>}
-      </section>
-    )
+  async function show() {
+    setHidden(false)
+    await send('overlay:show', { tabId: tab.id })
   }
-  const { task, mode, seconds, planned, share, time, openUrl: site } = card
-  const live = mode === 'timer' || mode === 'counting'
-  const timed = mode === 'timer' || mode === 'timer-paused'
-  const start = () => send('timer:start', { taskId: task.id })
   return (
-    <section className="p-card p-now" style={{ '--c': colorHex(task.color) ?? 'var(--daylight)' }}>
-      <div className="p-line">
-        <span className={`p-state ${live ? 'live' : ''}`}>{MODES[mode]}</span>
-        <span className="num p-dim">{time}</span>
-      </div>
-      <h1 className="p-title">{task.title}</h1>
-      <p className="p-clock">
-        <span className="num">{timed ? clock(seconds) : duration(seconds)}</span>
-        {planned > 0 && <span className="p-dim num">of {duration(planned)}</span>}
-      </p>
-      {planned > 0 && (
-        <div className="p-meter" aria-hidden="true">
-          <span style={{ width: `${share * 100}%` }} />
-        </div>
-      )}
-      <div className="p-acts">
-        {timed && (
-          <>
-            <button className="p-btn main" onClick={() => send(mode === 'timer' ? 'timer:pause' : 'timer:resume')}>
-              {mode === 'timer' ? <Pause {...solid} /> : <Play {...solid} />} {mode === 'timer' ? 'Pause' : 'Resume'}
-            </button>
-            <button className="p-btn" onClick={() => send('timer:stop')}>
-              <Square {...solid} size={10} /> Stop
-            </button>
-          </>
-        )}
-        {(mode === 'counting' || mode === 'paused') && (
-          <button className="p-btn main" onClick={() => send('island:act', { action: mode === 'paused' ? 'resume' : 'pause' })}>
-            {mode === 'paused' ? <Play {...solid} /> : <Pause {...solid} />} {mode === 'paused' ? 'Resume' : 'Pause'}
-          </button>
-        )}
-        {!timed && mode !== 'counting' && mode !== 'paused' && (
-          <>
-            {site && (
-              <button className="p-btn main" onClick={() => openUrl(site)}>
-                Open site <ArrowUpRight size={14} strokeWidth={1.75} />
-              </button>
-            )}
-            <button className={`p-btn ${site ? '' : 'main'}`} onClick={start}>
-              <Play {...solid} /> Start timer
-            </button>
-          </>
-        )}
-      </div>
+    <section className="p-card p-ask">
+      <p>Overlay hidden here</p>
+      <button className="p-chip" data-tip="Bring back the counter in the corner of this page" onClick={show}>Show overlay</button>
     </section>
   )
 }
-const solid = { size: 11, strokeWidth: 0, fill: 'currentColor', 'aria-hidden': true }
+
+// Reminders: today's next three tasks and when they are. The timer is one small button on each.
+function UpNext({ s }) {
+  const { rows, more, missed, planned } = reminders(s)
+  const rest = [missed && `${missed} missed`, more && `${more} more`].filter(Boolean).join(', ')
+  return (
+    <section className="p-card p-next">
+      <div className="p-head">
+        <span>{rows.length ? 'Up next' : missed ? 'Nothing else today' : planned ? 'All done for today' : 'Nothing planned today'}</span>
+        {rest && <button className="p-more num" data-tip="See the whole day" onClick={() => open('/plan')}>{rest}</button>}
+        {!planned && !rows.length && <button className="p-chip" onClick={() => open('/plan')}>Plan your day</button>}
+      </div>
+      {rows.length > 0 && (
+        <ul className="p-list">
+          {rows.map((r) => <Reminder key={r.task.id} row={r} />)}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+function Reminder({ row }) {
+  const { task, at, when, timer, seconds, openUrl: site } = row
+  return (
+    <li className="p-rem" style={{ '--c': colorHex(task.color) ?? undefined }}>
+      <span className="p-dot" />
+      <div className="p-site">
+        <span className="p-host">{task.title}</span>
+        {at && <span className="p-dim num">{at}</span>}
+      </div>
+      {timer ? <span className={`p-when num ${timer === 'on' ? 'amber-c' : ''}`}>{clock(seconds)}</span> : <span className="p-when num">{when}</span>}
+      <div className="p-minis">
+        {site && !timer && (
+          <button className="p-mini" data-tip={`Open ${siteDomain(site.slice(8))}`} aria-label={`Open the site for ${task.title}`} onClick={() => openUrl(site)}>
+            <ArrowUpRight size={15} strokeWidth={1.75} />
+          </button>
+        )}
+        {timer ? (
+          <>
+            <button className="p-mini" data-tip={timer === 'on' ? 'Pause the timer' : 'Resume the timer'} aria-label={timer === 'on' ? 'Pause the timer' : 'Resume the timer'} onClick={() => send(timer === 'on' ? 'timer:pause' : 'timer:resume')}>
+              {timer === 'on' ? <Pause {...solid} /> : <Play {...solid} />}
+            </button>
+            <button className="p-mini" data-tip="Stop the timer" aria-label="Stop the timer" onClick={() => send('timer:stop')}>
+              <Square {...solid} size={10} />
+            </button>
+          </>
+        ) : (
+          <button className="p-mini" data-tip="Start the timer" aria-label={`Start the timer for ${task.title}`} onClick={() => send('timer:start', { taskId: task.id })}>
+            <Play {...solid} />
+          </button>
+        )}
+      </div>
+    </li>
+  )
+}
+const solid = { size: 12, strokeWidth: 0, fill: 'currentColor', 'aria-hidden': true }
 
 function pageText(row, now) {
   if (row.kind === 'pass') return `${row.forTask ? `For ${row.forTask}, ` : ''}${clock((row.end - now) / 1000)} left`
   if (row.kind === 'limit') return row.leftSec > 0 ? `${duration(row.leftSec)} left today` : 'Limit reached'
   if (row.kind === 'task') return row.paused ? 'Counting paused' : `Counts for ${row.title}`
   return 'Not counting'
+}
+
+const PICK_TIPS = {
+  visit: "Watch for a task. Only videos that fit it play, and it doesn't use your limit",
+  count: 'Count time on this site for one of your tasks',
+  limit: 'Put this site on your daily limit',
 }
 
 // The page you're on: what it counts as, and a list to change that. Counting it for a task adds the
@@ -265,10 +291,20 @@ function Page({ row, s, onPicking }) {
           <span className="p-host">{name}</span>
           <span className={`p-dim num ${row.kind === 'limit' && row.leftSec < 600 ? 'rose-c' : ''}`}>{error || pageText(row, s.now)}</span>
         </div>
-        {row.kind === 'pass' && <button className="p-chip" onClick={() => send('pass:end', { domain: row.domain })}>End</button>}
+        {row.kind === 'task' && (
+          <button
+            className="p-mini"
+            data-tip={row.paused ? 'Count this page again' : 'Pause counting'}
+            aria-label={row.paused ? 'Count this page again' : 'Pause counting'}
+            onClick={() => send('island:act', { action: row.paused ? 'resume' : 'pause' })}
+          >
+            {row.paused ? <Play {...solid} /> : <Pause {...solid} />}
+          </button>
+        )}
+        {row.kind === 'pass' && <button className="p-chip" data-tip="End this pass now" onClick={() => send('pass:end', { domain: row.domain })}>End</button>}
         {did && row.kind === 'task' && <button className="p-chip" onClick={undo}>Undo</button>}
         {row.can && (!visit || tasks.length > 0) && (
-          <button className="p-chip" aria-expanded={Boolean(list)} onClick={() => setList(list ? null : tasks.length ? 'open' : 'confirm')}>
+          <button className="p-chip" aria-expanded={Boolean(list)} data-tip={PICK_TIPS[visit ? 'visit' : tasks.length ? 'count' : 'limit']} onClick={() => setList(list ? null : tasks.length ? 'open' : 'confirm')}>
             {visit ? 'Watch for' : tasks.length ? 'Count for' : 'Distracting'} <ChevronDown size={13} strokeWidth={1.75} aria-hidden="true" />
           </button>
         )}
@@ -315,15 +351,16 @@ function Today({ s, skipPass }) {
   const left = limitLeftSec(settings.budgetMin, used)
   const share = settings.budgetMin ? Math.min(used / (settings.budgetMin * 60), 1) : 1
   const lock = lockedNow(tasks, today, nowMin)
+  const limitTip = settings.sites.length ? `Time left on ${siteNames(settings.sites)} today, before they shut` : 'No sites on your daily limit yet'
   const live = Object.entries(passes).filter(([domain, p]) => p.end > now && domain !== skipPass)
   return (
     <section className="p-card p-today">
       <div className="p-stats">
-        <button className="p-stat" onClick={() => open('/time')}>
+        <button className="p-stat" data-tip="Time spent on your tasks today" onClick={() => open('/time')}>
           <span className="p-num num focus-c">{duration(productiveSeconds(liveDay(day, timer, now)))}</span>
           <span className="p-dim">Productive</span>
         </button>
-        <button className="p-stat" onClick={() => open('/time')}>
+        <button className="p-stat" data-tip={lock ? `${lock.title} has Lock my sites on, so they're shut until it ends` : limitTip} onClick={() => open('/time')}>
           <span className={`p-num num ${share >= 0.5 ? 'rose-c' : ''}`}>{lock ? 'Locked' : duration(left)}</span>
           <span className="p-dim num">{lock ? `until ${minLabel(blockOf(lock).end)}` : `left of ${duration(settings.budgetMin * 60)} limit`}</span>
           <span className="p-meter rose" aria-hidden="true">
@@ -336,31 +373,9 @@ function Today({ s, skipPass }) {
           <Favicon domain={domain} size={16} />
           <span className="p-name">{siteName(domain)} pass</span>
           <span className="num p-dim">{clock((p.end - now) / 1000)}</span>
-          <button className="p-chip" onClick={() => send('pass:end', { domain })}>End</button>
+          <button className="p-chip" data-tip="End this pass now" onClick={() => send('pass:end', { domain })}>End</button>
         </div>
       ))}
-    </section>
-  )
-}
-
-// The rest of today's open tasks; the list scrolls when they don't all fit. A press starts the timer on one (and switches it from another).
-function Upcoming({ s, currentId }) {
-  const rest = todayTasks(s.tasks, s.today).filter((t) => !t.done && t.id !== currentId)
-  if (!rest.length) return null
-  return (
-    <section className="p-card p-next">
-      <ul className="p-list">
-        {rest.map((t) => (
-          <li key={t.id}>
-            <button className="p-task" style={{ '--c': colorHex(t.color) ?? undefined }} aria-label={`Start the timer for ${t.title}`} title="Start timer" onClick={() => send('timer:start', { taskId: t.id })}>
-              <span className="p-dot" />
-              <span className="p-name">{t.title}</span>
-              <span className="p-at num">{t.start}</span>
-              <Play className="p-go" {...solid} />
-            </button>
-          </li>
-        ))}
-      </ul>
     </section>
   )
 }
@@ -371,13 +386,31 @@ const dayWord = (key, today) => {
   return n === 1 ? 'tomorrow ' : `${parseKey(key).toLocaleDateString('en-GB', { weekday: 'long' })} `
 }
 
-// One line to add a task ('Essay 45m tomorrow'), ready to type in: the shortcut opens the popup for this.
-function AddTask({ today }) {
+const FORMAT_TIP = 'The task, a comma, then any of: 3pm or 3-4pm, 45m, tomorrow, due fri, p1, a site like coursera.org'
+const LENGTHS = [15, 30, 45, 60, 90, 120, 180, 240]
+const TIMES = Array.from({ length: DAY_MIN / SNAP }, (_, i) => minLabel(i * SNAP))
+const withValue = (list, value, order) => (list.includes(value) ? list : [...list, value].sort(order))
+
+// One line to add a task ('Essay, 3pm, 45m, tomorrow'), ready to type in: the shortcut opens the popup for
+// this. Under it, what the line says so far: the day, the start (the first free time until you say one) and
+// how long, each a menu too, and the page you're on as the task's site. A menu wins over the words.
+function AddTask({ s }) {
+  const { today, tasks, settings, nowMin, url } = s
   const [text, setText] = useState('')
+  const [picked, setPicked] = useState({}) // { day, start, estimate, page }
   const [added, setAdded] = useState(null)
   const input = useRef(null)
   const saving = useRef(false)
-  const { fields, tokens } = parseQuickAdd(text, today)
+  const { fields, tokens } = parseQuickAdd(text, today, { gated: settings.sites })
+  const value = (k) => picked[k] ?? fields[k] ?? null
+  const pick = (k, v) => setPicked((p) => ({ ...p, [k]: v }))
+  const day = value('day') ?? today
+  const length = value('estimate')
+  const said = value('start')
+  const start = said ?? minLabel(suggestStart(tasks, day, length, { today, nowMin, dayStart: settings.dayStart }))
+  const host = hostOf(url)
+  const page = host && !fields.sites && !matchDomain(host, settings.sites) ? host : null
+  const extra = tokens.filter((t) => !['day', 'start', 'estimate'].includes(t.kind))
   useEffect(() => {
     const el = input.current
     el.focus({ preventScroll: true })
@@ -391,13 +424,18 @@ function AddTask({ today }) {
     return () => removeEventListener('focus', again)
   }, [])
 
+  function type(line) {
+    setText(line)
+    if (!line.trim()) setPicked({})
+  }
   async function submit(e) {
     e.preventDefault()
     if (!fields.title || saving.current) return
     saving.current = true
     try {
-      setAdded(await addTask(fields))
+      setAdded(await addTask({ ...fields, day, start, estimate: length, sites: page && picked.page ? [page] : (fields.sites ?? []) }))
       setText('')
+      setPicked({})
     } finally {
       saving.current = false
     }
@@ -412,12 +450,31 @@ function AddTask({ today }) {
     <form className="p-card p-add" onSubmit={submit}>
       <div className="p-field">
         <Plus size={16} strokeWidth={1.75} aria-hidden="true" />
-        <input ref={input} value={text} placeholder="Add a task, 45m tomorrow" aria-label="New task" onChange={(e) => setText(e.target.value)} />
-        {fields.title && <button className="p-chip light">Add</button>}
+        <input ref={input} value={text} placeholder="Add a task, 3pm, 45m, tomorrow" aria-label="New task" onChange={(e) => type(e.target.value)} />
+        {text ? (
+          fields.title && <button className="p-chip light">Add</button>
+        ) : (
+          <span className="p-help" data-tip={FORMAT_TIP}><CircleHelp size={15} strokeWidth={1.6} aria-hidden="true" /></span>
+        )}
       </div>
-      {tokens.length > 0 && (
+      {fields.title && (
         <div className="p-tokens">
-          {tokens.map((t) => <span key={t.kind} className="p-token num">{t.label}</span>)}
+          <select className="p-pill" aria-label="Day" data-tip="Which day" value={day} onChange={(e) => pick('day', e.target.value)}>
+            {withValue(Array.from({ length: 7 }, (_, i) => addDays(today, i)), day).map((k) => <option key={k} value={k}>{dayText(k, today)}</option>)}
+          </select>
+          <select className={`p-pill num ${said ? '' : 'auto'}`} aria-label="Start" data-tip={said ? 'When it starts' : 'The first free time. Pick another, or type 3pm'} value={start} onChange={(e) => pick('start', e.target.value)}>
+            {withValue(TIMES, start).map((t) => <option key={t}>{t}</option>)}
+          </select>
+          <select className={`p-pill num ${length ? '' : 'auto'}`} aria-label="How long" data-tip="How long it takes" value={length ?? DEFAULT_BLOCK} onChange={(e) => pick('estimate', Number(e.target.value))}>
+            {withValue(LENGTHS, length ?? DEFAULT_BLOCK, (a, b) => a - b).map((m) => <option key={m} value={m}>{estimate(m)}</option>)}
+          </select>
+          {page && (
+            <button type="button" className="p-pill p-here" aria-pressed={Boolean(picked.page)} data-tip={picked.page ? `Time on ${page} will count for this task` : `Add ${page} to the task, so time there counts for it`} onClick={() => pick('page', !picked.page)}>
+              <Favicon domain={page} size={14} />
+              <span className="p-name">{siteName(page)}</span>
+            </button>
+          )}
+          {extra.map((t) => <span key={t.kind} className="p-token num">{t.kind === 'site' ? t.value : t.label}</span>)}
         </div>
       )}
       {added && !text && (

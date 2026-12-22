@@ -24,10 +24,25 @@ const NAMES = {
   'primevideo.com': 'Prime Video',
   'hotstar.com': 'Hotstar',
   'discord.com': 'Discord',
+  'disneyplus.com': 'Disney+',
+  'crunchyroll.com': 'Crunchyroll',
+  'pinterest.com': 'Pinterest',
+  'snapchat.com': 'Snapchat',
+  'threads.com': 'Threads',
+  '9gag.com': '9GAG',
+  'tumblr.com': 'Tumblr',
+  'quora.com': 'Quora',
 }
 
 export function siteName(domain) {
   return NAMES[domain] ?? domain
+}
+
+// ['youtube.com', 'x.com'] -> 'YouTube and X'; past three, 'YouTube, X and 2 more'. '' for none.
+export function siteNames(domains) {
+  const names = domains.map(siteName)
+  if (names.length > 3) return `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
 }
 
 // 'https://www.Reddit.com/r/x' -> 'reddit.com'. Returns '' when it isn't a host.

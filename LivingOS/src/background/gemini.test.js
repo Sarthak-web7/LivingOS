@@ -6,7 +6,7 @@ import { dayKey } from '../shared/dates.js'
 import { fakeChrome } from './fake-chrome.js'
 import { checkVideo, generate, overrideVideo } from './gemini.js'
 
-const T0 = new Date(2026, 11, 22, 10, 0).getTime()
+const T0 = new Date().setHours(10, 0, 0, 0) // today: logGate writes under the real date, not the stubbed clock
 const TODAY = dayKey(T0)
 const realNow = Date.now
 

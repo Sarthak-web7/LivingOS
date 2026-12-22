@@ -30,7 +30,7 @@ body {
   font-size: 13.5px;
 }
 
-/* Only the task list gives way when there isn't room, so adding a task never slides out of view. */
+/* Only the reminders give way when there isn't room, so adding a task never slides out of view. */
 .popup > * {
   flex: none;
 }
@@ -183,41 +183,14 @@ body {
   font-weight: 600;
 }
 
-/* ---------- Now ---------- */
-.p-now {
+/* ---------- Setup ---------- */
+.p-setup {
   padding: 14px 16px 16px;
 }
 
-.p-line {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-}
-
-.p-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: 12.5px;
-  font-weight: 500;
-  color: var(--ash);
-}
-
-.p-state::before {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--c);
-}
-
-.p-state.live::before {
-  animation: p-pulse 2s ease-in-out infinite;
-}
-
-@keyframes p-pulse {
-  50% { opacity: 0.35; }
+.p-setup .p-btn {
+  width: 100%;
+  margin-top: 12px;
 }
 
 .p-title {
@@ -230,19 +203,6 @@ body {
   line-height: 1.3;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
-}
-
-.p-clock {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-
-.p-clock > :first-child {
-  font-size: 30px;
-  font-weight: 600;
-  line-height: 1.3;
-  letter-spacing: -0.02em;
 }
 
 .p-meter {
@@ -264,17 +224,72 @@ body {
   background: var(--rose);
 }
 
-.p-now .p-meter {
-  margin-top: 6px;
+/* ---------- Up next ---------- */
+.p-next {
+  padding: 8px 6px 6px;
 }
 
-.p-now .p-acts {
-  margin-top: 14px;
+.p-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 28px;
+  padding: 0 4px 0 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ash);
 }
 
-.p-now > .p-btn {
-  width: 100%;
-  margin-top: 12px;
+.p-more {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 12px;
+  transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+
+.p-more:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--paper);
+}
+
+.p-rem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  padding: 0 4px 0 10px;
+}
+
+.p-when {
+  flex: none;
+  font-size: 12.5px;
+  color: var(--ash);
+}
+
+.p-when.amber-c {
+  color: var(--amber);
+}
+
+/* The small round buttons: a task's site and its timer, and pausing the count on this page. */
+.p-minis {
+  flex: none;
+  display: flex;
+}
+
+.p-mini {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--ash);
+  transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
+}
+
+.p-mini:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--paper);
 }
 
 /* ---------- This page ---------- */
@@ -372,11 +387,7 @@ body {
   padding: 6px 4px 4px 10px;
 }
 
-/* ---------- Task rows ---------- */
-.p-next {
-  padding: 6px;
-}
-
+/* ---------- Task rows (the page's list) ---------- */
 .p-task {
   display: flex;
   align-items: center;
@@ -411,20 +422,6 @@ body {
   min-width: 0;
 }
 
-.p-at {
-  font-size: 12.5px;
-  color: var(--ash);
-}
-
-.p-go {
-  flex: none;
-  color: var(--ash);
-}
-
-.p-task:hover .p-go {
-  color: var(--paper);
-}
-
 /* ---------- Add a task ---------- */
 .p-add {
   padding: 0 8px 0 14px;
@@ -456,15 +453,68 @@ body {
 .p-tokens {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  padding: 0 0 12px 26px;
+  padding: 0 0 12px;
+}
+
+/* What the line says so far. Grey until you say it: LivingOS picked that one. */
+.p-pill {
+  appearance: none;
+  field-sizing: content;
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+
+.p-pill:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.p-pill.auto {
+  color: var(--ash);
+}
+
+.p-pill option {
+  background: #1b1b1f;
+  color: var(--paper);
+}
+
+.p-here {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 150px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  color: var(--ash);
+}
+
+.p-here[aria-pressed='true'] {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.p-help {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
 }
 
 .p-token {
-  padding: 2px 9px;
-  border-radius: 10px;
+  padding: 5px 11px;
+  border-radius: 14px;
   background: rgba(255, 255, 255, 0.1);
-  font-size: 12px;
+  font-size: 12.5px;
+  line-height: 18px;
 }
 
 .p-added {

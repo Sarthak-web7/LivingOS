@@ -304,6 +304,17 @@ export function rangeInsight(range, days) {
   return `Best month ${parseKey(`${month}-01`).toLocaleDateString('en-GB', { month: 'long' })}, ${duration(focus)} productive`
 }
 
+const BEFORE_DAYS = 3 // tracked days before holding them against your guess
+
+// Distracted time a day over the tracked `days` ({ record }), against what you guessed in setup
+// (settings.baselineMin). Null without a guess, or before there are enough days to say.
+export function beforeLine(days, baselineMin) {
+  const tracked = days.filter((d) => trackedSeconds(d.record) > 0)
+  if (!baselineMin || tracked.length < BEFORE_DAYS) return null
+  const sum = tracked.reduce((n, d) => n + kindsWithin(d.record.segs).d, 0)
+  return `Distracted ${duration(sum / tracked.length)} a day, against the ${duration(baselineMin * 60)} you guessed before LivingOS`
+}
+
 // ---------- Calendar ----------
 
 // Productive time on a calendar, in one hue: 0 for a tracked day with none, then 1–5 for under 30m,

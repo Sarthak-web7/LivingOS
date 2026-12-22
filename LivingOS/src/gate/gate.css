@@ -72,6 +72,12 @@
   max-width: 520px;
 }
 
+/* Your own reason, and what you'd rather do: a step brighter than the lines about today. */
+.gate-goal,
+.pause-instead {
+  color: var(--paper);
+}
+
 .gate-q {
   margin: 20px 0 0;
   font-size: 40px;
@@ -154,8 +160,15 @@
   }
 }
 
-.pause-note {
+.pause-note,
+.pause-instead {
   margin: 0;
+}
+
+.pause-instead {
+  max-width: 520px;
+  font-size: 16px;
+  font-weight: 500;
 }
 
 .gate-for {

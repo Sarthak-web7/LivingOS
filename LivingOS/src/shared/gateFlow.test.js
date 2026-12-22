@@ -105,6 +105,13 @@ test('card lines: next step, deadline, next block, visits, verdicts; three at mo
   assert.deepEqual(second, ['Next: the methods paragraph', '4th visit past your limit, 42m used today', 'Last 4 breaks here: 3 not worth it'])
 })
 
+test('your goal comes first on every visit, and the other lines take turns under it', () => {
+  const task = { id: 'a', title: 'Lab 3', due: '2026-12-24' }
+  const at = (visitNo) => cardLines({ goal: 'Finish CS50, 12 days left', task, nextStep: 'the methods paragraph', tasks: [task], today: '2026-12-22', nowMin: 600, visitNo, usedMin: 42, worthLine: null })
+  assert.deepEqual(at(1), ['Your goal: Finish CS50, 12 days left', 'Next: the methods paragraph', 'Lab 3 is due Thursday'])
+  assert.deepEqual(at(2), ['Your goal: Finish CS50, 12 days left', 'Lab 3 is due Thursday', '2nd visit past your limit, 42m used today'])
+})
+
 test('next block wording: half hours, an hour or more away, and not past three hours', () => {
   const line = (start, nowMin) => cardLines({ task: null, nextStep: null, tasks: [{ id: 'b', title: 'Gym', day: '2026-12-22', start, estimate: 60 }], today: '2026-12-22', nowMin, visitNo: 1, usedMin: 0, worthLine: null })
   assert.deepEqual(line('16:30', 15 * 60), ['Your 4:30 pm block starts in 1h 30m', '1st visit past your limit, 0m used today'])

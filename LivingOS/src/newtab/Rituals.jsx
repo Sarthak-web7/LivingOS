@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { colorHex } from '../shared/colors.js'
 import { longDate } from '../shared/dates.js'
 import { estimate } from '../shared/format.js'
+import { goalText } from '../shared/goal.js'
 import { saveRitual } from '../shared/ritual.js'
 import { crossedToday, daysLeft, isUrgent, leftText, tallySlots } from '../shared/tally.js'
 import { crossDay, deadlineTasks, todayTasks, toPlace } from '../shared/tasks.js'
@@ -22,6 +23,7 @@ export function PlanNudge({ data, onPlan, onClose }) {
   const open = todayTasks(tasks, today).filter((t) => !t.done)
   const unplaced = toPlace(tasks, today)
   const deadlines = deadlineTasks(tasks).slice(0, 2)
+  const goal = goalText(data.settings, today)
 
   const footer = (
     <>
@@ -45,6 +47,7 @@ export function PlanNudge({ data, onPlan, onClose }) {
             ? 'Nothing planned for today yet. Add what you need to do, each at its time.'
             : 'Look over the day once more before it starts.'}
       </p>
+      {goal && <p className="ritual-goal">Your goal: {goal}</p>}
 
       {unplaced.length > 0 && (
         <ul className="ritual-list">

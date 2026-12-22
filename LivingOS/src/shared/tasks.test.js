@@ -43,6 +43,50 @@ test('quick add leaves impossible times and lone words in the title', () => {
   assert.equal(parseQuickAdd('p5 thing', TODAY).fields.title, 'p5 thing')
 })
 
+test('quick add reads the comma format: the task, then when, how long and the day in any order', () => {
+  const want = { title: 'Essay', start: '15:00', estimate: 45, day: '2026-12-21' }
+  for (const line of ['Essay, 3pm, 45m, tomorrow', 'Essay, 45m tomorrow 3pm', 'Essay,3pm,45m,tomorrow', 'Essay, tomorrow, 15:00, 45 min', 'Essay at 3pm for 45m tomorrow', 'Essay, 45m, tomorrow, 3 pm,']) {
+    assert.deepEqual(parseQuickAdd(line, TODAY).fields, want, line)
+  }
+})
+
+test('quick add reads a start and an end as the time and how long', () => {
+  const read = (line) => {
+    const { title, start, estimate } = parseQuickAdd(line, TODAY).fields
+    return [title, start, estimate]
+  }
+  assert.deepEqual(read('Lab, 3-4:30pm'), ['Lab', '15:00', 90])
+  assert.deepEqual(read('Lab from 3pm to 4pm'), ['Lab', '15:00', 60])
+  assert.deepEqual(read('Lunch 11-1pm'), ['Lunch', '11:00', 120])
+  assert.deepEqual(read('Lab, 15:00-16:30'), ['Lab', '15:00', 90])
+  assert.deepEqual(read('Film 10pm-12am'), ['Film', '22:00', 120])
+  assert.deepEqual(read('Lab, 3-5pm, 45m'), ['Lab', '15:00', 45]) // said twice: how long wins
+})
+
+test('quick add reads hours in words, and short weekdays after a comma', () => {
+  assert.equal(parseQuickAdd('Essay, 2 hours', TODAY).fields.estimate, 120)
+  assert.equal(parseQuickAdd('Essay, 1h30', TODAY).fields.estimate, 90)
+  assert.equal(parseQuickAdd('Essay, 1 hr 15 mins', TODAY).fields.estimate, 75)
+  assert.deepEqual(parseQuickAdd('Essay, 3pm fri', TODAY).fields, { title: 'Essay', start: '15:00', day: '2026-12-25' })
+})
+
+test('quick add leaves numbers and commas that belong to the title', () => {
+  for (const line of ['Read John 3:16', 'Read pages 3-4', 'Swim 1,500 m', 'Buy milk, eggs, bread', 'Solve 1,2,3', 'Sat nav update']) {
+    assert.deepEqual(parseQuickAdd(line, TODAY), { fields: { title: line }, tokens: [] })
+  }
+  assert.equal(parseQuickAdd('Buy milk, eggs, 3pm', TODAY).fields.title, 'Buy milk, eggs')
+  assert.equal(parseQuickAdd('Essay, 45m, draft two', TODAY).fields.title, 'Essay, draft two')
+})
+
+test('quick add reads a site only when asked to, and never a distracting one', () => {
+  const read = (line) => parseQuickAdd(line, TODAY, { gated: ['youtube.com'] }).fields
+  assert.deepEqual(read('Week 3, coursera.org, 45m'), { title: 'Week 3', sites: ['coursera.org'], estimate: 45 })
+  assert.deepEqual(read('Week 3 https://www.coursera.org/learn/ml/').sites, ['coursera.org/learn/ml'])
+  assert.deepEqual(read('Week 3, youtube.com'), { title: 'Week 3, youtube.com' })
+  assert.deepEqual(read('Fix index.js'), { title: 'Fix index.js' })
+  assert.deepEqual(parseQuickAdd('Week 3, coursera.org', TODAY).fields, { title: 'Week 3, coursera.org' })
+})
+
 test('a task saved before priorities existed reads as Normal, unscheduled, with no tally', () => {
   const old = withTaskDefaults({ id: 'x', title: 'old', day: TODAY, done: false, order: 1 })
   assert.equal(old.priority, 3)
@@ -185,4 +229,12 @@ test('a repeated locked block is locked on every day', () => {
   const all = withRepeats([lab], lab.id, ['2026-12-21', '2026-12-22'])
   assert.equal(all.length, 3)
   assert.ok(all.every((t) => t.locked === true))
+})
+
+test('"by friday" is a deadline after a comma, and part of the title anywhere else', () => {
+  const by = parseQuickAdd('Essay, 45m, by friday', '2026-12-23').fields
+  assert.deepEqual(by, { title: 'Essay', due: '2026-12-25', estimate: 45 })
+  const drop = parseQuickAdd('Drop by friday', '2026-12-23').fields
+  assert.equal(drop.title, 'Drop by')
+  assert.equal(drop.due, undefined)
 })

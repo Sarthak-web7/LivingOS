@@ -1,7 +1,8 @@
 // "I still want in": a 10-second pause that runs only while you're on this tab (hidden, it pauses,
 // never restarts), and "What for?". On YouTube a task chip opens a task pass with no fight; a break,
 // from the second of the day, first asks what you'll start with when you're back, then its length
-// and Hold to draw. "Back" stays where it was on the card.
+// and Hold to draw. "Back" stays where it was on the card. What you said you'd do instead (setup, Settings)
+// is there to read while the pause runs.
 import { useEffect, useRef, useState } from 'react'
 import { hm } from '../shared/format.js'
 import { breakLengths, breakNo, defaultLength, PAUSE_SEC, pauseClock, setNextStep, taskChoices, taskPassMinutes, triesBackAt, triesUsed } from '../shared/gateFlow.js'
@@ -48,6 +49,7 @@ export function Pause({ domain, youtube, data, task, nowMin, initialBreak, onDra
         <TaskRing task={task} value={elapsed / PAUSE_SEC} color="var(--daylight)" label={done ? 'Pause done' : 'Pausing'} />
       </div>
       <div className="gate-slot">
+        {settings.instead.trim() && <p className="pause-instead">Instead: {settings.instead.trim()}</p>}
         {note && <p className="small muted pause-note">Runs while you're here.</p>}
         {youtube && (
           <>

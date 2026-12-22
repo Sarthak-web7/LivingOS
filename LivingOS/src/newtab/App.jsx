@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { send } from '../shared/store.js'
 import { useData, useRoute } from '../ui/hooks.js'
+import { Tips } from '../ui/Tips.jsx'
 import { Home } from './Home.jsx'
 import { Planner } from './Planner.jsx'
 import { Setup } from './Setup.jsx'
@@ -16,7 +17,15 @@ export function App() {
   }, [])
 
   if (!data) return null
+  return (
+    <>
+      <Page data={data} route={route} />
+      <Tips />
+    </>
+  )
+}
 
+function Page({ data, route }) {
   if (!data.settings.setupDone || route === '/setup') return <Setup data={data} />
   if (route === '/plan') return <Planner data={data} />
   if (route === '/time') return <Time data={data} />

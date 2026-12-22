@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { duration } from '../shared/format.js'
 import { breakNo, cardLines, nextStepFor } from '../shared/gateFlow.js'
+import { goalText } from '../shared/goal.js'
 import { send } from '../shared/store.js'
 import { worthLine } from '../shared/worth.js'
 import { backLabel, Frame, placeOf, TaskRing, useBack } from './parts.jsx'
@@ -19,7 +20,9 @@ export function Card({ domain, data, task, nowMin, usedMin, used, onIn }) {
     send('gate:log', { field: 'visits' })
   }, [])
 
+  const goal = goalText(settings, today)
   const lines = cardLines({
+    goal,
     task,
     nextStep: nextStepFor(nextSteps, today, task?.id),
     tasks,
@@ -42,8 +45,10 @@ export function Card({ domain, data, task, nowMin, usedMin, used, onIn }) {
       <h1 className="gate-q num">{settings.budgetMin ? `Your ${duration(settings.budgetMin * 60)} is up.` : 'No scrolling today.'}</h1>
       <p className="gate-sub">A break takes a boss fight now.</p>
       <ul className="gate-slot gate-lines">
-        {lines.map((line) => (
-          <li key={line}>{line}</li>
+        {lines.map((line, i) => (
+          <li key={line} className={goal && i === 0 ? 'gate-goal' : undefined}>
+            {line}
+          </li>
         ))}
       </ul>
       <div className="gate-actions">

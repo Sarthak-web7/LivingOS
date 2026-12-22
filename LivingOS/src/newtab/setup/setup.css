@@ -1,0 +1,1062 @@
+/* Setup: the questions in a panel on the left, and a browser window on the right that fills in with the
+   answers. The window never moves; only what's on it changes. */
+.su {
+  display: grid;
+  grid-template-columns: minmax(480px, 560px) minmax(0, 1fr);
+  height: 100vh;
+  min-height: 600px;
+}
+
+/* ---------- The questions ---------- */
+.su-pane {
+  margin: 16px 0 16px 16px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  background: var(--graphite);
+}
+
+/* On a photo, the panel is the new tab's glass, a little deeper: there's more to read on it. */
+.su.walled .su-pane {
+  --ash: #bebec7;
+  --graphite: rgba(255, 255, 255, 0.07);
+  --line: rgba(255, 255, 255, 0.14);
+  background: rgba(16, 16, 20, max(var(--glass-tint, 0.6), 0.66));
+  backdrop-filter: blur(var(--glass-frost, 24px)) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 16px 48px rgba(0, 0, 0, 0.28);
+}
+
+.su-head {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 20px;
+  margin: 28px 40px 0;
+}
+
+.su-progress {
+  flex: 1;
+  gap: 4px;
+}
+
+.su-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(28px, 8vh, 84px) 40px 24px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  animation: su-in 200ms ease-out;
+}
+
+@keyframes su-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.su-foot {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 16px 40px 32px;
+}
+
+.su-kbd {
+  margin-left: 4px;
+  box-shadow: inset 0 0 0 1px rgba(11, 11, 12, 0.2);
+  color: rgba(11, 11, 12, 0.6);
+}
+
+.pill:disabled .su-kbd {
+  display: none;
+}
+
+.su-hold {
+  width: 220px;
+}
+
+.su-later {
+  margin-left: auto;
+}
+
+.su-title {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.18;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.su-title:focus {
+  outline: none; /* it takes the focus only so Enter and screen readers start here */
+}
+
+.su-sub {
+  margin: 12px 0 0;
+  max-width: 46ch;
+  color: var(--ash);
+  text-wrap: pretty;
+}
+
+.su-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.su-sub + .su-field {
+  margin-top: 32px;
+}
+
+.su-input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font-size: 16px;
+}
+
+.su-chips {
+  gap: 6px;
+}
+
+.su-chips .chip,
+.su .su-goal-chip {
+  height: 32px;
+}
+
+.su-note {
+  margin: 12px 0 0;
+  font-size: 13px;
+  color: var(--amber);
+}
+
+.su-note.rose-c {
+  color: var(--rose);
+}
+
+.su-date {
+  margin-top: 20px;
+  transition: opacity var(--fast) var(--ease);
+}
+
+.su-date.off {
+  opacity: 0.4;
+}
+
+/* Photos */
+.su-looks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 32px;
+}
+
+.su-look {
+  aspect-ratio: 16 / 10;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--line);
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.su-look img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.su-look:hover {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.4);
+}
+
+.su-look[aria-pressed='true'] {
+  color: var(--paper);
+  box-shadow: 0 0 0 2px var(--paper);
+}
+
+/* Sites */
+.su-sites {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 32px;
+}
+
+.su-site {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+  align-content: center;
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 6px;
+  min-height: 68px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  box-shadow: inset 0 0 0 1px var(--line);
+  text-align: left;
+  color: var(--ash);
+  transition: color var(--fast) var(--ease), box-shadow var(--fast) var(--ease);
+}
+
+.su-site:hover {
+  color: var(--paper);
+}
+
+.su-site[aria-pressed='true'] {
+  color: var(--paper);
+  box-shadow: inset 0 0 0 1.5px var(--paper);
+}
+
+.su-site-name {
+  overflow: hidden;
+  padding-right: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.su-site-note {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--ash);
+}
+
+.su-site-check {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.su-add {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.su-sub + .su-add {
+  margin-top: 32px;
+}
+
+.su-add .field {
+  flex: 1;
+  min-width: 0;
+}
+
+.su-add .pill {
+  height: 40px;
+  padding: 0 18px;
+}
+
+.su-add .su-input + .pill {
+  height: 46px;
+}
+
+.su-add .pill:disabled {
+  background: transparent;
+  color: var(--ash);
+  opacity: 0.6;
+}
+
+/* The limit */
+.su .stepper.big {
+  gap: 8px;
+}
+
+.su .stepper.big .stepper-value {
+  min-width: 170px;
+  font-size: 56px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.su .stepper.big .stepper-unit {
+  font-size: 16px;
+  letter-spacing: 0;
+}
+
+.su-back {
+  min-height: 24px;
+  margin: 20px 0 0;
+  font-size: 17px;
+  color: var(--ash);
+}
+
+.su-back b {
+  font-weight: 600;
+  color: var(--daylight);
+}
+
+/* Past the limit */
+.su-odds {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 4px;
+}
+
+.su-odds ul {
+  display: flex;
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.su-odds li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.su-odds li.none {
+  opacity: 0.4;
+}
+
+.su-odds .num {
+  color: var(--paper);
+}
+
+.su-shape {
+  display: block;
+  box-shadow: inset 0 0 0 1.5px var(--ash);
+}
+
+.su-shape.easy {
+  width: 13px;
+  height: 13px;
+  border-radius: 2px;
+}
+
+.su-shape.medium {
+  width: 8px;
+  height: 18px;
+  border-radius: 2px;
+}
+
+.su-shape.hard {
+  width: 11px;
+  height: 11px;
+  margin: 0 2px;
+  border-radius: 1.5px;
+  transform: rotate(45deg);
+}
+
+.su-try {
+  flex: none;
+  height: 32px;
+  color: var(--paper);
+}
+
+/* The day */
+.su-times {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.su-group {
+  width: 100%;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.su-legend + .su-group,
+.su-cal {
+  margin-top: 28px;
+}
+
+/* Today */
+.su-reads {
+  margin: 10px 2px 0;
+  font-size: 14px;
+  color: var(--daylight);
+}
+
+.su-goal-chip {
+  max-width: 100%;
+  margin-top: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.su-where {
+  margin-top: 18px;
+}
+
+.su-tasks {
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.su-tasks li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 42px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+
+.su-task-at {
+  min-width: 40px;
+  color: var(--ash);
+}
+
+.su-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.su-task-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.su-on {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--daylight);
+}
+
+/* The overlay's three states */
+.su-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+  transition: opacity var(--fast) var(--ease);
+}
+
+.su-legend.off {
+  opacity: 0.4;
+}
+
+.su-legend li {
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  font-size: 14px;
+}
+
+/* Everything on one page */
+.su-recap {
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.su-recap li {
+  border-bottom: 1px solid var(--line);
+}
+
+.su-recap button {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  text-align: left;
+  font-size: 14px;
+}
+
+.su-recap-label,
+.su-recap svg {
+  color: var(--ash);
+}
+
+.su-recap button:hover svg {
+  color: var(--paper);
+}
+
+.su-recap-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.su-privacy {
+  margin-top: 20px;
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.su-privacy summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.su-privacy summary:hover {
+  color: var(--paper);
+}
+
+.su-privacy ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding-left: 18px;
+}
+
+/* ---------- The window ---------- */
+.su-stage {
+  min-width: 0;
+  display: grid;
+  place-items: center;
+  padding: 40px 48px;
+}
+
+.su-win {
+  width: 100%;
+  max-width: min(1080px, calc((100vh - 80px) * 1.42));
+  aspect-ratio: 1.42;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--ink);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 32px 80px rgba(0, 0, 0, 0.5);
+}
+
+.su-chrome {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 40px;
+  padding: 0 14px;
+  background: #202024;
+  color: #8a8a93;
+}
+
+.su-url {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 13px;
+  background: #131316;
+  font-size: 12px;
+  color: #c9c9d0;
+}
+
+.su-screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  animation: su-in 240ms ease-out;
+}
+
+/* The new tab, on the same photo as the page. */
+.su-tab {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.su.walled .su-tab {
+  background:
+    linear-gradient(rgba(0, 0, 0, var(--wall-dim, 0.3)), rgba(0, 0, 0, var(--wall-dim, 0.3))),
+    var(--wall-image) center / cover no-repeat;
+}
+
+.su-tab .shell.ntp {
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 24px 44px 0;
+  transform-origin: 0 0;
+}
+
+.su-tab .ntp-grid {
+  column-gap: 40px;
+}
+
+.su-search-text {
+  font-size: 17px;
+  color: var(--ash);
+}
+
+/* While you're typing your name, that's what to look at. */
+.su-named ~ .ntp-grid {
+  opacity: 0.35;
+}
+
+/* The gate */
+.su-gate {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 32px;
+  text-align: center;
+  background: radial-gradient(38% 44% at 50% 36%, rgba(157, 189, 255, 0.1), transparent 70%);
+}
+
+.su-gate p {
+  margin: 0;
+}
+
+.su-gate-task {
+  max-width: 116px;
+  font-size: 16px;
+  line-height: 1.25;
+  font-weight: 600;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.su-gate .su-gate-q {
+  margin-top: 16px;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.su-gate .su-gate-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-height: 48px;
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--ash);
+}
+
+.su-bright {
+  color: var(--paper);
+  font-weight: 500;
+}
+
+.su-ghost {
+  opacity: 0.7;
+  font-style: italic;
+}
+
+.su-gate-back {
+  max-width: 300px;
+  margin-top: 18px;
+  padding: 11px 28px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.su-gate-in {
+  margin-top: 12px;
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.su-breathe {
+  animation: su-breathe 10s ease-in-out infinite;
+}
+
+@keyframes su-breathe {
+  0%,
+  100% {
+    transform: scale(0.95);
+  }
+  40% {
+    transform: scale(1);
+  }
+}
+
+/* A page made of shapes */
+.su-page {
+  position: relative;
+  height: 100%;
+  padding: 24px 28px;
+  background: #0f0f11;
+}
+
+.su-page.video {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  align-content: start;
+  gap: 22px 16px;
+}
+
+.su-vid span {
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  background: #1f1f23;
+}
+
+.su-page i {
+  display: block;
+  height: 8px;
+  width: 82%;
+  margin-top: 10px;
+  border-radius: 4px;
+  background: #1f1f23;
+}
+
+.su-vid i + i {
+  width: 48%;
+  margin-top: 7px;
+}
+
+.su-page.doc {
+  padding: 48px 20%;
+}
+
+.su-page.doc i {
+  width: 100%;
+  height: 9px;
+  margin-top: 16px;
+}
+
+.su-page.doc i:first-child {
+  width: 46%;
+  height: 18px;
+  margin: 0 0 30px;
+}
+
+.su-page.doc i:nth-child(4n) {
+  width: 64%;
+  margin-bottom: 32px;
+}
+
+.su-corner {
+  position: absolute;
+  right: 18px;
+  bottom: 18px;
+}
+
+/* The day */
+.su-day {
+  height: 100%;
+  margin: 0;
+  padding: 0 0 0 16%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  list-style: none;
+}
+
+.su-day li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 52px 12px minmax(0, 1fr);
+  align-items: start;
+  gap: 18px;
+  padding-bottom: 26px;
+}
+
+.su-day li:last-child {
+  padding-bottom: 0;
+}
+
+/* The line of the day runs dot to dot; it stops at the last. */
+.su-day li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 14px;
+  bottom: -6px;
+  left: 75px;
+  width: 1px;
+  background: var(--line);
+}
+
+.su-day-at {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ash);
+}
+
+.su-day-dot {
+  position: relative;
+  width: 11px;
+  height: 11px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+/* Not at a set time: it depends on your blocks. */
+.su-day li.loose .su-day-dot {
+  background: var(--ink);
+  box-shadow: inset 0 0 0 1.5px var(--daylight);
+}
+
+.su-day-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.su-day-text b {
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--paper);
+}
+
+/* Pinning */
+.su-tools {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.su-lit {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  color: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--daylight);
+}
+
+.su-menu {
+  position: absolute;
+  top: 34px;
+  right: -4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 210px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #2a2a2f;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  font-size: 13px;
+  color: var(--paper);
+}
+
+.su-menu .su-lit {
+  margin-left: auto;
+}
+
+/* ---------- The overlay, as island-css.js draws it ---------- */
+.su-ov {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 22px;
+  height: 38px;
+  padding: 0 15px 0 8px;
+  border-radius: 19px;
+  background: linear-gradient(to bottom, rgba(255, 255, 255, 0.07), transparent 60%), rgba(18, 18, 22, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 10px 30px rgba(0, 0, 0, 0.24);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.su-legend .su-ov {
+  justify-self: start;
+}
+
+.su-ov-ring {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+}
+
+.su-ov-ring::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--c) var(--p), rgba(255, 255, 255, 0.16) 0);
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+}
+
+.su-ov-ring::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.su-ov-ring.off::after {
+  background: none;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.45);
+}
+
+.su-ov.card {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  width: 250px;
+  height: auto;
+  padding: 16px;
+  border-radius: 26px;
+}
+
+.su-ov-lab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #b9b9c1;
+}
+
+.su-ov-lab .su-ov-ring {
+  width: 18px;
+  height: 18px;
+}
+
+.su-ov-lab .su-ov-ring::after {
+  width: 5px;
+  height: 5px;
+}
+
+.su-ov-big {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 30px;
+  letter-spacing: -0.02em;
+}
+
+.su-ov-of {
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: #b9b9c1;
+}
+
+/* ---------- The practice fight ---------- */
+.su-fight {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+}
+
+.su-fight .boss-canvas {
+  display: block;
+  outline: none;
+  cursor: crosshair;
+}
+
+.su-leave {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+}
+
+.su-verdict {
+  text-align: center;
+}
+
+.su-verdict h2 {
+  margin: 0 0 10px;
+  font-size: 44px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.su-verdict p {
+  margin: 0;
+}
+
+.su-verdict-acts {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+/* Too narrow for both: the questions alone. */
+@media (max-width: 1080px) {
+  .su {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .su-stage {
+    display: none;
+  }
+
+  .su-pane {
+    width: calc(100% - 32px);
+    max-width: 600px;
+    margin: 16px auto;
+  }
+}
+
+@media (max-width: 560px) {
+  .su-head,
+  .su-foot {
+    margin-inline: 24px;
+    padding-inline: 0;
+  }
+
+  .su-body {
+    padding-inline: 24px;
+  }
+
+  .su-sites {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

@@ -20,6 +20,14 @@ test('turning reminders off is not a loosening', () => {
   assert.equal(splitChange(base, off).now.driftMin, 0)
 })
 
+test('what setup learned about you applies at once: none of it loosens a rule', () => {
+  const next = { ...base, goal: 'Finish CS50', goalDue: '2027-01-10', instead: 'Drink some water', baselineMin: 180 }
+  const { now, loosened } = splitChange(base, next)
+  assert.deepEqual(loosened, [])
+  assert.deepEqual([now.goal, now.goalDue, now.instead, now.baselineMin], ['Finish CS50', '2027-01-10', 'Drink some water', 180])
+  assert.deepEqual([DEFAULT_SETTINGS.goal, DEFAULT_SETTINGS.goalDue, DEFAULT_SETTINGS.instead, DEFAULT_SETTINGS.baselineMin], ['', null, '', null])
+})
+
 test('nothing waiting: no line', () => {
   assert.equal(fromTomorrowText(base, null), '')
 })

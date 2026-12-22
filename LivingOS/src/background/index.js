@@ -107,6 +107,9 @@ const handlers = {
     await counter.tick()
     return r
   },
+  // The popup: whether × hid the island in its tab, and Show to bring it back.
+  'overlay:hidden': (msg) => counter.overlayHidden(msg),
+  'overlay:show': (msg) => counter.showOverlay(msg),
   // From the dashboard's notifications list: the same presses as the island's (note, drift, review), and seen.
   'notice:act': (msg) => counter.notice(msg),
   'timer:start': ({ taskId }) => counter.timer('start', taskId),

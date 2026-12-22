@@ -3,6 +3,7 @@
 import { addDays, dayKey } from './dates.js'
 
 export const BOSS_LEVELS = ['standard', 'hard', 'brutal']
+export const GOAL_MAX = 60 // characters of the goal and of what to do instead: one line on the gate
 
 export const DEFAULT_SETTINGS = {
   setupDone: false,
@@ -21,6 +22,10 @@ export const DEFAULT_SETTINGS = {
   remindReview: true, // the evening review, 30 min before the day ends
   remindNotices: true, // limit warnings, and deadline notices in the list
   systemNotify: true, // Windows notifications when Chrome isn't in front
+  goal: '', // the one thing you're working toward: first line on the gate, and in the morning plan (goal.js)
+  goalDue: null, // its date, a day key
+  instead: '', // "Instead of scrolling, I'll…": shown on the gate's pause
+  baselineMin: null, // your guess, from setup, of a day on the listed sites before LivingOS: the Time page compares
 }
 
 const PASS_OPTIONS = [5, 10, 15, 20, 30, 45, 60]

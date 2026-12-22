@@ -1,8 +1,8 @@
-// The popup's view: which task the card shows and how, and what the page you're on counts as.
+// The popup's view: the next tasks it reminds you of, and what the page you're on counts as.
 // Run with: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { nowCard, pageRow, withoutSite, withSite } from './popup.js'
+import { pageRow, reminders, withoutSite, withSite } from './popup.js'
 import { DEFAULT_SETTINGS } from './settings.js'
 import { emptyDay } from './store.js'
 import { newTask } from './tasks.js'
@@ -16,36 +16,46 @@ const state = (f = {}) => ({
 })
 const timer = (taskId, running = true) => ({ taskId, startedAt: NOW - 60_000, accMs: 0, runningSince: running ? NOW - 60_000 : null, lastSeen: NOW })
 
-test('nothing open today: no card', () => {
-  assert.equal(nowCard(state()), null)
+const ids = (r) => r.rows.map((x) => x.task.id)
+
+test('the next three of today: the one on now, then what is coming, with when', () => {
+  const tasks = [task('gym', { start: '18:00' }), task('essay'), task('lab', { start: '11:05' }), task('read', { start: '20:00' }), task('later', { start: '09:00', day: '2026-12-24' })]
+  const r = reminders(state({ tasks }))
+  assert.deepEqual(ids(r), ['essay', 'lab', 'gym'])
+  assert.deepEqual(r.rows.map((x) => x.when), ['30m left', 'in 1h 05m', 'in 8h'])
+  assert.deepEqual(r.rows.map((x) => x.at), ['09:30 – 10:30', '11:05 – 12:05', '18:00 – 19:00'])
+  assert.deepEqual([r.more, r.missed, r.planned], [1, 0, true])
 })
 
-test('the card follows the timer, then the page, then the block on now', () => {
-  const tasks = [task('essay'), task('lab', { start: '15:00', sites: ['coursera.org'] })]
-  const url = 'https://www.coursera.org/learn'
-  assert.deepEqual([nowCard(state({ tasks })).task.id, nowCard(state({ tasks })).mode], ['essay', 'now'])
-  assert.deepEqual([nowCard(state({ tasks, url })).task.id, nowCard(state({ tasks, url })).mode], ['lab', 'counting'])
-  const timed = nowCard(state({ tasks, url, timer: timer('essay') }))
-  assert.deepEqual([timed.task.id, timed.mode, timed.seconds], ['essay', 'timer', 60])
-  assert.equal(nowCard(state({ tasks, timer: timer('essay', false) })).mode, 'timer-paused')
+test('a block that is over is counted as missed, not reminded; a done one is neither', () => {
+  const r = reminders(state({ tasks: [task('early', { start: '08:00' }), task('done', { done: true, doneAt: NOW }), task('gym', { start: '18:00' })] }))
+  assert.deepEqual([ids(r), r.missed, r.more], [['gym'], 1, 0])
+})
+
+test('nothing planned and all done are told apart', () => {
+  assert.deepEqual(reminders(state()), { rows: [], more: 0, missed: 0, planned: false })
+  assert.equal(reminders(state({ tasks: [task('a', { done: true, doneAt: NOW })] })).planned, true)
+})
+
+test('the task on the timer comes first, even one that was missed, with its time today', () => {
+  const tasks = [task('early', { start: '08:00' }), task('essay')]
+  const r = reminders(state({ tasks, timer: timer('early') }))
+  assert.deepEqual([ids(r), r.missed], [['early', 'essay'], 0])
+  assert.deepEqual(r.rows.map((x) => [x.timer, x.seconds]), [['on', 60], [null, 0]])
+  assert.equal(reminders(state({ tasks, timer: timer('early', false) })).rows[0].timer, 'paused')
+})
+
+test("an online task opens its site, except when you're on it or the site is distracting", () => {
+  const url = (sites, page) => reminders(state({ tasks: [task('lab', { sites })], ...(page ? { url: page } : {}) })).rows[0].openUrl
+  assert.equal(url(['coursera.org/learn']), 'https://coursera.org/learn')
+  assert.equal(url(['coursera.org/learn'], 'https://coursera.org/learn/ml'), null)
+  assert.equal(url(['youtube.com']), null)
+  assert.equal(url([]), null)
 })
 
 test('counting paused on the page shows as paused', () => {
   const s = state({ tasks: [task('lab', { sites: ['coursera.org'] })], url: 'https://coursera.org/', track: { pins: {}, active: null, hop: null, paused: { at: NOW, quiet: false } } })
-  assert.equal(nowCard(s).mode, 'paused')
   assert.equal(pageRow(s).paused, true)
-})
-
-test('a block later today is next, one already over is missed', () => {
-  assert.equal(nowCard(state({ tasks: [task('gym', { start: '18:00' })] })).mode, 'next')
-  assert.equal(nowCard(state({ tasks: [task('gym', { start: '08:00' })] })).mode, 'missed')
-})
-
-test("an online task opens its site, except when you're on it or the site is distracting", () => {
-  const lab = task('lab', { sites: ['coursera.org/learn'] })
-  assert.equal(nowCard(state({ tasks: [lab] })).openUrl, 'https://coursera.org/learn')
-  assert.equal(nowCard(state({ tasks: [lab], url: 'https://coursera.org/learn/ml' })).openUrl, null)
-  assert.equal(nowCard(state({ tasks: [task('v', { sites: ['youtube.com'] })] })).openUrl, null)
 })
 
 test('a page nothing claims can be counted for a task; a Chrome page has no row', () => {

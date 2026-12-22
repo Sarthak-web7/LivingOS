@@ -294,11 +294,6 @@
   gap: 8px;
 }
 
-.chips.center {
-  justify-content: center;
-  margin-top: 12px;
-}
-
 .stepper {
   display: inline-flex;
   align-items: center;
@@ -364,183 +359,11 @@
 
 .site-add .field {
   flex: 1;
+  min-width: 0;
 }
 
 .site-add .pill {
   height: 40px;
-}
-
-/* ---------- Ritual frame (setup) ---------- */
-.ritual {
-  min-height: 100vh;
-  max-width: 720px;
-  margin: 0 auto;
-  padding: 32px 48px 48px;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-}
-
-.ritual-back {
-  position: absolute;
-  top: 52px;
-  left: 48px;
-}
-
-.ritual-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 16px;
-  padding: 64px 0 32px;
-}
-
-.ritual-title {
-  margin: 0;
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.ritual-sub {
-  margin: 0 0 16px;
-  max-width: 520px;
-  color: var(--ash);
-}
-
-.ritual-foot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 16px;
-}
-
-.pill-kbd {
-  margin-left: 4px;
-  box-shadow: inset 0 0 0 1px rgba(11, 11, 12, 0.2);
-  color: rgba(11, 11, 12, 0.55);
-}
-
-.pill:disabled .pill-kbd {
-  display: none;
-}
-
-.ritual-times {
-  display: flex;
-  gap: 24px;
-}
-
-.ritual-times label {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: center;
-}
-
-.ritual-budget {
-  margin-top: 32px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.site-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  width: 100%;
-  max-width: 560px;
-}
-
-.site-tile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  padding: 18px 8px 14px;
-  border-radius: var(--r-card);
-  background: var(--graphite);
-  box-shadow: inset 0 0 0 1px transparent;
-  font-size: 13px;
-  color: var(--ash);
-  transition: box-shadow var(--fast) var(--ease), color var(--fast) var(--ease);
-}
-
-.site-tile:hover {
-  color: var(--paper);
-}
-
-.site-tile.on {
-  color: var(--paper);
-  box-shadow: inset 0 0 0 1px var(--paper);
-}
-
-.site-tile-check {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-}
-
-.ritual-body .site-add {
-  width: 100%;
-  max-width: 560px;
-  margin-top: 8px;
-}
-
-.pin-demo {
-  position: relative;
-  width: 320px;
-  height: 120px;
-  margin: 8px 0;
-}
-
-.pin-bar {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 40px;
-  border-radius: var(--r-row);
-  background: var(--graphite);
-}
-
-.pin-icon {
-  position: absolute;
-  top: 8px;
-  right: 12px;
-  width: 24px;
-  height: 24px;
-  display: grid;
-  place-items: center;
-  border-radius: 6px;
-  color: var(--paper);
-  box-shadow: 0 0 0 1px var(--daylight);
-}
-
-.pin-menu {
-  position: absolute;
-  top: 48px;
-  right: 0;
-  width: 220px;
-  padding: 8px;
-  border-radius: var(--r-row);
-  background: var(--graphite);
-  box-shadow: inset 0 0 0 1px var(--line);
-}
-
-.pin-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 13px;
-  text-align: left;
-}
-
-.pin-item svg {
-  margin-left: auto;
 }
 
 /* ---------- Narrow windows ---------- */
@@ -548,6 +371,4 @@
   .shell { padding: 24px; }
   .home-grid,
   .time-lists { grid-template-columns: 1fr; gap: 48px; padding-top: 48px; }
-  .site-grid { grid-template-columns: repeat(2, 1fr); }
-  .ritual { padding: 24px; }
 }

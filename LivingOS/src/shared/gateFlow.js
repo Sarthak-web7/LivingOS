@@ -172,10 +172,13 @@ function nextBlockLine(task, tasks, today, nowMin) {
   return `Your ${clock(start)} block starts in ${away < 60 ? `${away} min` : duration(away * 60)}`
 }
 
-// The card's lines under the task, at most three. Candidates in order: the next step you typed, the
-// deadline, the next block, your visits past the limit, your verdicts. With more than three, a window
-// of three moves along them from visit to visit, so the same three don't always show.
-export function cardLines({ task, nextStep, tasks, today, nowMin, visitNo, usedMin, worthLine }) {
+// The card's lines under the task, at most three. Your goal (goal.js goalText) is always the first when
+// there is one. The rest, in order: the next step you typed, the deadline, the next block, your visits
+// past the limit, your verdicts. With more than fit, a window moves along them from visit to visit, so
+// the same ones don't always show.
+export function cardLines({ goal = '', task, nextStep, tasks, today, nowMin, visitNo, usedMin, worthLine }) {
+  const lead = goal ? [`Your goal: ${goal}`] : []
+  const room = MAX_LINES - lead.length
   const all = [
     nextStep ? `Next: ${nextStep}` : null,
     deadlineLine(task, today),
@@ -183,10 +186,10 @@ export function cardLines({ task, nextStep, tasks, today, nowMin, visitNo, usedM
     `${ordinal(visitNo)} visit past your limit, ${duration(usedMin * 60)} used today`,
     worthLine,
   ].filter(Boolean)
-  if (all.length <= MAX_LINES) return all
+  if (all.length <= room) return [...lead, ...all]
   const from = (visitNo - 1) % all.length
-  const picked = new Set(Array.from({ length: MAX_LINES }, (_, i) => (from + i) % all.length))
-  return all.filter((_, i) => picked.has(i))
+  const picked = new Set(Array.from({ length: room }, (_, i) => (from + i) % all.length))
+  return [...lead, ...all.filter((_, i) => picked.has(i))]
 }
 
 // Next steps typed at the gate, for today only. `store` = { day, byTask: { taskId: text } }.

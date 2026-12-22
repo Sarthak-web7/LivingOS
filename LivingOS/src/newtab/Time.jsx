@@ -8,6 +8,7 @@ import { hostMatches, matchDomain, siteName } from '../shared/sites.js'
 import { dayStoreKey, liveDay, normalizeDay } from '../shared/store.js'
 import { siteDomain } from '../shared/tasksites.js'
 import {
+  beforeLine,
   blockSpread,
   dayHours,
   dayInsight,
@@ -197,7 +198,8 @@ function buildView({ range, anchor, map }, data, live, now) {
     range === 'day'
       ? dayInsight({ key: anchor, focus: s.focus, usual: usualFocus(map, anchor, holdsToday ? secOfDay(now) : 86400), live: holdsToday, planned: s.plan.planned })
       : rangeInsight(range, days.map((d) => ({ key: d.key, focus: focusOf(d.record) })))
-  return { range, anchor, keys, past, days, s, insight, recordOf, holdsToday, budgetSec }
+  const before = range === 'day' ? null : beforeLine(days, settings.baselineMin)
+  return { range, anchor, keys, past, days, s, insight: [insight, before].filter(Boolean).join('. '), recordOf, holdsToday, budgetSec }
 }
 
 // ---------- The four tiles ----------

@@ -1,0 +1,25 @@
+/* A tooltip (Tips.jsx): solid, so it reads over glass, a photo or a dialog. */
+.tip {
+  position: fixed;
+  inset: auto;
+  width: max-content;
+  max-width: min(260px, calc(100vw - 12px));
+  margin: 0;
+  padding: 7px 11px;
+  border: 0;
+  border-radius: 10px;
+  background: #2a2a30;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.09),
+    0 8px 24px rgba(0, 0, 0, 0.45);
+  color: var(--paper);
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-wrap: pretty;
+  pointer-events: none;
+  animation: tip-in 120ms var(--ease);
+}
+
+@keyframes tip-in {
+  from { opacity: 0; }
+}

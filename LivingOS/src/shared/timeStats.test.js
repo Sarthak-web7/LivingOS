@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { emptyDay } from './store.js'
 import {
+  beforeLine,
   bestDay,
   blockSpread,
   dayHours,
@@ -222,4 +223,12 @@ test('weekday averages count only tracked days', () => {
   assert.deepEqual([avg[0].n, avg[0].avg], [2, 2 * H])
   assert.deepEqual([avg[1].n, avg[1].avg], [1, 0])
   assert.equal(avg[6].n, 0)
+})
+
+test('distraction a day against what you guessed before LivingOS, from 3 tracked days', () => {
+  const day = (sec) => ({ key: 'k', record: rec([[0, H, 'f'], [H, H + sec, 'd']]) })
+  const none = { key: 'k', record: null }
+  assert.equal(beforeLine([day(40 * M), day(50 * M), none, day(30 * M)], 180), 'Distracted 40m a day, against the 3h you guessed before LivingOS')
+  assert.equal(beforeLine([day(40 * M), day(50 * M)], 180), null)
+  assert.equal(beforeLine([day(40 * M), day(50 * M), day(30 * M)], null), null)
 })

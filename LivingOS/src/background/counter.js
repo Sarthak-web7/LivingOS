@@ -247,6 +247,23 @@ async function answerDone(s, { id, choice }) {
   return { timer: s.timer?.taskId === open.taskId ? null : s.timer }
 }
 
+async function undismiss(s, tabId) {
+  const { [tabId]: _undone, ...rest } = s.dismissed
+  await chrome.storage.session.set({ dismissed: rest })
+  return {}
+}
+
+// For the popup: whether × hid the island in `tabId`. Not when it's off in Settings, or on a page that can't have one.
+export async function overlayHidden({ tabId, url }) {
+  const { s, day } = await tick()
+  return { hidden: Boolean(s.ctx.island && hostOf(url)) && !viewFor(s, day, tabId, url) }
+}
+
+// The popup's Show: the island comes back in a tab where × hid it.
+export function showOverlay({ tabId }) {
+  return apply((s) => undismiss(s, tabId))
+}
+
 // A press on the island: pause, resume, start (a timer, for the task picked from the quiet island's
 // list), stop, dismiss (×) and undismiss (its Undo), pin (Switch), answer, spot (dragged). The only
 // way to mark done here is answering "Done with it?"; otherwise that's the schedule's tick.
@@ -268,11 +285,7 @@ export function act(msg, sender) {
       await chrome.storage.session.set({ dismissed: { ...s.dismissed, [tabId]: s.ctx.now } })
       return {}
     }
-    if (action === 'undismiss' && tabId != null) {
-      const { [tabId]: _undone, ...rest } = s.dismissed
-      await chrome.storage.session.set({ dismissed: rest })
-      return {}
-    }
+    if (action === 'undismiss' && tabId != null) return undismiss(s, tabId)
     if (action === 'spot' && host && ['br', 'bl', 'tr', 'tl'].includes(msg.spot)) {
       await chrome.storage.local.set({ islandSpots: { ...s.spots, [host]: msg.spot } })
       return {}

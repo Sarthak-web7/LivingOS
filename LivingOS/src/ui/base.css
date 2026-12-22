@@ -348,7 +348,7 @@ a {
   cursor: default;
 }
 
-/* ---------- Ritual frame (setup, check-in) ---------- */
+/* ---------- Progress through setup ---------- */
 .progress {
   display: grid;
   grid-auto-flow: column;
