@@ -919,7 +919,7 @@
   flex: none;
 }
 
-/* Tasks without a time, like a calendar's all-day row. */
+/* Google Calendar's all-day events, like a calendar's all-day row: every task has a time. */
 .anytime {
   display: flex;
   align-items: flex-start;
@@ -961,30 +961,6 @@
   font-size: 13px;
 }
 
-/* With a colour, a chip is filled like a block on the schedule (see events.css). */
-.any.has-color {
-  background: linear-gradient(
-    to bottom,
-    oklch(from var(--c) calc(l * 0.5) calc(c * 0.72) h),
-    oklch(from var(--c) calc(l * 0.42) calc(c * 0.72) h)
-  );
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.13),
-    inset 0 0 0 1px oklch(from var(--c) l c h / 0.2),
-    0 2px 8px rgba(0, 0, 0, 0.18);
-  color: #f2f2f2;
-}
-
-@supports not (color: oklch(from red l c h)) {
-  .any.has-color {
-    background: color-mix(in srgb, var(--c) 30%, #141418);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.13),
-      inset 0 0 0 1px color-mix(in srgb, var(--c) 20%, transparent),
-      0 2px 8px rgba(0, 0, 0, 0.18);
-  }
-}
-
 .any-title {
   display: flex;
   align-items: center;
@@ -1000,11 +976,7 @@
   white-space: nowrap;
 }
 
-.any.done {
-  opacity: 0.5;
-}
-
-/* An all-day event from Google Calendar that isn't yours to tick. */
+/* An all-day event from Google Calendar: hatched, like busy time. */
 .any.busy {
   padding-left: 12px;
   background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.045) 0 5px, transparent 5px 10px), rgba(17, 17, 20, 0.6);
@@ -1012,25 +984,7 @@
   color: color-mix(in srgb, var(--paper) 78%, transparent);
 }
 
-.any.done .any-title > span {
-  text-decoration: line-through;
-}
-
-.any-more {
-  height: 30px;
-  padding: 0 10px;
-  border-radius: 8px;
-  font-size: 13px;
-  color: var(--ash);
-}
-
-.any-more:hover {
-  color: var(--paper);
-  background: var(--graphite);
-}
-
-/* The round tick that marks a task done, on the all-day row and on blocks. */
-.any-check,
+/* The round tick that marks a task done, on its block. */
 .evt-check {
   flex: none;
   display: grid;
@@ -1043,12 +997,10 @@
   transition: box-shadow var(--fast) var(--ease), background var(--fast) var(--ease), opacity var(--fast) var(--ease);
 }
 
-.any-check:hover,
 .evt-check:hover {
   box-shadow: inset 0 0 0 1.5px var(--paper);
 }
 
-.any-check.on,
 .evt-check.on {
   background: var(--paper);
   box-shadow: none;
@@ -1154,15 +1106,9 @@
   pointer-events: none;
 }
 
-/* Time's in with the timer: the tick asks, in amber, on the block and on the any-time row. */
-.evt-slot.is-in > .evt-check:not(.on),
-.any.in .any-check:not(.on) {
+/* Time's in with the timer: the block's tick asks, in amber. */
+.evt-slot.is-in > .evt-check:not(.on) {
   box-shadow: inset 0 0 0 1.5px var(--amber);
-}
-
-.any.in {
-  outline: 1.5px solid var(--amber);
-  outline-offset: 1px;
 }
 
 /* The end of the schedule: connect Google Calendar (or sign in again). */

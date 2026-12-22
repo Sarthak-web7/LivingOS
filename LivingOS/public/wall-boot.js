@@ -4,8 +4,8 @@
 // this sets the same class and variables on <html> the page sets once it's running.
 try {
   const route = (location.hash.replace(/^#/, '') || '/').split('?')[0]
-  // The new tab, Settings (a panel on it) and the planner, which sits on the same photo.
-  const wall = ['/', '/settings', '/plan'].includes(route) && JSON.parse(localStorage.getItem('livingos:wall'))
+  // The new tab, Settings (a panel on it), and the planner and Time, which sit on the same photo.
+  const wall = ['/', '/settings', '/plan', '/time'].includes(route) && JSON.parse(localStorage.getItem('livingos:wall'))
   if (wall) {
     const root = document.documentElement
     for (const [name, value] of Object.entries(wall.vars)) root.style.setProperty(name, value)

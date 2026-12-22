@@ -43,6 +43,26 @@ export function blockOf(task) {
   return { start, end: Math.min(start + (task.estimate || DEFAULT_BLOCK), DAY_MIN) }
 }
 
+// Every task has a time. One made without a time goes to the first quarter hour from `from` (minutes)
+// on `day` where a block `length` minutes long overlaps none of that day's blocks; when nothing fits
+// before midnight, to `from` itself, beside the others.
+export function firstFree(tasks, day, from, length) {
+  const taken = tasks.filter((t) => t.day === day).map(blockOf).filter(Boolean)
+  const first = Math.min(Math.ceil(from / SNAP) * SNAP, DAY_MIN - SNAP)
+  for (let s = first; s + length <= DAY_MIN; s += SNAP) {
+    if (!taken.some((b) => s < b.end && b.start < s + length)) return s
+  }
+  return first
+}
+
+// Where a task made without a time goes: the first free stretch of its length (an hour without an
+// estimate), from now on today, from the start of your day on other days, and never before it.
+export function suggestStart(tasks, day, estimate, { today, nowMin, dayStart = '08:00' }) {
+  const startOfDay = hmToMin(dayStart)
+  const from = day === today ? Math.max(nowMin, startOfDay) : startOfDay
+  return firstFree(tasks, day, from, estimate || DEFAULT_BLOCK)
+}
+
 // The blocks on `day`, each with its column among the blocks it overlaps.
 export function layoutBlocks(tasks, day) {
   return layoutDay(tasks, [], day).blocks

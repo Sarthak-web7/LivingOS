@@ -1,14 +1,16 @@
 // Tasks live in chrome.storage.local under 'tasks'. Pages write them; the worker reads them and writes
 // only `helpers` (a site you said helps) and `done` (a task whose planned time is in on its sites, or
 // Done in answer to "Done with it?"), through its queue.
-// A task is like a calendar event: a day, an optional start time (its block lasts `estimate`
-// minutes), a deadline, a priority (1 Top, 2 High, 3 Normal), the tally of days crossed out,
-// your own touches: a colour (a key from colors.js) and notes, and for online work the task's
-// sites (tasksites.js) and the helper domains you said help with it.
+// A task is like a calendar event: a day and a start time, which every task has (its block lasts
+// `estimate` minutes; one made without a time gets the first free slot), a deadline, a priority
+// (1 Top, 2 High, 3 Normal), the tally of days crossed out, your own touches: a colour (a key from
+// colors.js) and notes, and for online work the task's sites (tasksites.js) and the helper domains
+// you said help with it.
 // A block repeated up to its deadline is a set of copies, one per day, sharing a `series` (the first
 // one's id): each is a session you mark done on its own, and they share one deadline and one tally.
 import { addDays, dayKey, hmToMin, parseKey } from './dates.js'
-import { blockOf } from './plan.js'
+import { blockOf, minLabel, suggestStart } from './plan.js'
+import { getSettings } from './settings.js'
 
 export const NORMAL = 3
 
@@ -67,9 +69,16 @@ export function newTask(fields) {
   }
 }
 
+// Adds a task. One without a time goes to the first free slot of its length on its day: from now on
+// today, from the start of your day on other days.
 export async function addTask(fields) {
+  const { dayStart } = await getSettings()
   const task = newTask(fields)
-  await updateTasks((tasks) => [...tasks, task])
+  task.day ??= dayKey()
+  await updateTasks((tasks) => {
+    if (!task.start) task.start = minLabel(suggestStart(tasks, task.day, task.estimate, { today: dayKey(), nowMin: minuteNow(), dayStart }))
+    return [...tasks, task]
+  })
   return task
 }
 
@@ -133,14 +142,20 @@ function byPlan(a, b) {
   return (a.priority ?? NORMAL) - (b.priority ?? NORMAL) || a.order - b.order
 }
 
-// Today's list: open tasks planned for today or earlier, plus what was finished today.
-// An open task left over from an earlier day keeps its place in the list but loses that day's time.
+// Today's list: open tasks planned for today, plus what was finished today. A block missed on an
+// earlier day isn't carried in without its time: it waits to be placed again (toPlace).
 export function todayTasks(tasks, today = dayKey()) {
   return tasks
     .map(withTaskDefaults)
-    .filter((t) => (t.done ? t.doneAt && dayKey(t.doneAt) === today : t.day && t.day <= today && carriesOver(t, today)))
-    .map((t) => (!t.done && t.start && t.day < today ? { ...t, start: null } : t))
+    .filter((t) => (t.done ? t.doneAt && dayKey(t.doneAt) === today : t.day === today))
     .sort(byPlan)
+}
+
+// The open tasks waiting for a time on `day`: blocks missed on an earlier day (not a repeated task's
+// missed session: its next one is planned), and tasks saved without a time before every task had one.
+// The Plan page lists them to drag onto the day.
+export function toPlace(tasks, day = dayKey()) {
+  return tasks.map(withTaskDefaults).filter((t) => !t.done && t.day && t.day <= day && carriesOver(t, day) && (!t.start || t.day < day))
 }
 
 // Open tasks with a deadline: top priority first, then the nearest deadline. A repeated task is one

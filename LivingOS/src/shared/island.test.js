@@ -161,7 +161,7 @@ const segs = (list) => ({ ...day({}), segs: list })
 
 test("everywhere else, a quiet island: today's productive time, and today's open tasks to start the timer for, none picked", () => {
   const read = task('read', { title: 'Read chapter 3', start: '13:00', estimate: 60, color: 'yellow' })
-  const old = task('old', { title: 'Old', day: '2026-12-21', order: 3 }) // left over from yesterday: still today's list
+  const old = task('old', { title: 'Old', day: '2026-12-21', start: '09:00', order: 3 }) // missed yesterday: waits to be placed again
   const later = task('later', { title: 'Later', day: '2026-12-23' })
   const shut = task('shut', { title: 'Shut', done: true, doneAt: T0 - 1000 })
   const c = ctx({ tasks: [ML, ESSAY, read, old, later, shut] })
@@ -170,7 +170,7 @@ test("everywhere else, a quiet island: today's productive time, and today's open
   assert.equal(v.label, 'Not counting here, 52 minutes productive today')
   assert.deepEqual(
     v.starts.map((t) => [t.id, t.title, t.at]),
-    [['read', 'Read chapter 3', '13:00'], ['ml', 'Week 3 lecture', ''], ['essay', 'Essay', ''], ['old', 'Old', '']],
+    [['read', 'Read chapter 3', '13:00'], ['ml', 'Week 3 lecture', ''], ['essay', 'Essay', '']],
   )
   assert.equal(v.starts[0].color, '#e3c65e')
   const none = keep(view({ url: SO, track: track({ active: null }), ctx: ctx({ tasks: [later] }), day: segs([]) }))

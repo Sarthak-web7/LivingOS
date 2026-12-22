@@ -1,7 +1,8 @@
 // Tasks: the fields a task carries, quick-add parsing, and the lists built from them. Run with: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { carriesOver, crossSeries, deadlineTasks, nowAndNext, parseQuickAdd, repeatDays, todayTasks, withRepeats, withTaskDefaults } from './tasks.js'
+import { fakeChrome } from '../background/fake-chrome.js'
+import { addTask, carriesOver, crossSeries, deadlineTasks, nowAndNext, parseQuickAdd, repeatDays, todayTasks, toPlace, withRepeats, withTaskDefaults } from './tasks.js'
 
 const TODAY = '2026-12-20' // a Sunday
 let n = 0
@@ -97,15 +98,25 @@ test('now skips a running block that is already done', () => {
   assert.equal(nowAndNext(tasks, null, TODAY, 14 * 60 + 10).now.title, 'free')
 })
 
-test("a timed task left over from yesterday shows in today's list without yesterday's time", () => {
-  const list = todayTasks([task({ title: 'left over', day: '2026-12-19', start: '09:00' }), task({ title: 'block', start: '10:00' })], TODAY)
-  assert.deepEqual(
-    list.map((t) => [t.title, t.start]),
-    [
-      ['block', '10:00'],
-      ['left over', null],
-    ],
-  )
+test("a block left over from an earlier day isn't today's: it waits to be placed again", () => {
+  const missed = task({ title: 'missed', day: '2026-12-19', start: '09:00' })
+  const old = task({ title: 'no time, from before', start: null })
+  const tasks = [missed, old, task({ title: 'block', start: '10:00' }), task({ title: 'tomorrow', day: '2026-12-21', start: '10:00' }), task({ title: 'done', day: '2026-12-19', done: true, doneAt: 1 })]
+  assert.deepEqual(todayTasks(tasks, TODAY).map((t) => [t.title, t.start]), [['block', '10:00'], ['no time, from before', null]])
+  assert.deepEqual(toPlace(tasks, TODAY).map((t) => t.title), ['missed', 'no time, from before'])
+})
+
+test('a task added without a time goes to the first free slot of its day; one with a time keeps it', async () => {
+  globalThis.chrome = fakeChrome()
+  const day = '2030-01-02'
+  await chrome.storage.local.set({ tasks: [task({ day, start: '08:00', estimate: 60 })] })
+  const placed = await addTask({ title: 'Read chapter 3', day, estimate: 30 })
+  assert.equal(placed.start, '09:00', 'after the 8:00 block, from the start of the day (08:00 by default)')
+  const kept = await addTask({ title: 'Call', day, start: '08:30' })
+  assert.equal(kept.start, '08:30')
+  const { tasks } = await chrome.storage.local.get('tasks')
+  assert.deepEqual(tasks.map((t) => t.start), ['08:00', '09:00', '08:30'])
+  delete globalThis.chrome
 })
 
 test("repeat days: each chosen weekday after the block's day, up to the deadline", () => {

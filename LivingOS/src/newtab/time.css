@@ -1,0 +1,1037 @@
+/* The Time page: under the new tab's top bar, a column of cards: the range and its one line, four tiles,
+   the chart, then what's behind the numbers. Solid without a photo; on one, the new tab's glass
+   (wallpaper.css) and the rules at the end of this file. The root is unpositioned: the bookmarks row
+   measures from the window (bookmarks.css).
+   Colour carries the kind of time, checked for colour blindness on the dark cards: blue #729aee
+   productive, deep blue #455fb4 added by you, rose #f2557a distracted, grey other browsing (context
+   only). The calendar is one blue, dark to light. */
+.time {
+  --c-f: #729aee;
+  --c-m: #455fb4;
+  --c-d: #f2557a;
+  --c-n: #4f4f58;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100vh;
+  padding: 24px 24px 64px;
+}
+
+/* The top bar runs the window's width, as on the planner, so its icons stay put between the two;
+   the cards sit in a column down the middle. */
+.tm-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+
+/* The bookmarks strip's 36 px, then 16 px to the top bar, as on the new tab and the planner. */
+.time.with-bar {
+  padding-top: 52px;
+}
+
+.tm-card {
+  position: relative;
+  min-width: 0;
+  padding: 18px 20px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: #0e0e10;
+}
+
+/* A card's tooltip can reach past its edge: the card it's in goes in front of its neighbours. */
+.tm-card:hover,
+.tm-card:focus-within {
+  z-index: 2;
+}
+
+.tm-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  transition: opacity var(--fast) var(--ease);
+}
+
+/* A new range's records are on their way: the last one stays up, dimmed, rather than flashing empty. */
+.tm-body.stale {
+  opacity: 0.55;
+}
+
+.tm-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.tm-card-head h2 {
+  margin: 0;
+}
+
+/* ---------- The range ---------- */
+.tm-bar {
+  padding: 12px 16px 14px 20px;
+}
+
+.tm-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-height: 40px;
+}
+
+.tm-arrows {
+  display: flex;
+  gap: 2px;
+}
+
+.tm-arrows .icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+  background: none;
+}
+
+.tm-title {
+  margin: 0 0 0 4px;
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.tm-grow {
+  flex: 1;
+}
+
+.tm-insight {
+  margin: 8px 0 0 2px;
+  font-size: 15px;
+}
+
+.tm-insight:empty {
+  margin: 0;
+}
+
+/* ---------- Tiles ---------- */
+.tm-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.tm-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px 16px;
+}
+
+.tm-value {
+  margin-top: 2px;
+  font-size: 34px;
+  line-height: 1.1;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.tm-of {
+  font-size: 17px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--ash);
+}
+
+/* The fill carries the measure; its track is a faint step of the same colour. */
+.tm-meter {
+  display: block;
+  height: 4px;
+  margin-top: 6px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+
+.tm-meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.tm-meter.f {
+  background: rgba(114, 154, 238, 0.18);
+}
+
+.tm-meter.d {
+  background: rgba(242, 85, 122, 0.18);
+}
+
+.tm-meter.f > span {
+  background: var(--c-f);
+}
+
+.tm-meter.d > span {
+  background: var(--c-d);
+}
+
+.tm-meter.plain > span {
+  background: rgba(237, 237, 237, 0.72);
+}
+
+.tm-sub {
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.tm-sub.rose-c {
+  color: var(--rose);
+}
+
+/* ---------- Charts, shared ---------- */
+.tm-figure {
+  position: relative;
+  margin: 0;
+}
+
+.tm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 16px;
+  font-size: 12px;
+  color: var(--ash);
+}
+
+.tm-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tm-legend-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tm-legend-inline .tm-swatch:not(:first-child) {
+  margin-left: 10px;
+}
+
+.tm-swatch {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+}
+
+.tm-swatch.f,
+.tm-key.f,
+.tm-fill.f,
+.wk-bar.f,
+.tl-seg.f {
+  background: var(--c-f);
+}
+
+.tm-swatch.m,
+.tm-key.m,
+.wk-bar.m,
+.tl-seg.m {
+  background: var(--c-m);
+}
+
+.tm-swatch.d,
+.tm-key.d,
+.tm-fill.d,
+.wk-bar.d,
+.tl-seg.d {
+  background: var(--c-d);
+}
+
+.tm-swatch.n,
+.tm-key.n,
+.tm-fill.n,
+.tl-seg.n {
+  background: var(--c-n);
+}
+
+.tm-fill.plain {
+  background: rgba(237, 237, 237, 0.72);
+}
+
+/* The planned tick in the legend: the dashed reference line it stands for. */
+.tm-swatch.plan,
+.tm-key.plan {
+  width: 12px;
+  height: 0;
+  border-radius: 0;
+  border-top: 1.5px dashed var(--ash);
+  background: none;
+}
+
+.tm-swatch.planned {
+  background: rgba(255, 255, 255, 0.06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28);
+}
+
+/* A tooltip: solid, whatever the photo behind it. The value leads; a short line keys its kind. */
+.tm-tip {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 168px;
+  max-width: 280px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #18181c;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1), 0 12px 32px rgba(0, 0, 0, 0.5);
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--paper);
+  text-align: left;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.tm-tip.center {
+  transform: translateX(-50%);
+}
+
+.tm-tip.start {
+  transform: translateX(-16px);
+}
+
+.tm-tip.end {
+  transform: translateX(calc(-100% + 16px));
+}
+
+.tm-tip-title {
+  color: var(--ash);
+  white-space: normal;
+}
+
+.tm-tip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tm-tip-val {
+  margin-left: auto;
+  padding-left: 16px;
+  font-weight: 500;
+}
+
+.tm-key {
+  flex: none;
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+}
+
+/* ---------- A day: plan above actual ---------- */
+.tl {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr);
+  column-gap: 12px;
+}
+
+.tl .tm-legend {
+  grid-column: 2;
+}
+
+.tl-names {
+  display: grid;
+  grid-template-rows: 36px 36px;
+  row-gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ash);
+}
+
+.tl-plot {
+  position: relative;
+  display: grid;
+  grid-template-rows: 36px 36px 20px;
+  row-gap: 8px;
+}
+
+.tl-grid {
+  position: absolute;
+  top: 0;
+  bottom: 24px;
+  width: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.tl-lane {
+  position: relative;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.tl-lane:focus-visible {
+  outline-offset: 3px;
+}
+
+.tl-block {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 3px;
+  padding: 0 6px;
+  overflow: hidden;
+  container-type: inline-size;
+  border-right: 2px solid transparent; /* the gap between blocks that touch */
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--c) 28%, transparent);
+  background-clip: padding-box;
+  box-shadow: inset 2px 0 0 var(--c);
+  font-size: 12px;
+  color: var(--paper);
+  white-space: nowrap;
+  transition: background var(--fast) var(--ease);
+}
+
+.tl-block:hover,
+.tl-block:focus-visible {
+  background-color: color-mix(in srgb, var(--c) 42%, transparent);
+}
+
+.tl-block.done {
+  opacity: 0.62;
+}
+
+.tl-block svg {
+  flex: none;
+}
+
+.tl-block-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* A block too narrow for its name shows none: the tooltip and the table carry it. */
+@container (max-width: 34px) {
+  .tl-block-title {
+    display: none;
+  }
+}
+
+.tl-seg {
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  min-width: 2px;
+  border-radius: 3px;
+  transition: top var(--fast) var(--ease), bottom var(--fast) var(--ease), filter var(--fast) var(--ease);
+}
+
+.tl-seg.on {
+  top: 4px;
+  bottom: 4px;
+  filter: brightness(1.2);
+}
+
+.tl-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding-left: 12px;
+  font-size: 12px;
+  color: var(--ash);
+}
+
+.tl-now {
+  position: absolute;
+  top: -4px;
+  bottom: 22px;
+  width: 0;
+  border-left: 1.5px solid var(--paper);
+  pointer-events: none;
+}
+
+.tl-now::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  left: -4.5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.tl-axis {
+  position: relative;
+}
+
+.tl-axis span {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  font-size: 11px;
+  color: var(--ash);
+}
+
+/* ---------- A week ---------- */
+.wk-plot {
+  position: relative;
+  margin-left: 44px;
+}
+
+.wk-rule {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.wk-rule.base {
+  border-top-color: rgba(255, 255, 255, 0.24);
+}
+
+.wk-rule span {
+  position: absolute;
+  right: calc(100% + 10px);
+  top: -8px;
+  font-size: 11px;
+  color: var(--ash);
+  white-space: nowrap;
+}
+
+.wk-cols {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  gap: 2px;
+}
+
+.wk-col {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  border-radius: 8px;
+  transition: background var(--fast) var(--ease);
+}
+
+.wk-col:hover:not(:disabled),
+.wk-col:focus-visible {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.wk-col:disabled {
+  cursor: default;
+}
+
+.wk-up {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(24px, 60%);
+  transform: translateX(-50%);
+}
+
+.wk-bar {
+  display: block;
+  width: 100%;
+}
+
+.wk-up .wk-bar:first-child {
+  border-radius: 4px 4px 0 0;
+}
+
+.wk-bar.d {
+  position: absolute;
+  left: 50%;
+  width: min(24px, 60%);
+  transform: translateX(-50%);
+  border-radius: 0 0 4px 4px;
+}
+
+.wk-plan {
+  position: absolute;
+  left: 50%;
+  width: min(40px, 84%);
+  height: 0;
+  transform: translateX(-50%);
+  border-top: 1.5px dashed var(--ash);
+  pointer-events: none;
+}
+
+.wk-x {
+  display: flex;
+  gap: 2px;
+  margin: 10px 0 0 44px;
+}
+
+.wk-x > span {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ash);
+}
+
+.wk-x .today {
+  color: var(--paper);
+}
+
+.wk-x .nodata {
+  opacity: 0.5;
+}
+
+/* ---------- A month or a year ---------- */
+.hm-cell.l0 {
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.hm-cell.l1,
+.hm-key.l1 {
+  background: #3a5288;
+}
+
+.hm-cell.l2,
+.hm-key.l2 {
+  background: #4866a8;
+}
+
+.hm-cell.l3,
+.hm-key.l3 {
+  background: #5b7fd0;
+}
+
+.hm-cell.l4,
+.hm-key.l4 {
+  background: #7ea3f2;
+}
+
+.hm-cell.l5,
+.hm-key.l5 {
+  background: #b3cbff;
+}
+
+/* No data: an empty square, never the same as a day of zeros. */
+.hm-cell.lx,
+.hm-key.lx {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+}
+
+/* A year can hold months from before you started: their empty squares stay quiet. */
+.hm-cell.small.lx {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.09);
+}
+
+.hm-cell {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  height: 56px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  text-align: left;
+  transition: box-shadow var(--fast) var(--ease);
+}
+
+/* The day under the pointer or in focus comes forward, so its tooltip lies over the days after it. */
+.hm-cell:hover:not(:disabled),
+.hm-cell:focus-visible {
+  z-index: 3;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.7);
+}
+
+.hm-cell.future {
+  background: transparent;
+  box-shadow: none;
+  cursor: default;
+}
+
+.hm-cell.future .hm-num {
+  opacity: 0.35;
+}
+
+.hm-num {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+/* Dark text on the two lightest steps. */
+.hm-cell:is(.l4, .l5) .hm-num {
+  color: #0b0b0c;
+}
+
+.hm-over {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c-d);
+  box-shadow: 0 0 0 2px #0e0e10;
+}
+
+.hm-head,
+.hm-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.hm-head span {
+  margin-bottom: 6px;
+  padding-left: 8px;
+  font-size: 12px;
+  color: var(--ash);
+}
+
+.hm-year-inner {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  column-gap: 8px;
+  row-gap: 6px;
+}
+
+.hm-months,
+.hm-ygrid {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(var(--weeks), minmax(0, 1fr));
+  gap: 3px;
+}
+
+.hm-months span {
+  font-size: 11px;
+  color: var(--ash);
+  white-space: nowrap;
+}
+
+.hm-days {
+  grid-column: 1;
+  grid-row: 2;
+  display: grid;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  align-items: center;
+  font-size: 10px;
+  color: var(--ash);
+}
+
+.hm-ygrid {
+  grid-row: 2;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(7, auto);
+}
+
+.hm-cell.small,
+.hm-blank.small {
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  border-radius: 3px;
+}
+
+.hm-cell.small .hm-over {
+  top: 50%;
+  left: 50%;
+  right: auto;
+  width: 4px;
+  height: 4px;
+  transform: translate(-50%, -50%);
+  box-shadow: none;
+}
+
+.hm-legend {
+  align-items: center;
+}
+
+.hm-scale {
+  gap: 4px !important;
+}
+
+.hm-key {
+  display: inline-block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 3px;
+}
+
+.hm-scale .hm-key:first-of-type {
+  margin-left: 4px;
+}
+
+.hm-scale .hm-key:last-of-type {
+  margin-right: 4px;
+}
+
+.hm-key.over {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--c-d);
+}
+
+/* ---------- Lists ---------- */
+.tm-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.tm-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.tm-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  min-height: 34px;
+  font-size: 14px;
+}
+
+.tm-rows.compact .tm-row {
+  grid-template-columns: 116px minmax(0, 1fr) 36px;
+  min-height: 30px;
+  font-size: 13px;
+}
+
+.tm-row-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tm-row-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tm-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.tm-done,
+.tm-sessions {
+  flex: none;
+  color: var(--ash);
+}
+
+.tm-sessions {
+  font-size: 12px;
+}
+
+.tm-track {
+  position: relative;
+  height: 10px;
+}
+
+/* The planned length: an outline drawn over the fill, so a task that ran past its plan shows where the plan ended. */
+.tm-planned {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+
+/* Square where the bar starts, rounded at its end. */
+.tm-fill {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 0;
+  border-radius: 0 4px 4px 0;
+}
+
+.tm-row-val {
+  font-size: 13px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.tm-more {
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.tm-empty {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.tm-note {
+  margin: 12px 0 0;
+  font-size: 12px;
+  color: var(--ash);
+}
+
+.tm-figs {
+  display: flex;
+  gap: 32px;
+  margin-bottom: 12px;
+}
+
+.tm-figs > span {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.tm-fig {
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+/* Small columns: the one that stands out in blue, the rest in grey. */
+.tm-cols {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  height: 92px;
+  margin-top: 14px;
+}
+
+.tm-cols.small {
+  height: 64px;
+}
+
+.tm-colw {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  border-radius: 6px;
+}
+
+.tm-colbar {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.tm-colbar > span {
+  display: block;
+  width: min(24px, 70%);
+  border-radius: 4px 4px 0 0;
+  background: #5a5a63;
+  transition: filter var(--fast) var(--ease);
+}
+
+.tm-colw.best .tm-colbar > span {
+  background: var(--c-f);
+}
+
+.tm-colw:hover .tm-colbar > span,
+.tm-colw:focus-visible .tm-colbar > span {
+  filter: brightness(1.25);
+}
+
+.tm-colx {
+  height: 14px;
+  font-size: 11px;
+  text-align: center;
+  color: var(--ash);
+}
+
+/* ---------- Patterns ---------- */
+.tm-patterns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 32px;
+}
+
+.tm-pattern h2 {
+  margin: 0 0 10px;
+}
+
+.tm-say {
+  margin: 0;
+  font-size: 15px;
+}
+
+/* ---------- Narrow windows ---------- */
+@media (max-width: 1000px) {
+  .tm-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tm-pair,
+  .tm-patterns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .time {
+    padding: 16px 16px 48px;
+  }
+
+  .hm-cell {
+    height: 44px;
+  }
+}
+
+/* ---------- On a photo ---------- */
+/* The cards are the new tab's glass (wallpaper.css). The charts sit on a darker layer of their own, so
+   lanes, bars and labels read on any photo; lines turn to faint white. */
+.time.walled .tl-lane {
+  background: rgba(0, 0, 0, 0.24);
+}
+
+.time.walled .hm-cell.l0 {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.time.walled .hm-over {
+  box-shadow: none;
+}
+
+/* Straight on the photo, like the new tab's date in the same spot: a lighter grey and a soft shadow. */
+.time.walled .top .page-back {
+  color: #d6d6dc;
+  text-shadow: 0 1px 14px rgba(0, 0, 0, 0.35);
+}
+
+.time.walled .top .page-back:hover {
+  color: var(--paper);
+}
+
+.time.walled .segmented {
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}

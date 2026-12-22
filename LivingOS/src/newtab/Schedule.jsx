@@ -5,16 +5,16 @@ import { hmToMin } from '../shared/dates.js'
 import { hm } from '../shared/format.js'
 import { blockLength, canMarkDone, DAY_MIN, DEFAULT_BLOCK, doneEarly, elapsed, filledByYou, layoutDay, minLabel, SNAP } from '../shared/plan.js'
 import { liveDay, send } from '../shared/store.js'
-import { setDone, todayTasks, withTaskDefaults } from '../shared/tasks.js'
+import { setDone, withTaskDefaults } from '../shared/tasks.js'
 import { connectCalendar } from '../ui/gcal.js'
 import { PriorityIcon } from '../ui/Priority.jsx'
 import '../ui/events.css'
 
 const HOUR = 60 // px per hour
 const px = (min) => (min * HOUR) / 60
-const ANYTIME_SHOWN = 5
 
-// Today as a calendar under the search: tasks without a time in a row at the top, then the hours,
+// Today as a calendar under the search: Google Calendar's all-day events in a row at the top (every
+// task has a time, so none of yours is there), then the hours,
 // with your blocks in their colours, busy time from Google Calendar in grey, a thin track of what
 // actually happened and the now-line. Click an empty hour to add a task there; click a block to
 // edit it; tick it once its time is over, or as soon as the timer has put its time in (the block
@@ -26,7 +26,6 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
   const to = Math.max(hmToMin(settings.dayEnd), from + 60)
   const nowMin = (now - new Date(now).setHours(0, 0, 0, 0)) / 60000
   const { blocks, busy } = layoutDay(tasks.map(withTaskDefaults), data.busy, today)
-  const anytime = todayTasks(tasks, today).filter((t) => !t.start)
   const allDay = data.busy.filter((b) => b.day === today && b.allDay)
   const scroller = useRef(null)
   const lane = useRef(null)
@@ -59,7 +58,7 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
   return (
     <section className="sched" aria-label="Today's schedule">
       <StatusLine blocks={blocks} busy={busy} current={current} nowMin={nowMin} from={from} to={to} />
-      {(anytime.length > 0 || allDay.length > 0) && <Anytime tasks={anytime} busy={allDay} filled={filled} onToggle={toggle} onEdit={onEdit} />}
+      {allDay.length > 0 && <AllDay items={allDay} />}
 
       <div className="sched-scroll" ref={scroller}>
         <div className="sched-grid" style={{ height: px(DAY_MIN) }}>
@@ -233,52 +232,19 @@ function Tick({ done, title, className, onClick }) {
   )
 }
 
-// Tasks for today without a time, like a calendar's all-day row. Open ones show; the done ones
-// and any past the first few fold into a '+N' chip. An open one whose time the timer has put in
-// (`filled`) asks in amber.
-function Anytime({ tasks, busy, filled, onToggle, onEdit }) {
-  const [all, setAll] = useState(false)
-  const open = tasks.filter((t) => !t.done)
-  const done = tasks.filter((t) => t.done)
-  const list = [...open, ...done]
-  const shown = all ? list : open.slice(0, ANYTIME_SHOWN)
-  const hidden = list.length - shown.length
-  const hiddenOpen = open.length - Math.min(open.length, ANYTIME_SHOWN)
-
+// Google Calendar's all-day events for today, like a calendar's all-day row. Each opens in Google.
+function AllDay({ items }) {
   return (
     <div className="anytime">
-      <span className="anytime-gutter">Any time</span>
+      <span className="anytime-gutter">All day</span>
       <ul className="anytime-list">
-        {busy.map((b) => (
+        {items.map((b) => (
           <li key={b.key} className="any busy">
-            <a className="any-title" href={b.link ?? undefined} target="_blank" rel="noreferrer" title={`${b.title} · Google Calendar`}>
+            <a className="any-title" href={b.link ?? undefined} target="_blank" rel="noreferrer" title={`${b.title}, Google Calendar`}>
               <span>{b.title}</span>
             </a>
           </li>
         ))}
-        {shown.map((t) => {
-          const hex = colorHex(t.color)
-          return (
-            <li key={t.id} className={`any ${t.done ? 'done' : ''} ${hex ? 'has-color' : ''} ${!t.done && filled.has(t.id) ? 'in' : ''}`} style={hex ? { '--c': hex } : undefined}>
-              <Tick done={t.done} title={t.title} className="any-check" onClick={() => onToggle(t)} />
-              <button className="any-title" onClick={() => onEdit(t)} title={t.title}>
-                {t.priority < 3 && !t.done && <PriorityIcon level={t.priority} size={11} />}
-                <span>{t.title}</span>
-              </button>
-            </li>
-          )
-        })}
-        {list.length > Math.min(open.length, ANYTIME_SHOWN) && (
-          <li>
-            <button
-              className="any-more"
-              onClick={() => setAll(!all)}
-              title={all ? undefined : [hiddenOpen && `${hiddenOpen} more`, done.length && `${done.length} done`].filter(Boolean).join(', ')}
-            >
-              {all ? 'Less' : `+${hidden}`}
-            </button>
-          </li>
-        )}
       </ul>
     </div>
   )

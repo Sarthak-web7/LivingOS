@@ -233,3 +233,12 @@ test('busy time and your blocks share the width where they overlap', () => {
   assert.equal(laid.busy[0].cols, 2)
   assert.notEqual(laid.blocks[0].col, laid.busy[0].col)
 })
+
+test('all-day events stay calendar entries, since a task always has a time', () => {
+  assert.equal(isTaskEvent(event({ start: { date: '2026-12-24' }, end: { date: '2026-12-25' } })), false)
+  const open = linked({})
+  const allDay = (id) => event({ id, start: { date: TODAY }, end: { date: '2026-12-21' } })
+  assert.deepEqual(applyLookup([open], open.id, allDay(open.gcal.id)), [], 'a task made from one goes, as if deleted: the event shows as all day')
+  const done = { ...linked({}), done: true }
+  assert.equal(applyLookup([done], done.id, allDay(done.gcal.id))[0].gcal, null, 'a done one stays, unlinked')
+})

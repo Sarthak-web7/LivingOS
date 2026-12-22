@@ -1,7 +1,7 @@
 // The day plan: time blocks, snapping, and how blocks sit side by side. Run with: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { blockLength, blockOf, canMarkDone, columnAt, doneEarly, elapsed, filledByYou, layoutBlocks, minLabel, nextAsk, planReached, plannedSeconds, siteSeconds, snap, timeIn } from './plan.js'
+import { blockLength, blockOf, canMarkDone, columnAt, doneEarly, elapsed, filledByYou, firstFree, layoutBlocks, minLabel, nextAsk, planReached, plannedSeconds, siteSeconds, snap, suggestStart, timeIn } from './plan.js'
 
 const DAY = '2026-12-20'
 let n = 0
@@ -152,4 +152,21 @@ test('"Done?" is asked once a day per task, one at a time', () => {
   const open = { day: DAY, open: { taskId: 'read', at: 1 }, asked: ['read'] }
   assert.equal(nextAsk(open, [{ ...tasks[0], done: true }], [], DAY, 600).open, null, 'closes when its task is done')
   assert.equal(nextAsk(open, [], [], DAY, 600).open, null, 'or gone')
+})
+
+test('a task with no time goes to the first free stretch of its length', () => {
+  const blocks = [task({ start: '09:00', estimate: 60 }), task({ start: '10:30', estimate: 30 }), task({ day: '2026-12-21', start: '11:00' })]
+  assert.equal(firstFree(blocks, DAY, 540, 60), 660, 'past 9 to 10 and 10:30 to 11: 11:00')
+  assert.equal(firstFree(blocks, DAY, 540, 30), 600, '10:00 to 10:30 fits half an hour')
+  assert.equal(firstFree(blocks, DAY, 547, 30), 600, 'from 9:07, the next quarter hour that fits')
+  assert.equal(firstFree(blocks, '2026-12-21', 660, 60), 720, "another day's blocks only")
+  assert.equal(firstFree([], DAY, 1430, 60), 1425, "nothing fits before midnight: it sits at the last quarter hour")
+})
+
+test('suggested start: from now today, from the start of your day otherwise', () => {
+  const blocks = [task({ start: '09:00', estimate: 60 })]
+  const o = { today: DAY, nowMin: 9 * 60 + 20, dayStart: '08:00' }
+  assert.equal(suggestStart(blocks, DAY, 30, o), 600, '9:20, and 9 to 10 is taken: 10:00')
+  assert.equal(suggestStart(blocks, DAY, null, { ...o, nowMin: 300 }), 480, 'before your day starts: its start, for an hour')
+  assert.equal(suggestStart(blocks, '2026-12-21', 60, o), 480, 'another day: the start of your day')
 })

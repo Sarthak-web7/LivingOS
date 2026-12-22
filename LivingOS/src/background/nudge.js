@@ -5,7 +5,7 @@ import { dayKey } from '../shared/dates.js'
 import { ritualDue, saveRitual, toCross } from '../shared/ritual.js'
 import { getSettings } from '../shared/settings.js'
 import { daysLeft, leftText } from '../shared/tally.js'
-import { getTasks, todayTasks } from '../shared/tasks.js'
+import { getTasks, toPlace } from '../shared/tasks.js'
 
 export const PLAN_ID = 'livingos-plan'
 export const TALLY_ID = 'livingos-tally'
@@ -31,11 +31,11 @@ export async function check(now = Date.now()) {
   const outbox = []
 
   if (due.plan && nudged.plan !== today) {
-    const loose = todayTasks(tasks, today).filter((t) => !t.done && !t.start).length
+    const loose = toPlace(tasks, today).length // missed blocks waiting for a new time
     outbox.push([
       PLAN_ID,
       'Plan your day',
-      loose ? `${loose} ${loose === 1 ? 'task has' : 'tasks have'} no time yet. Give each one a place in your day.` : 'Give today a shape before it gets away.',
+      loose ? `${loose} ${loose === 1 ? 'task needs' : 'tasks need'} a time. Give each one a place in your day.` : 'Give today a shape before it gets away.',
     ])
     sent.plan = today
   }

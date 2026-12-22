@@ -2,8 +2,7 @@ import { AlignLeft, Clock, Flag, Globe, Hash, Palette, Trash2, X } from 'lucide-
 import { useEffect, useRef, useState } from 'react'
 import { colorHex, knownColor, tagColor } from '../shared/colors.js'
 import { hmToMin } from '../shared/dates.js'
-import { estimate as estimateText } from '../shared/format.js'
-import { DEFAULT_BLOCK, minLabel } from '../shared/plan.js'
+import { DEFAULT_BLOCK, minLabel, suggestStart } from '../shared/plan.js'
 import { send } from '../shared/store.js'
 import { isUrgent, leftText, daysLeft } from '../shared/tally.js'
 import { addTask, parseQuickAdd, patchTask, removeTask, withTaskDefaults } from '../shared/tasks.js'
@@ -12,18 +11,16 @@ import { ColorSwatches } from '../ui/ColorSwatches.jsx'
 import { DateButton } from '../ui/DatePicker.jsx'
 import { Dialog } from '../ui/Dialog.jsx'
 import { Favicon } from '../ui/Favicon.jsx'
-import { Popover } from '../ui/Popover.jsx'
 import { PRIORITIES, PriorityIcon } from '../ui/Priority.jsx'
 import { spanText, TimeButton } from '../ui/TimeSelect.jsx'
 import './tasks.css'
 
-const ESTIMATES = [15, 30, 45, 60, 90, 120, 180, 240]
-
 // Add or edit a task the way you'd make a calendar event: a title, when it happens,
 // when it's due, how much it matters and its colour. Typing '45m', 'at 3pm', 'due fri',
-// 'p1' or '#tag' in the title fills the fields too. `gated` is the distraction list: those sites
-// can't be a task's sites.
-export function TaskDialog({ task, initial = {}, tasks = [], today, timerId, gated = [], onClose, onSaved }) {
+// 'p1' or '#tag' in the title fills the fields too. Every task has a time: without one it starts at
+// the first free slot of its length (from now today, from `dayStart` on other days), and you move it.
+// `gated` is the distraction list: those sites can't be a task's sites.
+export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, timerId, gated = [], onClose, onSaved }) {
   const editing = Boolean(task)
   const base = withTaskDefaults(task ?? { day: today, ...initial })
   const [title, setTitle] = useState(task?.title ?? initial.title ?? '')
@@ -35,8 +32,8 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, timerId, gat
   const pick = (k, v) => setPicked((p) => ({ ...p, [k]: v }))
 
   const day = value('day') ?? today
-  const start = value('start')
   const est = value('estimate')
+  const start = value('start') ?? minLabel(suggestStart(tasks, day, est, { today, nowMin: minuteNow(), dayStart }))
   const due = value('due')
   const priority = value('priority')
   const tag = value('tag')
@@ -48,8 +45,8 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, timerId, gat
   const [siteError, setSiteError] = useState('')
   // Until you pick one, a task wears the colour you last gave its tag.
   const color = 'color' in picked ? picked.color : (knownColor(base.color) ?? tagColor(tasks, tag))
-  const startMin = start ? hmToMin(start) : null
-  const endMin = startMin === null ? null : Math.min(startMin + (est || DEFAULT_BLOCK), 24 * 60)
+  const startMin = hmToMin(start)
+  const endMin = Math.min(startMin + (est || DEFAULT_BLOCK), 24 * 60)
   const left = daysLeft({ due }, today)
 
   useEffect(() => {
@@ -100,7 +97,7 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, timerId, gat
     const fields = {
       title: clean,
       day,
-      start: start ?? null,
+      start,
       estimate: est ?? null,
       due: due ?? null,
       priority,
@@ -176,17 +173,9 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, timerId, gat
         <Prop name="when" icon={<Clock size={16} strokeWidth={1.5} />} label="When">
           <DateButton kind="day" value={day} today={today} onChange={(v) => pick('day', v ?? today)} />
           <TimeButton value={startMin} onChange={(m) => pick('start', minLabel(m))} />
-          {startMin !== null && (
-            <>
-              <span className="muted">–</span>
-              <TimeButton value={endMin} after={startMin} onChange={(m) => pick('estimate', m - startMin)} />
-              <span className="muted small prop-note">{spanText(endMin - startMin)}</span>
-              <button type="button" className="icon-btn field-clear" aria-label="Remove the time" title="Remove the time" onClick={() => pick('start', null)}>
-                <X size={14} strokeWidth={1.75} />
-              </button>
-            </>
-          )}
-          {startMin === null && <EstimateButton value={est} onChange={(v) => pick('estimate', v)} />}
+          <span className="muted">–</span>
+          <TimeButton value={endMin} after={startMin} onChange={(m) => pick('estimate', m - startMin)} />
+          <span className="muted small prop-note">{spanText(endMin - startMin)}</span>
         </Prop>
 
         <Prop name="online" icon={<Globe size={16} strokeWidth={1.5} />} label="Online" top>
@@ -287,6 +276,11 @@ function SiteChips({ list, onRemove }) {
   )
 }
 
+const minuteNow = () => {
+  const d = new Date()
+  return d.getHours() * 60 + d.getMinutes()
+}
+
 // One property of the task: an icon and a name on the left, its controls on the right.
 function Prop({ name, icon, label, top, children }) {
   return (
@@ -299,39 +293,5 @@ function Prop({ name, icon, label, top, children }) {
       </span>
       <div className="prop-value">{children}</div>
     </div>
-  )
-}
-
-function EstimateButton({ value, onChange }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef(null)
-  return (
-    <>
-      <button type="button" ref={ref} className={`field-btn ${value ? '' : 'is-empty'}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-        {value ? `Takes ${estimateText(value)}` : 'How long?'}
-      </button>
-      {open && (
-        <Popover anchor={ref.current} onClose={() => setOpen(false)} className="time-pop" label="How long it takes">
-          <ul className="time-list" role="listbox">
-            {[null, ...ESTIMATES].map((m) => (
-              <li key={m ?? 'none'}>
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={m === value}
-                  className={`time-opt ${m === value ? 'on' : ''}`}
-                  onClick={() => {
-                    onChange(m)
-                    setOpen(false)
-                  }}
-                >
-                  {m ? spanText(m) : <span className="muted">No estimate</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </Popover>
-      )}
-    </>
   )
 }

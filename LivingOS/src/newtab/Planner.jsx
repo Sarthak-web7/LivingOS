@@ -7,7 +7,7 @@ import { blockLength, canMarkDone, columnAt, DAY_MIN, DEFAULT_BLOCK, doneEarly, 
 import { saveRitual } from '../shared/ritual.js'
 import { liveDay, send } from '../shared/store.js'
 import { daysLeft, isUrgent, leftText } from '../shared/tally.js'
-import { addTask, carriesOver, parseQuickAdd, patchTask, removeTask, repeatDays, setDone, updateTasks, withRepeats } from '../shared/tasks.js'
+import { addTask, parseQuickAdd, patchTask, removeTask, repeatDays, setDone, toPlace, updateTasks, withRepeats } from '../shared/tasks.js'
 import { ColorSwatches } from '../ui/ColorSwatches.jsx'
 import { Calendar, DateButton, dayText } from '../ui/DatePicker.jsx'
 import { go, useNow } from '../ui/hooks.js'
@@ -72,9 +72,9 @@ export function Planner({ data }) {
   const sofar = liveDay(data.day, timer, now)
   const filled = new Set(tasks.filter((t) => filledByYou(t, sofar)).map((t) => t.id))
 
-  // Tasks for the picked day (or left over from before it) with no time on that day. A missed session
-  // of a repeated task isn't left over: its next session is already planned.
-  const unplaced = tasks.filter((t) => !t.done && t.day && t.day <= day && carriesOver(t, day) && (!t.start || t.day < day))
+  // Tasks waiting for a time: blocks missed before the picked day, and any saved without a time
+  // before every task had one. A missed session of a repeated task isn't one: its next is planned.
+  const unplaced = toPlace(tasks, day)
   const later = tasks.filter((t) => !t.done && !t.start && (!t.day || t.day > day))
   const sortList = (list) => [...list].sort((a, b) => a.priority - b.priority || (a.due ?? '9').localeCompare(b.due ?? '9') || a.order - b.order)
 
@@ -448,7 +448,7 @@ export function Planner({ data }) {
           }}
         />
       )}
-      {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} timerId={timer?.taskId} gated={settings.sites} onClose={() => setDialog(null)} />}
+      {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} dayStart={settings.dayStart} timerId={timer?.taskId} gated={settings.sites} onClose={() => setDialog(null)} />}
       {panel === 'customize' && <CustomizePanel ntp={{ ...ntp, ...preview }} onClose={closePanel} onPreview={previewLook} />}
       {panel === 'settings' && <SettingsPanel data={data} onClose={closePanel} />}
     </div>
@@ -690,9 +690,6 @@ function BlockDetail({ task, anchor, today, nowMin, filled, timerId, onClose, on
             {task.done ? <Undo2 size={12} strokeWidth={1.75} /> : <Check size={12} strokeWidth={1.75} />} {task.done ? 'Not done' : 'Done'}
           </button>
         )}
-        <button className="chip" onClick={act(() => patchTask(task.id, { start: null }))}>
-          Remove time
-        </button>
         {repeatable && !weekdays && (
           <button className="chip" onClick={() => setWeekdays([])}>
             <Repeat size={12} strokeWidth={1.75} /> Repeat

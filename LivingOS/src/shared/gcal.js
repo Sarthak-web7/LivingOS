@@ -52,7 +52,7 @@ export function sigOf(task) {
 }
 
 // The event for a task, as Calendar API JSON. Nulls clear a field when patching; leave them out
-// (withoutNulls) when creating. A task with no time becomes an all-day event.
+// (withoutNulls) when creating. A task with no time (one saved before every task had a time) becomes an all-day event.
 export function taskToEvent(task, timeZone) {
   const timed = Boolean(task.start)
   const [h, m] = timed ? task.start.split(':').map(Number) : [0, 0]
@@ -101,10 +101,12 @@ export function eventToFields(event) {
   return fields
 }
 
-// Made by you on your main calendar (or by LivingOS), and an ordinary event: it becomes a task.
-// Birthdays, out-of-office, focus time and events Gmail made from emails stay busy time.
+// Made by you on your main calendar (or by LivingOS), an ordinary event, and at a time: it becomes a
+// task. Every task has a time, so all-day events stay calendar entries (the schedule's All day row),
+// and so do birthdays, out-of-office, focus time and events Gmail made from emails.
 export function isTaskEvent(event) {
   if (event.status === 'cancelled') return false
+  if (!event.start?.dateTime) return false
   if (event.eventType && event.eventType !== 'default') return false
   return Boolean(event.creator?.self || event.extendedProperties?.private?.livingos)
 }
@@ -155,12 +157,13 @@ export function planPull({ tasks, events, dirty = {}, deleting = [], from, to, n
 }
 
 // A linked task whose event wasn't where it was expected, with what Google says about that event
-// now (null if Google no longer has it). Deleted there: the task goes too, unless it's done or has
-// edits not yet sent (then it stays, unlinked). Moved: the task follows.
+// now (null if Google no longer has it). Deleted there, or no longer a task's event (made all day):
+// the task goes too, unless it's done or has edits not yet sent (then it stays, unlinked). Moved:
+// the task follows.
 export function applyLookup(tasks, taskId, event, dirty = {}) {
   return tasks.flatMap((t) => {
     if (t.id !== taskId) return [t]
-    if (!event || event.status === 'cancelled') return t.done || dirty[t.id] ? [{ ...t, gcal: null }] : []
+    if (!event || !isTaskEvent(event)) return t.done || dirty[t.id] ? [{ ...t, gcal: null }] : []
     if (editedAfter(dirty, t.id, event)) return [t]
     const next = { ...t, ...eventToFields(event) }
     return [{ ...next, gcal: linkOf(event, next) }]

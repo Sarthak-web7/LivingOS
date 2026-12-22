@@ -15,7 +15,7 @@ const open = (route = '/') => {
 export function Popup() {
   const data = useData()
   const now = useNow(1000)
-  const [added, setAdded] = useState('')
+  const [added, setAdded] = useState(null) // the task just added, to say where it went
   if (!data) return null
 
   const { tasks, timer, settings, day, passes, today } = data
@@ -98,8 +98,8 @@ export function Popup() {
       </section>
 
       <section className="p-block">
-        <QuickAddInput compact onAdded={(t) => setAdded(t.title)} />
-        {added && <p className="small muted p-added">Added “{added}”.</p>}
+        <QuickAddInput compact onAdded={setAdded} />
+        {added && <p className="small muted p-added">Added “{added.title}” at {added.start}.</p>}
       </section>
 
       <button className="p-open" onClick={() => open()}>

@@ -110,7 +110,7 @@ export function Home({ data, settingsOpen = false }) {
         )}
       </main>
 
-      {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} timerId={timer?.taskId} gated={settings.sites} onClose={() => setDialog(null)} />}
+      {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} dayStart={settings.dayStart} timerId={timer?.taskId} gated={settings.sites} onClose={() => setDialog(null)} />}
       {customizing && <CustomizePanel ntp={{ ...ntp, ...preview }} onClose={closeCustomize} onPreview={previewLook} />}
       {settingsOpen && <SettingsPanel data={data} onClose={() => go('/')} />}
       {ritual === 'plan' && <PlanNudge data={data} onPlan={() => go('/plan')} onClose={closeRitual} />}

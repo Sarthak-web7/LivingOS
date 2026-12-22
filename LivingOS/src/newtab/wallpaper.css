@@ -47,8 +47,9 @@ html.walled body::after {
 
 /* ---------- Glass ---------- */
 /* Frosted, tinted, a thin bright rim along the top like light catching the edge, a soft shadow.
-   The planner's two cards (.pl-side, .pl-main) are the same glass. */
-.ntp.walled :is(.search-field, .daystats, .sched, .ntp-side, .bm-island, .pl-side, .pl-main) {
+   The planner's two cards (.pl-side, .pl-main) and the Time page's cards (.tm-card) are the same glass.
+   Neither bends: over pages that scroll, the bent edge costs too much frame time. */
+.ntp.walled :is(.search-field, .daystats, .sched, .ntp-side, .bm-island, .pl-side, .pl-main, .tm-card) {
   background: rgba(16, 16, 20, var(--glass-tint, 0.6));
   backdrop-filter: blur(var(--glass-frost, 24px)) saturate(1.6);
   border-color: transparent;
@@ -133,7 +134,7 @@ html.walled .popover.timer-pop {
 
 /* ---------- Text on the photo ---------- */
 /* Grey text and hour lines step up a little so they don't sink into the photo. */
-.ntp.walled :is(.top, .ntp-hello, .ntp-grid, .pl-side, .pl-main) {
+.ntp.walled :is(.top, .ntp-hello, .ntp-grid, .pl-side, .pl-main, .tm-card) {
   --ash: #bebec7;
 }
 

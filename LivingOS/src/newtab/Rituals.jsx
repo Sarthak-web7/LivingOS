@@ -4,14 +4,15 @@ import { longDate } from '../shared/dates.js'
 import { estimate } from '../shared/format.js'
 import { saveRitual } from '../shared/ritual.js'
 import { crossedToday, daysLeft, isUrgent, leftText, tallySlots } from '../shared/tally.js'
-import { crossDay, deadlineTasks, todayTasks } from '../shared/tasks.js'
+import { crossDay, deadlineTasks, todayTasks, toPlace } from '../shared/tasks.js'
 import { Dialog } from '../ui/Dialog.jsx'
 import { PriorityIcon } from '../ui/Priority.jsx'
 import { Tally } from '../ui/Tally.jsx'
 import '../ui/events.css'
 import './tasks.css'
 
-// Morning: once a day, a nudge to give each task a time before the day gets away.
+// Morning: once a day, a nudge to look over the day before it gets away, and to give a time to
+// what's waiting for one (a block missed on an earlier day: every task has a time).
 export function PlanNudge({ data, onPlan, onClose }) {
   const { tasks, today } = data
   useEffect(() => {
@@ -19,7 +20,7 @@ export function PlanNudge({ data, onPlan, onClose }) {
   }, [today])
 
   const open = todayTasks(tasks, today).filter((t) => !t.done)
-  const unplaced = open.filter((t) => !t.start)
+  const unplaced = toPlace(tasks, today)
   const deadlines = deadlineTasks(tasks).slice(0, 2)
 
   const footer = (
@@ -38,11 +39,11 @@ export function PlanNudge({ data, onPlan, onClose }) {
     <Dialog title={longDate()} label="Plan your day" onClose={onClose} className="ritual-dialog" footer={footer}>
       <h3 className="ritual-h">Give today a shape</h3>
       <p className="muted ritual-p">
-        {open.length === 0
-          ? 'Nothing on today’s list yet. Add what you need to do, then give each thing a time.'
-          : unplaced.length
-            ? `${unplaced.length} of ${open.length} tasks have no time yet. Put each one somewhere in your day.`
-            : 'Every task has a time. Look over the day once more before it starts.'}
+        {unplaced.length
+          ? `${unplaced.length} ${unplaced.length === 1 ? 'task needs' : 'tasks need'} a time. Put each one somewhere in your day.`
+          : open.length === 0
+            ? 'Nothing planned for today yet. Add what you need to do, each at its time.'
+            : 'Look over the day once more before it starts.'}
       </p>
 
       {unplaced.length > 0 && (

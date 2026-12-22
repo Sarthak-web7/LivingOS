@@ -24,6 +24,15 @@
 - Greeting kept above the search; Customize can switch it to the clock or nothing.
 - The popup's quick-add box was left as it is (the request was about the new tab).
 
+## Later change: every task has a time (2026-12-22)
+
+The user: "remove the option for non-timed tasks, it shouldn't be a thing". So:
+
+- A task made without a time goes to the first free slot of its length on its day: from now on today, from the start of your day on other days (`suggestStart` in plan.js). The task dialog shows that time before you save, and the popup's quick add says where the task went ("Added “Essay outline” at 16:45.").
+- No way to take a time off: the dialog's × on the time and the Plan page card's "Remove time" are gone, and so is the length picker that only timeless tasks used.
+- The "Any time" row no longer holds tasks: it is the "All day" row, for Google Calendar's all-day events only. Those stay calendar entries and don't become tasks; a task made from one earlier goes, as if deleted in Google, unless it's done or edited here.
+- A block missed on its day isn't carried into today without its time: it waits in the Plan page's "To place" list (`toPlace` in tasks.js), with tasks saved without a time before this change, and the plan-your-day prompt and notification say how many need a time.
+
 ## Next: two-way Google Calendar sync (decided, not designed)
 - Direction: both ways.
 - Needs a one-time Google Cloud setup by the user (project, Calendar API, OAuth consent, a Chrome-extension client ID) and a fixed extension ID (`key` in the manifest).
