@@ -1,10 +1,10 @@
-// The boss fight's rules: one arena, the Wanderer against the Warden, about a minute or two.
+// The boss fight's rules: one arena, you against one of three bosses (bosses.js), about a minute or two.
 //
 // Every attack runs tell -> act -> recover. The tell is a pose and a sound you can learn,
 // and it always lasts at least MIN_TELL. Every attack has an answer: jump it, dash through
 // it (a dash makes you untouchable), cut it, or stand in a gap. Recovery is the opening.
-// The Warden changes at 65% and 30% health: it roars (pushing you back, no damage) and
-// gains attacks. In Phase III it chains two attacks with no pause, then recovers.
+// A boss with phases changes at its health thresholds: it roars (pushing you back, no damage)
+// and gains attacks. A boss with a Phase III chains two attacks there with no pause, then recovers.
 //
 // Pure logic, no DOM: it runs in Node for the tests and the bot simulation. It reports what
 // happened as events; the renderer and the sound turn them into pixels and noise.
@@ -14,16 +14,16 @@ export const H = 540
 export const FLOOR = 470
 export const LEFT = 52
 export const RIGHT = 908
-export const TIME_LIMIT = 150
 export const INTRO = 1.6
 
 const GRAVITY = 2200
 const MIN_TELL = 0.35
 const BOSS_H = 150
 const ROAR = 1.1
-const HP_BASE = 40 // slashes to win at difficulty 1 (spec said about 30; raised in tuning so fights last 60-110 s)
 const CROWD = 130 // within this, the boss's idle gap runs 6x faster
 const DYING = 1.4
+
+import { BOSSES } from './bosses.js'
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v))
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y
@@ -34,25 +34,33 @@ function circleRect(cx, cy, r, rect) {
   return (cx - nx) ** 2 + (cy - ny) ** 2 < r * r
 }
 
-// How low the Warden crouches in each pose, 0 standing to 1 deep. Its box shrinks with it.
+// How low the boss crouches in each pose, 0 standing to 1 deep. Its box shrinks with it, by up to 30%.
 const CROUCH = {
   tell: { lunge: 0.5, slam: 0.8, volley: 0.15, sweep: 0.5, pillars: 0.78, rain: 0.1 },
   act: { lunge: 0.28, slam: 0.35, volley: 0.15, sweep: 0.55, pillars: 0.78, rain: 0.1 },
 }
 
+// The boss's crouch now, 0 to 1. The renderer squashes the shape by the same amount.
+export function crouchOf(b) {
+  if (b.mode === 'tell' || b.mode === 'act') return CROUCH[b.mode][b.attack] ?? 0
+  if (b.mode === 'recover') return 0.4
+  return 0
+}
+
 /**
- * difficulty: 1 = standard first pass; difficultyFor() sets it.
+ * boss: 'easy' | 'medium' | 'hard', a key of BOSSES; its numbers are fixed.
  * rng: a () => [0, 1) source, so tests and the simulation can repeat a fight.
  */
-export function createGame({ difficulty = 1, rng = Math.random } = {}) {
-  const d = clamp(difficulty, 0.8, 2.2)
-  const pace = 1.05 + 0.25 * d // how fast the Warden moves and recovers
-  const tellScale = 1 / (0.7 + 0.3 * d) // longer tells on easier fights
-  const maxHp = Math.round(HP_BASE * (0.8 + 0.2 * d))
+export function createGame({ boss = 'hard', rng = Math.random } = {}) {
+  const spec = BOSSES[boss] ?? BOSSES.hard
+  const { pace, tellScale, hp: maxHp, phases } = spec
+  const known = new Set(spec.attacks)
   const rand = (a, b) => a + rng() * (b - a)
   const tellFor = (base) => Math.max(MIN_TELL, base * tellScale)
 
   const s = {
+    bossKey: BOSSES[boss] ? boss : 'hard',
+    limit: spec.timeLimit, // seconds on the fight clock before it's lost
     t: 0, // the fight clock: starts when the intro card is gone
     time: 0, // everything, intro and hitstop included
     intro: INTRO,
@@ -280,7 +288,7 @@ export function createGame({ difficulty = 1, rng = Math.random } = {}) {
     const b = s.boss
     const p = s.player
     const dist = Math.abs(p.x - b.x)
-    const pool = Object.keys(ATTACKS).filter((n) => ATTACKS[n].phases <= b.phase)
+    const pool = Object.keys(ATTACKS).filter((n) => known.has(n) && ATTACKS[n].phases <= b.phase)
     const weights = pool.map((name) => {
       let w = 1
       if (name === 'sweep') w = dist < ATTACKS.sweep.near ? 2.4 : 0
@@ -296,7 +304,7 @@ export function createGame({ difficulty = 1, rng = Math.random } = {}) {
       r -= weights[i]
       if (r <= 0 && weights[i] > 0) return pool[i]
     }
-    return 'volley'
+    return pool.findLast((n, i) => weights[i] > 0) ?? pool[0]
   }
 
   function clearHazards() {
@@ -309,12 +317,6 @@ export function createGame({ difficulty = 1, rng = Math.random } = {}) {
 
   // ---------- Boxes ----------
   const playerRect = (p) => ({ x: p.x - p.w / 2, y: p.y - p.h, w: p.w, h: p.h })
-
-  function crouchOf(b) {
-    if (b.mode === 'tell' || b.mode === 'act') return CROUCH[b.mode][b.attack] ?? 0
-    if (b.mode === 'recover') return 0.4
-    return 0
-  }
 
   function bossHeight(b) {
     // Lunging, it's bent low behind the glaive: low enough to jump at the top of a jump.
@@ -365,7 +367,8 @@ export function createGame({ difficulty = 1, rng = Math.random } = {}) {
       emit('bossDown', { x: b.x })
       return true
     }
-    const next = b.phase === 1 && b.hp <= b.maxHp * 0.65 ? 2 : b.phase === 2 && b.hp <= b.maxHp * 0.3 ? 3 : 0
+    const threshold = phases[b.phase - 1]
+    const next = threshold != null && b.hp <= b.maxHp * threshold ? b.phase + 1 : 0
     if (next) {
       b.phase = next
       b.vx = 0
@@ -411,7 +414,7 @@ export function createGame({ difficulty = 1, rng = Math.random } = {}) {
       }
     } else {
       s.t += dt
-      if (s.t >= TIME_LIMIT) return end(false, 'time')
+      if (s.t >= s.limit) return end(false, 'time')
     }
 
     updatePlayer(dt, input)
@@ -683,9 +686,3 @@ export function createGame({ difficulty = 1, rng = Math.random } = {}) {
   return { step, drainEvents, force, state: s }
 }
 
-// How hard today's boss is. Longer passes, later passes and the level setting all add up.
-export function difficultyFor({ minutes, passNo, level }) {
-  const lengthBonus = { 5: 0, 10: 0.06, 15: 0.12, 20: 0.16, 30: 0.24, 45: 0.32, 60: 0.4 }[minutes] ?? minutes / 150
-  const levelBase = { standard: 1, hard: 1.25, brutal: 1.5 }[level] ?? 1
-  return levelBase + lengthBonus + 0.07 * Math.max(0, passNo - 1)
-}

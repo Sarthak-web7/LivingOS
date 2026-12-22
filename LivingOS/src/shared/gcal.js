@@ -8,10 +8,12 @@
 // - Open tasks with a time go onto your main calendar; a task already linked stays linked.
 // - Priority, deadline and tag ride along hidden on the event. Done and tally marks stay here.
 // - When both sides changed since the last sync, the newer edit wins.
+// - A locked block that is running now ignores changes from Google until it ends (lock.js).
 //
 // A linked task carries gcal: { id, etag, sig }: the event's id, its version when last synced,
 // and sigOf() the task at that moment. A task whose sigOf() differs from gcal.sig has edits to send.
 import { addDays, dayKey, minToHm } from './dates.js'
+import { lockHolds } from './lock.js'
 import { DAY_MIN, DEFAULT_BLOCK } from './plan.js'
 import { NORMAL, newTask } from './tasks.js'
 
@@ -113,6 +115,10 @@ export function isTaskEvent(event) {
 
 const linkOf = (event, task) => ({ id: event.id, etag: event.etag, sig: sigOf(task) })
 const editedAfter = (dirty, taskId, event) => Boolean(dirty[taskId]) && dirty[taskId] > Date.parse(event.updated || 0)
+const lockedAt = (task, now) => {
+  const d = new Date(now)
+  return lockHolds(task, dayKey(d), d.getHours() * 60 + d.getMinutes())
+}
 
 // Merges the main calendar's events from `from` (today) up to `to` into the task list.
 // `dirty` holds when each task was last edited here; `deleting` the event ids about to be deleted.
@@ -139,6 +145,7 @@ export function planPull({ tasks, events, dirty = {}, deleting = [], from, to, n
     if (task) {
       if (task.gcal?.id === event.id && task.gcal.etag === event.etag) continue
       if (editedAfter(dirty, task.id, event)) continue // your newer edit goes up in the push
+      if (lockedAt(task, now)) continue // a running locked block waits; the next pull after it ends applies this
       Object.assign(task, eventToFields(event))
       task.gcal = linkOf(event, task)
       changed = true
@@ -160,9 +167,10 @@ export function planPull({ tasks, events, dirty = {}, deleting = [], from, to, n
 // now (null if Google no longer has it). Deleted there, or no longer a task's event (made all day):
 // the task goes too, unless it's done or has edits not yet sent (then it stays, unlinked). Moved:
 // the task follows.
-export function applyLookup(tasks, taskId, event, dirty = {}) {
+export function applyLookup(tasks, taskId, event, dirty = {}, now = Date.now()) {
   return tasks.flatMap((t) => {
     if (t.id !== taskId) return [t]
+    if (lockedAt(t, now)) return [t]
     if (!event || !isTaskEvent(event)) return t.done || dirty[t.id] ? [{ ...t, gcal: null }] : []
     if (editedAfter(dirty, t.id, event)) return [t]
     const next = { ...t, ...eventToFields(event) }

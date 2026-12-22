@@ -9,11 +9,12 @@
 //           talismans, jump sweeps, stand in the gaps. Attacks in openings.
 // reactive: the same player with a person's spread: 180-300 ms reactions, ~50 ms timing error.
 // sloppy:   walks at the boss, mashes attack, jumps at random, never reacts.
-// Targets: reactive 20-40% at standard on the first pass and less on hard, its wins taking
-// 60-110 s; sloppy 2% or less. clean is a reference line: fairness itself is pinned by the
-// tests (every attack warns at least 0.35 s, at any difficulty).
+// Targets per boss (reactive): easy wins 65-75% in 25-45 s, medium 40-50% in 45-75 s, hard 20-30%
+// in 70-110 s; sloppy 2% or less on medium and hard. clean is a reference line: fairness itself is
+// pinned by the tests (every attack warns at least 0.35 s, for every boss).
 import { pathToFileURL } from 'node:url'
-import { createGame, difficultyFor, FLOOR } from '../src/boss/game.js'
+import { BOSSES } from '../src/boss/bosses.js'
+import { createGame, FLOOR } from '../src/boss/game.js'
 
 const STEP = 1 / 120
 const REACTION = 0.22
@@ -277,9 +278,9 @@ export function sloppyBot(rng) {
   }
 }
 
-export function play(makeBot, difficulty, seed) {
+export function play(makeBot, boss, seed) {
   const rng = seeded(seed)
-  const game = createGame({ difficulty, rng })
+  const game = createGame({ boss, rng })
   const think = makeBot(seeded(seed * 31 + 7))
   const s = game.state
   for (let i = 0; i < 200 / STEP && !s.over; i++) {
@@ -299,10 +300,7 @@ const median = (xs) => {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const runs = Number(process.argv[2] ?? 300)
   const firstSeed = Number(process.argv[3] ?? 1)
-  const settings = [
-    ['standard, pass 1, 10 min', difficultyFor({ minutes: 10, passNo: 1, level: 'standard' })],
-    ['hard, pass 1, 10 min', difficultyFor({ minutes: 10, passNo: 1, level: 'hard' })],
-  ]
+  const settings = Object.keys(BOSSES).map((key) => [`${key} (${BOSSES[key].name})`, key])
   // reactive is the difficulty target; clean shows the ceiling for flawless timing.
   const bots = [
     ['clean', () => reactiveBot()],

@@ -55,7 +55,7 @@ export function ReviewDialog({ data, onClose }) {
           <b>{duration(s.productiveSec)}</b> productive
         </span>
         <span>
-          <b>{duration(s.distractedSec)}</b> of {s.budgetMin}m distracted
+          <b>{duration(s.distractedSec)}</b> of {s.budgetMin}m limit distracted
         </span>
         <span>
           <b>{s.done}</b> of {s.planned} done

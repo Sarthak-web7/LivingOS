@@ -1,91 +1,477 @@
+/* The pin icon's panel, 360 px wide. Over a page (html.over) it's clear and the island's glass is behind
+   it (public/panel.js); in Chrome's own popup window, which can't be see-through, it's the same
+   colour, solid. */
+html,
+body {
+  background: #121216;
+}
+
+html {
+  scrollbar-width: none; /* in a very short window it scrolls, without a bar over the glass */
+}
+
+html.over,
+html.over body {
+  background: transparent;
+}
+
 body {
   width: 360px;
+  max-width: 100%;
+  overflow-x: hidden;
 }
-
-.small { font-size: 13px; }
 
 .popup {
-  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 600px; /* the tallest Chrome lets a popup be */
+  padding: 10px 12px 12px;
+  font-size: 13.5px;
 }
 
-.p-row {
+/* Only the task list gives way when there isn't room, so adding a task never slides out of view. */
+.popup > * {
+  flex: none;
+}
+
+.popup > .p-next {
+  flex: 0 1 auto;
+  min-height: 80px;
+  overflow: auto;
+}
+
+.popup :is(.p-next, .p-list) {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+}
+
+.popup p,
+.popup h1,
+.popup ul {
+  margin: 0;
+  padding: 0;
+}
+
+.popup ul {
+  list-style: none;
+}
+
+/* Darker wells in the glass: grey text stays readable when the page behind is white. */
+.p-card {
+  border-radius: 16px;
+  background: rgba(0, 0, 0, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
+}
+
+.popup {
+  --ash: #c4c4cc;
+}
+
+.p-dim {
+  font-size: 12.5px;
+  color: var(--ash);
+}
+
+.p-dim.rose-c {
+  color: var(--rose);
+}
+
+/* ---------- Top ---------- */
+.p-top {
   display: flex;
+  align-items: center;
   justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
+  padding-left: 4px;
+}
+
+.p-home {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ash);
+  transition: color var(--fast) var(--ease);
+}
+
+.p-home:hover {
+  color: var(--paper);
+}
+
+/* ---------- Buttons ---------- */
+.p-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.1);
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background var(--fast) var(--ease);
+}
+
+.p-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.p-btn.main {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.p-btn.main:hover {
+  background: #fff;
+}
+
+.p-chip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background var(--fast) var(--ease);
+}
+
+.p-chip:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.p-chip.light {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.p-chip.light:hover {
+  background: #fff;
+}
+
+.p-chip svg {
+  margin-right: -3px;
+  transition: transform var(--fast) var(--ease);
+}
+
+.p-chip[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.p-acts {
+  display: flex;
+  gap: 8px;
+}
+
+/* ---------- A question waiting ---------- */
+.p-ask {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 10px 10px 16px;
+}
+
+.p-ask p {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.p-ask b {
+  font-weight: 600;
+}
+
+/* ---------- Now ---------- */
+.p-now {
+  padding: 14px 16px 16px;
+}
+
+.p-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.p-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ash);
+}
+
+.p-state::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.p-state.live::before {
+  animation: p-pulse 2s ease-in-out infinite;
+}
+
+@keyframes p-pulse {
+  50% { opacity: 0.35; }
 }
 
 .p-title {
-  margin-top: 8px;
-  font-size: 17px;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 16px;
   font-weight: 600;
+  line-height: 1.3;
   letter-spacing: -0.01em;
   overflow-wrap: anywhere;
 }
 
-.p-actions {
-  margin-top: 16px;
+.p-clock {
   display: flex;
-  align-items: center;
-  gap: 16px;
+  align-items: baseline;
+  gap: 8px;
 }
 
-.p-pill {
-  height: 36px;
-  flex: 1;
-}
-
-.p-block {
-  margin-top: 16px;
-  padding-top: 16px;
-  border-top: 1px solid var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  font-size: 14px;
+.p-clock > :first-child {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.02em;
 }
 
 .p-meter {
+  display: block;
   height: 4px;
   border-radius: 2px;
-  background: var(--line);
+  background: rgba(255, 255, 255, 0.14);
   overflow: hidden;
 }
 
 .p-meter span {
   display: block;
   height: 100%;
-  background: var(--paper);
   border-radius: 2px;
+  background: var(--c, var(--paper));
 }
 
-.p-meter span.over {
+.p-meter.rose span {
   background: var(--rose);
 }
 
-.p-pass span:first-child {
+.p-now .p-meter {
+  margin-top: 6px;
+}
+
+.p-now .p-acts {
+  margin-top: 14px;
+}
+
+.p-now > .p-btn {
+  width: 100%;
+  margin-top: 12px;
+}
+
+/* ---------- This page ---------- */
+.p-page {
+  padding: 10px 10px 10px 14px;
+}
+
+.p-pagerow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.p-site {
   flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.35;
+}
+
+.p-site > *,
+.p-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.p-host {
+  font-weight: 500;
+}
+
+.p-pick {
+  margin: 8px -4px 0 -8px;
+}
+
+.p-pick .p-list {
+  max-height: 119px; /* three and a half rows: the cut one says it scrolls */
+  overflow: auto;
+}
+
+.p-pick .p-list + .p-task {
+  margin-top: 4px;
+}
+
+.p-confirm {
+  padding: 10px 4px 4px 0;
+}
+
+.p-confirm .p-acts {
+  margin-top: 10px;
+}
+
+/* ---------- Today ---------- */
+.p-today {
+  padding: 6px;
+}
+
+.p-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.p-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 7px 10px 9px;
+  border-radius: 11px;
+  text-align: left;
+  transition: background var(--fast) var(--ease);
+}
+
+.p-stat:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.p-num {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.p-stat .p-meter {
+  width: 100%;
+  height: 3px;
+  margin-top: 6px;
+}
+
+.p-pass {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 4px 4px 10px;
+}
+
+/* ---------- Task rows ---------- */
+.p-next {
+  padding: 6px;
+}
+
+.p-task {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 10px;
+  text-align: left;
+  transition: background var(--fast) var(--ease);
+}
+
+.p-task:hover,
+.p-task:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.p-task.rose {
+  --c: var(--rose);
+}
+
+.p-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c, #8a8a93);
+}
+
+.p-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.p-at {
+  font-size: 12.5px;
+  color: var(--ash);
+}
+
+.p-go {
+  flex: none;
+  color: var(--ash);
+}
+
+.p-task:hover .p-go {
+  color: var(--paper);
+}
+
+/* ---------- Add a task ---------- */
+.p-add {
+  padding: 0 8px 0 14px;
+}
+
+.p-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  color: var(--ash);
+}
+
+.p-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--paper);
+}
+
+.p-field input::placeholder {
+  color: var(--ash);
+}
+
+.p-tokens {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 0 12px 26px;
+}
+
+.p-token {
+  padding: 2px 9px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.1);
+  font-size: 12px;
 }
 
 .p-added {
-  margin: 0;
-}
-
-.p-open {
-  margin-top: 16px;
-  width: 100%;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  height: 36px;
-  border-radius: var(--r-row);
+  gap: 8px;
+  padding: 0 0 8px 26px !important;
+  font-size: 12.5px;
   color: var(--ash);
-  font-size: 14px;
-  transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
-}
-
-.p-open:hover {
-  color: var(--paper);
-  background: var(--graphite);
 }

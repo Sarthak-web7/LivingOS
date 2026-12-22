@@ -1,7 +1,8 @@
-import { AlignLeft, Clock, Flag, Globe, Hash, Palette, Trash2, X } from 'lucide-react'
+import { AlignLeft, Clock, Flag, Globe, Hash, Lock, Palette, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { colorHex, knownColor, tagColor } from '../shared/colors.js'
 import { hmToMin } from '../shared/dates.js'
+import { lockText } from '../shared/lock.js'
 import { DEFAULT_BLOCK, minLabel, suggestStart } from '../shared/plan.js'
 import { send } from '../shared/store.js'
 import { isUrgent, leftText, daysLeft } from '../shared/tally.js'
@@ -40,6 +41,8 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
   const notes = value('notes')
   const sites = value('sites') ?? []
   const helpers = value('helpers') ?? []
+  const locked = Boolean(value('locked'))
+  const [refused, setRefused] = useState('') // why a running locked block refused the save or the delete
   const [online, setOnline] = useState(base.sites.length > 0 || base.helpers.length > 0)
   const [siteText, setSiteText] = useState('')
   const [siteError, setSiteError] = useState('')
@@ -104,13 +107,15 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
       tag: tag || null,
       color: color ?? null,
       notes: notes?.trim() || null,
+      locked,
     }
     // Only what you changed here, so a helper added in the background meanwhile isn't lost.
     if ('sites' in picked || siteList !== sites) fields.sites = siteList
     if ('helpers' in picked) fields.helpers = helpers
     if (editing) {
       if (due && !task.due) fields.tallyFrom = today
-      await patchTask(task.id, fields)
+      const r = await patchTask(task.id, fields)
+      if (r?.ok === false) return setRefused(lockText(r))
     } else {
       await addTask(fields)
     }
@@ -119,8 +124,9 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
   }
 
   async function remove() {
+    const r = await removeTask(task.id)
+    if (r?.ok === false) return setRefused(lockText(r))
     if (timerId === task.id) await send('timer:stop')
-    await removeTask(task.id)
     onClose()
   }
 
@@ -176,6 +182,12 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
           <span className="muted">–</span>
           <TimeButton value={endMin} after={startMin} onChange={(m) => pick('estimate', m - startMin)} />
           <span className="muted small prop-note">{spanText(endMin - startMin)}</span>
+        </Prop>
+
+        <Prop name="lock" icon={<Lock size={16} strokeWidth={1.5} />} label="Lock my sites">
+          <button type="button" role="switch" aria-checked={locked} aria-label="Lock my sites" className="switch" onClick={() => pick('locked', !locked)}>
+            <span />
+          </button>
         </Prop>
 
         <Prop name="online" icon={<Globe size={16} strokeWidth={1.5} />} label="Online" top>
@@ -255,6 +267,11 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
           />
         </Prop>
       </div>
+      {refused && (
+        <p className="small amber-c td-refused" role="alert">
+          {refused}
+        </p>
+      )}
     </Dialog>
   )
 }

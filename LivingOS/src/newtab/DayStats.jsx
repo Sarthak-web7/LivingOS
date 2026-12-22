@@ -39,7 +39,7 @@ export function DayStats({ data, now }) {
         <span className="ds-num num focus-c">{duration(productive)}</span>
         <span className="ds-label">Productive</span>
       </a>
-      <a className="ds" href="#/time" title={`${Math.floor(distracted / 60)} of ${settings.budgetMin} min distraction budget`}>
+      <a className="ds" href="#/time" title={`${Math.floor(distracted / 60)} of ${settings.budgetMin} min daily limit`}>
         <span className={`ds-num num ${over ? 'rose-c' : ''}`}>{duration(distracted)}</span>
         <span className="ds-label">Distracted</span>
         <span className="ds-meter" aria-hidden="true">

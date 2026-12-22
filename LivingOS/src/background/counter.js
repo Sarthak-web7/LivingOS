@@ -9,12 +9,12 @@ import { dayKey } from '../shared/dates.js'
 import { activeElsewhere, beatMatters, pickPage } from '../shared/engage.js'
 import { islandView } from '../shared/island.js'
 import { nextAsk, planReached, timeIn } from '../shared/plan.js'
-import { answer, emptyTrack, pause, pin, resume, step, timerStart } from '../shared/productive.js'
+import { answer, emptyTrack, pause, pin, resume, step, taskPassesOf, timerStart } from '../shared/productive.js'
 import { getSettings } from '../shared/settings.js'
 import { hostOf } from '../shared/sites.js'
 import { dayStoreKey, normalizeDay } from '../shared/store.js'
 import { getTasks, setDone, updateTasks } from '../shared/tasks.js'
-import { writeSpans } from './day.js'
+import { updateDay, writeSpans } from './day.js'
 import * as notify from './notify.js'
 
 const IDLE_SEC = 120
@@ -28,7 +28,7 @@ const minuteOfDay = (ms) => (ms - new Date(ms).setHours(0, 0, 0, 0)) / 60000
 
 async function load(now) {
   const [local, session, settings, tasks] = await Promise.all([
-    chrome.storage.local.get(['track', 'timer', 'lastWorked', 'islandSpots', 'doneAsk']),
+    chrome.storage.local.get(['track', 'timer', 'lastWorked', 'islandSpots', 'doneAsk', 'passes']),
     chrome.storage.session.get(['beats', 'dismissed']),
     getSettings(),
     getTasks(),
@@ -41,7 +41,17 @@ async function load(now) {
     doneAsk: local.doneAsk ?? null,
     beats: session.beats ?? {},
     dismissed: session.dismissed ?? {},
-    ctx: { now, today, nowMin: minuteOfDay(now), tasks, sites: settings.sites, island: settings.island !== false, lastWorked: local.lastWorked ?? {} },
+    ctx: {
+      now,
+      today,
+      nowMin: minuteOfDay(now),
+      tasks,
+      sites: settings.sites,
+      island: settings.island !== false,
+      limitSec: settings.budgetMin * 60,
+      lastWorked: local.lastWorked ?? {},
+      taskPasses: taskPassesOf(local.passes, now),
+    },
   }
 }
 
@@ -199,10 +209,26 @@ export function timer(op, taskId) {
   return apply((s) => timerOp(s, op, taskId))
 }
 
-// A press on a notice (note, drift, review, seen): notify.js does it; a Start timer comes back here.
+// A press on a notice (note, drift, review, start, seen): notify.js does it; a Start timer, or the
+// timer stopping for "Take a break", comes back here.
 async function noticeOp(s, msg) {
   const r = await notify.act(msg, s)
-  return r?.timerStart ? timerOp(s, 'start', r.timerStart) : {}
+  if (r?.timerStart) return timerOp(s, 'start', r.timerStart)
+  if (r?.timerStop) return timerOp(s, 'stop')
+  return {}
+}
+
+// "Start 2 minutes" on the gate: the task's timer starts, the start counts, and two minutes on the island
+// asks "Keep going?" (notify.update turns startCheck into that ask).
+export function startBegin({ taskId }) {
+  return apply(async (s) => {
+    if (!s.ctx.tasks.some((t) => t.id === taskId && !t.done)) return null
+    await chrome.storage.local.set({ startCheck: { taskId, at: s.ctx.now, day: s.ctx.today } })
+    await updateDay((day) => {
+      day.gate.starts += 1
+    }, s.ctx.today)
+    return timerOp(s, 'start', taskId)
+  })
 }
 
 // The same presses from the dashboard's list.
@@ -230,6 +256,7 @@ export function act(msg, sender) {
   return apply(async (s) => {
     const { action } = msg
     if (['note', 'drift', 'review'].includes(action)) return noticeOp(s, msg)
+    if (action === 'start' && msg.answer) return noticeOp(s, msg) // "Keep going?"; without one it starts a timer
     if (s.timer && ['pause', 'resume', 'stop'].includes(action)) return timerOp(s, action)
     if (action === 'pause') return pause(s.track, s.timer, s.ctx)
     if (action === 'resume') return resume(s.track, s.timer, s.ctx)

@@ -1,0 +1,52 @@
+/* YouTube on a task pass (src/content/video.js puts livingos-focus on <html> only while one is live):
+   no feed, no Shorts, no related column, nothing queued up next. YouTube's markup changes often, so
+   these selectors are best-effort; the video checks don't depend on them. */
+
+/* The home feed: the search bar stays. */
+html.livingos-focus ytd-browse[page-subtype="home"] #contents,
+html.livingos-focus ytd-browse[page-subtype="home"] #header,
+html.livingos-focus ytm-browse ytm-rich-grid-renderer,
+html.livingos-focus ytm-browse ytm-feed-filter-chip-bar-renderer {
+  display: none !important;
+}
+
+/* Shorts: the shelves, single Shorts in results, the guide entries and the Shorts player. */
+html.livingos-focus ytd-reel-shelf-renderer,
+html.livingos-focus ytd-rich-shelf-renderer[is-shorts],
+html.livingos-focus ytd-rich-section-renderer:has(ytd-rich-shelf-renderer[is-shorts]),
+html.livingos-focus ytd-video-renderer:has(a[href^="/shorts/"]),
+html.livingos-focus grid-shelf-view-model:has(a[href^="/shorts/"]),
+html.livingos-focus ytd-guide-entry-renderer:has(a[href^="/shorts"]),
+html.livingos-focus ytd-mini-guide-entry-renderer:has(a[href^="/shorts"]),
+html.livingos-focus ytd-shorts,
+html.livingos-focus ytm-reel-shelf-renderer,
+html.livingos-focus ytm-shorts-lockup-view-model,
+html.livingos-focus ytm-pivot-bar-item-renderer:has(.pivot-shorts),
+html.livingos-focus ytm-shorts-player-renderer {
+  display: none !important;
+}
+
+/* The related column beside (or under) the video. */
+html.livingos-focus #secondary #related,
+html.livingos-focus ytd-watch-next-secondary-results-renderer,
+html.livingos-focus ytm-item-section-renderer[data-content-type="related"],
+html.livingos-focus ytm-single-column-watch-next-results-renderer ytm-item-section-renderer:has(ytm-video-with-context-renderer) {
+  display: none !important;
+}
+
+/* The end screen, its cards, and autoplay's up-next countdown. */
+html.livingos-focus .ytp-ce-element,
+html.livingos-focus .html5-endscreen,
+html.livingos-focus .ytp-endscreen-content,
+html.livingos-focus .ytp-autonav-endscreen-countdown-overlay,
+html.livingos-focus .ytp-autonav-endscreen-upnext-container,
+html.livingos-focus .ytp-autonav-toggle-button-container,
+html.livingos-focus .ytp-next-button {
+  display: none !important;
+}
+
+/* Hover previews in lists. */
+html.livingos-focus ytd-video-preview,
+html.livingos-focus #video-preview {
+  display: none !important;
+}

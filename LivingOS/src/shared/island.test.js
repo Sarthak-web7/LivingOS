@@ -167,6 +167,12 @@ test("the review lists today's open tasks", () => {
   assert.equal(v.question.numbers, '0m productive, 0m distracted')
 })
 
+test('"Keep going?" after Start 2 minutes', () => {
+  const ask = { id: `start:${T0}`, kind: 'start', day: '2026-12-22', at: T0, shownAt: T0, open: true, taskId: 'ml', before: '2 minutes in. ', strong: 'Keep going?', after: '', seen: true }
+  const v = keep(view({ notice: { ask, note: null } }))
+  assert.deepEqual(v.question, { id: `start:${T0}`, kind: 'start', before: '2 minutes in. ', strong: 'Keep going?', after: '', yes: 'Keep going', no: 'Take a break' })
+})
+
 test("a tab's own question comes first", () => {
   const helperQ = { id: `helper:${T0}`, kind: 'helper', taskId: 'ml', tabId: 1, host: 'developer.mozilla.org', at: T0 }
   const t = track({ hop: { taskId: 'ml', start: T0 - 420_000, held: [] }, seen: seenOn(MDN), question: helperQ })
@@ -263,14 +269,14 @@ test("on a distracting site, the quiet island shows today's distracted time", ()
   assert.equal(v.label, 'Distracted, 10 minutes today')
 })
 
-test('no island on a site behind the gate, timer or not; YouTube is the one gated site that keeps it', () => {
-  const gated = ctx({ sites: ['youtube.com', 'reddit.com', 'x.com'] })
-  const quiet = { track: track({ active: null }), ctx: gated }
-  assert.equal(view({ url: 'https://www.reddit.com/r/all', ...quiet }), null)
-  assert.equal(view({ url: 'https://x.com/home', ...quiet }), null)
-  const timer = { taskId: 'ml', startedAt: T0, accMs: 0, runningSince: T0, lastSeen: T0 }
-  assert.equal(view({ url: 'https://old.reddit.com/', ...quiet, timer }), null)
-  assert.equal(keep(view({ url: 'https://www.youtube.com/watch?v=1', ...quiet })).mode, 'distract')
-  assert.equal(keep(view({ url: 'https://m.youtube.com/', ...quiet, timer })).mode, 'timer')
-  assert.equal(keep(view({ url: SO, ...quiet })).mode, 'rest', 'ungated sites keep it')
+test("a listed site's island counts down the day's limit; past it, the distracted time", () => {
+  const limited = ctx({ sites: ['youtube.com', 'reddit.com'], limitSec: 3600 })
+  const at = (seconds, url) => keep(view({ url, track: track({ active: null }), ctx: limited, day: segs([[36000, 36000 + seconds, 'd']]) }))
+  const reddit = at(2520, 'https://www.reddit.com/r/all')
+  assert.deepEqual([reddit.mode, reddit.minutes, reddit.planned, reddit.visit], ['distract', '18m', 'left of 1h', false])
+  assert.equal(reddit.label, "18m left of today's 1h limit")
+  const youtube = at(2520, 'https://m.youtube.com/')
+  assert.equal(youtube.visit, true, 'YouTube offers a visit for a task')
+  const past = at(3900, 'https://www.reddit.com/')
+  assert.deepEqual([past.minutes, past.planned], ['1h 05m', 'distracted today'])
 })

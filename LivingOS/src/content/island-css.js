@@ -17,10 +17,40 @@ export const ISLAND_CSS = `
     font: 500 13px/1 var(--f); color: var(--paper);
     -webkit-font-smoothing: antialiased; text-align: left;
   }
-  .spot.r { right: 16px; align-items: flex-end; }
-  .spot.l { left: 16px; align-items: flex-start; }
-  .spot.t { top: 16px; }
+  .spot.r { right: 16px; align-items: flex-end; --ox: 100%; }
+  .spot.l { left: 16px; align-items: flex-start; --ox: 0%; }
+  .spot.t { top: 16px; --oy: 0%; }
+  .spot.b { --oy: 100%; }
   .spot[hidden] { display: none; }
+
+  /* The glass: one shape that stays on screen and springs to the size of what it shows (the script
+     sets its size and animates it). What it shows sits in a face pinned to the island's corner, so a
+     new shape grows out of that corner; a face on its way out fades over the new one. */
+  .shell {
+    position: relative; flex: none; overflow: hidden;
+    border-radius: 19px;
+    background-image: var(--sheen); background-color: var(--glass);
+    -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
+    box-shadow: var(--rim), var(--drop);
+    transition: background-color .2s ease, box-shadow .35s ease;
+  }
+  .shell.wide { --drop: 0 14px 36px rgba(0,0,0,.28); }
+  /* Where nothing counts: a grey number and an empty ring keep it quiet, and the glass keeps it in
+     sight on a dark page. */
+  .shell:has(> .face:not(.out) > .isl:hover) { background-color: rgba(28, 28, 33, .74); }
+  /* The capsule fills the glass, which clips: its focus ring goes on the glass. */
+  .shell:has(> .face:not(.out) > .isl:focus-visible) { outline: 2px solid var(--day); outline-offset: 2px; }
+  .isl:focus-visible { outline: none; }
+  .face { position: absolute; display: grid; width: max-content; transform-origin: var(--ox) var(--oy); }
+  .spot.r .face { right: 0; }
+  .spot.l .face { left: 0; }
+  .spot.t .face { top: 0; }
+  .spot.b .face { bottom: 0; }
+  .face.out { pointer-events: none; }
+  /* A minute rolling over: the new character rises in, the old one rises out over it. */
+  .roll { position: relative; display: inline-block; white-space: pre; }
+  .roll .in { display: inline-block; white-space: pre; }
+  .roll .was { position: absolute; left: 0; top: 0; white-space: pre; }
   button {
     all: unset; box-sizing: border-box; cursor: pointer;
     font: inherit; color: inherit;
@@ -52,21 +82,14 @@ export const ISLAND_CSS = `
   .isl {
     display: inline-flex; align-items: center; gap: 26px;
     height: 38px; padding: 0 15px 0 8px; border-radius: 19px;
-    background: var(--sheen), var(--glass); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
-    box-shadow: var(--rim), var(--drop);
     font: 600 14px/1 var(--f);
     touch-action: none; user-select: none; -webkit-user-select: none;
   }
   .isl.dragging { cursor: grabbing; }
-  /* Where nothing counts: a grey number and an empty ring keep it quiet, and the glass keeps it in
-     sight on a dark page. */
-  .isl:hover { background: var(--sheen), rgba(28, 28, 33, .74); }
 
   .isx {
     box-sizing: border-box; width: 286px; max-width: calc(100vw - 32px);
     border-radius: 26px; padding: 16px 16px 14px;
-    background: var(--sheen), var(--glass); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
-    box-shadow: var(--rim), 0 14px 36px rgba(0,0,0,.28);
   }
   .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .lab { display: flex; align-items: center; gap: 7px; font: 500 11.5px/1 var(--f); color: var(--ash); }
@@ -107,22 +130,16 @@ export const ISLAND_CSS = `
   .pick .sub { padding-top: 4px; }
   .starts { margin-top: 0; max-height: 190px; }
 
-  /* After ×: Hidden, with Undo, for a few seconds; it fades just before it goes. */
+  /* After ×: Hidden, with Undo, for a few seconds; then the island shrinks away. */
   .undo {
     display: inline-flex; align-items: center; gap: 14px;
     height: 38px; padding: 0 4px 0 15px; border-radius: 19px;
-    background: var(--sheen), var(--glass); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
-    box-shadow: var(--rim), var(--drop);
-    animation: undo-out .35s ease-in 4.65s forwards;
   }
   .undo .t { color: var(--ash); }
-  @keyframes undo-out { to { opacity: 0; transform: translateY(4px); } }
 
   .ask {
     box-sizing: border-box; display: inline-flex; align-items: center; gap: 10px;
     min-height: 44px; max-width: min(330px, calc(100vw - 32px)); padding: 7px 7px 7px 10px; border-radius: 22px;
-    background: var(--sheen), var(--glass); -webkit-backdrop-filter: var(--frost); backdrop-filter: var(--frost);
-    box-shadow: var(--rim), var(--drop);
   }
   .ask .q { font: 500 12.5px/1.3 var(--f); margin-right: 2px; }
   .ask .q b { font-weight: 600; }
@@ -153,8 +170,9 @@ export const ISLAND_CSS = `
   .row .btns { grid-column: 2 / 4; display: flex; gap: 6px; }
   .btn.sm { height: 24px; padding: 0 9px; border-radius: 12px; font: 500 11.5px/24px var(--f); }
 
-  .glow { animation: glow 2.4s ease-in-out .6s 1; }
-  .full { animation: full 2.4s ease-in-out .3s 1; }
+  /* Once, on the glass, when a question or heads-up arrives (after the shape settles) or the timer fills. */
+  .shell.glow { animation: glow 2.4s ease-in-out .6s 1; }
+  .shell.full { animation: full 2.4s ease-in-out .3s 1; }
   @keyframes glow {
     0%, 100% { box-shadow: var(--rim), var(--drop), 0 0 0 0 rgba(157,189,255,0); }
     45% { box-shadow: var(--rim), var(--drop), 0 0 0 6px rgba(157,189,255,.35); }
@@ -163,5 +181,5 @@ export const ISLAND_CSS = `
     0%, 100% { box-shadow: var(--rim), var(--drop), 0 0 0 0 rgba(233,180,76,0); }
     45% { box-shadow: var(--rim), var(--drop), 0 0 0 6px rgba(233,180,76,.35); }
   }
-  @media (prefers-reduced-motion: reduce) { .glow, .full, .undo { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .shell.glow, .shell.full { animation: none; } }
 `

@@ -1,7 +1,8 @@
 // Rules and fairness of the boss fight. Run with: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createGame, difficultyFor, FLOOR, INTRO, TIME_LIMIT } from './game.js'
+import { BOSSES } from './bosses.js'
+import { createGame, FLOOR, INTRO } from './game.js'
 
 const STEP = 1 / 120
 const NONE = {}
@@ -57,8 +58,11 @@ test('intro holds the clock and the boss', () => {
   assert.ok(seen.some((e) => e.type === 'introEnd'))
 })
 
-test('phases change at 65% and 30% health', () => {
-  const game = ready()
+const invulnerable = (g) => (g.state.player.inv = 9)
+const tellsIn = (seen) => seen.filter((e) => e.type === 'tell').map((e) => e.attack)
+
+test('the hard boss changes phase at 65% and 30%', () => {
+  const game = ready({ boss: 'hard' })
   const b = game.state.boss
   b.hp = Math.floor(0.65 * b.maxHp) + 1
   hitBoss(game)
@@ -112,11 +116,11 @@ const DANGER = {
   rain: (b) => b.x - 300,
 }
 
-for (const name of Object.keys(DANGER)) {
-  test(`${name} warns at least 0.35 s before it can hurt, at the hardest difficulty`, () => {
-    const game = ready({ difficulty: 2.2 })
+for (const [key, boss] of Object.entries(BOSSES)) for (const name of boss.attacks) {
+  test(`every attack warns at least 0.35 s, for every boss: ${key} ${name}`, () => {
+    const game = ready({ boss: key })
     const { player: p, boss: b } = game.state
-    b.phase = name === 'rain' ? 3 : name === 'pillars' ? 2 : 1
+    b.phase = Math.min(name === 'rain' ? 3 : name === 'pillars' ? 2 : 1, boss.phases.length + 1)
     p.x = DANGER[name](b)
     p.y = FLOOR
     game.force(name)
@@ -129,8 +133,9 @@ for (const name of Object.keys(DANGER)) {
   })
 }
 
-test('the return lunge re-warns at least 0.35 s, at the hardest difficulty', () => {
-  const game = ready({ difficulty: 2.2 })
+// The second leg comes only from phase 2 on, so only the bosses that reach it.
+for (const key of ['medium', 'hard']) test(`the return lunge re-warns at least 0.35 s: ${key}`, () => {
+  const game = ready({ boss: key })
   const { player: p, boss: b } = game.state
   b.phase = 2
   p.x = b.x - 200
@@ -193,9 +198,65 @@ test('the fight ends at the time limit, and hitstop does not run the clock', () 
   const t0 = s.t
   run(game, 0.25)
   assert.equal(s.t, t0)
-  run(game, TIME_LIMIT + 1, NONE, () => (s.player.inv = 9))
+  run(game, s.limit + 1, NONE, invulnerable)
   assert.equal(s.over?.reason, 'time')
   assert.equal(s.over.won, false)
+})
+
+test('each boss ends at its own time limit', () => {
+  for (const [key, limit] of [['easy', 75], ['medium', 110], ['hard', 150]]) {
+    const game = ready({ boss: key })
+    const s = game.state
+    assert.equal(s.limit, limit)
+    assert.equal(s.bossKey, key)
+    run(game, limit - 1, NONE, invulnerable)
+    assert.equal(s.over, null, `${key} ended early`)
+    run(game, 1.5, NONE, invulnerable)
+    assert.equal(s.over?.reason, 'time', key)
+  }
+})
+
+test('the easy boss stays in phase 1 and only lunges and slams', () => {
+  const game = ready({ boss: 'easy' })
+  const b = game.state.boss
+  b.hp = 2
+  hitBoss(game)
+  assert.equal(b.phase, 1)
+  assert.notEqual(b.mode, 'roar')
+  b.timer = 0.5
+  const tells = tellsIn(run(game, 60, NONE, invulnerable))
+  assert.ok(tells.length > 10, `only ${tells.length} attacks`)
+  assert.ok(tells.every((a) => a === 'lunge' || a === 'slam'), tells.join())
+  assert.equal(b.phase, 1)
+})
+
+test('the medium boss changes phase at 50% and never sweeps or rains', () => {
+  const game = ready({ boss: 'medium' })
+  const b = game.state.boss
+  b.hp = Math.floor(0.6 * b.maxHp)
+  hitBoss(game)
+  assert.equal(b.phase, 1, 'no change at 60%')
+  run(game, 0.5) // past the swing's cooldown
+  b.hp = Math.floor(0.5 * b.maxHp) + 1
+  hitBoss(game)
+  assert.equal(b.phase, 2)
+  assert.equal(b.mode, 'roar')
+  while (b.mode === 'roar') run(game, STEP)
+  b.timer = 999
+  b.hp = Math.floor(0.2 * b.maxHp)
+  hitBoss(game)
+  assert.equal(b.phase, 2, 'no third phase')
+  b.timer = 0.5
+  const tells = tellsIn(run(game, 60, NONE, invulnerable))
+  assert.ok(!tells.some((a) => a === 'sweep' || a === 'rain'), tells.join())
+  assert.ok(tells.includes('pillars'), tells.join())
+})
+
+test('a phase 1 medium boss keeps to lunge, slam and volley', () => {
+  const game = ready({ boss: 'medium' })
+  game.state.boss.timer = 0.5
+  const tells = tellsIn(run(game, 40, NONE, invulnerable))
+  assert.ok(tells.every((a) => ['lunge', 'slam', 'volley'].includes(a)), tells.join())
 })
 
 test('the final blow wins even if a hazard reaches you on the same frame', () => {
@@ -215,8 +276,3 @@ test('the final blow wins even if a hazard reaches you on the same frame', () =>
   assert.equal(p.hp, 1)
 })
 
-test('difficultyFor keeps its values', () => {
-  assert.equal(difficultyFor({ minutes: 5, passNo: 1, level: 'standard' }), 1)
-  assert.ok(Math.abs(difficultyFor({ minutes: 30, passNo: 1, level: 'hard' }) - 1.49) < 1e-9)
-  assert.ok(Math.abs(difficultyFor({ minutes: 10, passNo: 3, level: 'standard' }) - 1.2) < 1e-9)
-})

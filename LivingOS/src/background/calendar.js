@@ -114,7 +114,7 @@ async function sendDeletes(api) {
 
 async function pull(api, events, today, to) {
   const { gcalDirty: dirty = {}, gcalDeletes: deleting = [] } = await read(['gcalDirty', 'gcalDeletes'])
-  const result = planPull({ tasks: await getTasks(), events, dirty, deleting, from: today, to })
+  const result = planPull({ tasks: await getTasks(), events, dirty, deleting, from: today, to, now: Date.now() })
   if (result.changed) await chrome.storage.local.set({ tasks: result.tasks })
 
   // Linked tasks whose event wasn't in the window: deleted in Google, or moved far away.
@@ -126,7 +126,7 @@ async function pull(api, events, today, to) {
     } catch (error) {
       if (!(error instanceof Gone)) throw error
     }
-    await chrome.storage.local.set({ tasks: applyLookup(await getTasks(), id, event, dirty) })
+    await chrome.storage.local.set({ tasks: applyLookup(await getTasks(), id, event, dirty, Date.now()) })
   }
 }
 

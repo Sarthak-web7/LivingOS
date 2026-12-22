@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
-import { createRenderer } from './art/renderer.js'
+import { BOSSES } from './bosses.js'
 import { playCues, writeSoundPref } from './cues.js'
+import { createFlatRenderer } from './flat.js'
 import { createGame } from './game.js'
 import { getSound } from './sound.js'
 
@@ -14,17 +15,21 @@ const KEYS = {
   ShiftLeft: 'dash', ShiftRight: 'dash', KeyL: 'dash', KeyC: 'dash',
 }
 const STEP = 1 / 120
+const CONTROLS_SEEN = 'livingos.bossControlsSeen' // the controls show until a first fight ends
 
-// Fills the page with the fight. Calls onEnd({ won, reason, time, hitsTaken }) once.
-export function BossFight({ difficulty, name, onEnd }) {
+// Fills the page with the fight against `boss` ('easy' | 'medium' | 'hard'), a plain shape in a
+// plain room. Calls onEnd({ won, reason, time, hitsTaken }) once.
+export function BossFight({ boss, onEnd }) {
   const canvas = useRef(null)
   const ended = useRef(false)
+  const { name, shape } = BOSSES[boss] ?? BOSSES.hard
 
   useEffect(() => {
     const el = canvas.current
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const game = createGame({ difficulty })
-    const renderer = createRenderer(el, { reducedMotion })
+    const showControls = !localStorage.getItem(CONTROLS_SEEN)
+    const game = createGame({ boss })
+    const renderer = createFlatRenderer(el, { reducedMotion })
     const sound = getSound()
     // Test builds only (vite build --mode test): lets the browser tests reach the game state.
     if (import.meta.env.MODE === 'test') window.__livingosBoss = game
@@ -37,6 +42,7 @@ export function BossFight({ difficulty, name, onEnd }) {
     const finish = (result) => {
       if (ended.current) return
       ended.current = true
+      localStorage.setItem(CONTROLS_SEEN, '1')
       onEnd(result)
     }
 
@@ -63,9 +69,9 @@ export function BossFight({ difficulty, name, onEnd }) {
         for (const e of game.drainEvents()) events.push(e)
       }
       playCues(sound, events, game.state)
-      renderer.draw(game.state, events, dt, { name })
+      renderer.draw(game.state, events, dt, { name, shape, showControls })
 
-      // Hold on the last frames (the Warden breaking apart, or you falling), then the verdict.
+      // Hold on the last frames (the boss fading, or you falling), then the verdict.
       const over = game.state.over
       if (over && game.state.ending > (over.won ? 1.2 : 1.4)) return finish(over)
       frame = requestAnimationFrame(loop)

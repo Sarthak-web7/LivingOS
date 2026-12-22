@@ -242,3 +242,19 @@ test('all-day events stay calendar entries, since a task always has a time', () 
   const done = { ...linked({}), done: true }
   assert.equal(applyLookup([done], done.id, allDay(done.gcal.id))[0].gcal, null, 'a done one stays, unlinked')
 })
+
+test('a move made in Google to a block that is locked right now waits until the block ends', () => {
+  const t = { ...linked({ start: '09:00', estimate: 60 }), locked: true }
+  const moved = event({ id: t.gcal.id, etag: '"2"', start: { dateTime: `${TODAY}T18:00:00` }, end: { dateTime: `${TODAY}T19:00:00` } })
+  const mid = new Date(2026, 11, 21, 9, 30).getTime()
+  assert.equal(planPull({ tasks: [t], events: [moved], from: TODAY, to: TO, now: mid }).tasks[0].start, '09:00')
+  const after = new Date(2026, 11, 21, 10, 30).getTime()
+  assert.equal(planPull({ tasks: [t], events: [moved], from: TODAY, to: TO, now: after }).tasks[0].start, '18:00')
+})
+
+test('a locked block deleted in Google stays while it runs', () => {
+  const t = { ...linked({ start: '09:00', estimate: 60 }), locked: true }
+  const mid = new Date(2026, 11, 21, 9, 30).getTime()
+  assert.deepEqual(applyLookup([t], t.id, null, {}, mid), [t])
+  assert.deepEqual(applyLookup([t], t.id, null, {}, new Date(2026, 11, 21, 10, 30).getTime()), [])
+})

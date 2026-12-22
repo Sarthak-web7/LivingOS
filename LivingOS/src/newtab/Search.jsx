@@ -12,7 +12,7 @@ const googleCache = new Map()
 
 // The search box: Google search, addresses, your history, and your tasks, in one place.
 export const SearchBox = forwardRef(function SearchBox({ data, onCustomize }, ref) {
-  const { ntp, recent, tasks, settings } = data
+  const { ntp, recent, tasks } = data
   const [typed, setTyped] = useState('')
   const [sel, setSel] = useState(-1)
   const [focused, setFocused] = useState(false)
@@ -90,7 +90,7 @@ export const SearchBox = forwardRef(function SearchBox({ data, onCustomize }, re
     }
   }, [typed, ntp.historySuggest])
 
-  const rows = buildRows({ input: typed, history, bookmarks, google, tasks, gated: settings.sites, recent })
+  const rows = buildRows({ input: typed, history, bookmarks, google, tasks, gated: data.gated, recent })
   const open = focused && engaged && rows.length > 0
   const current = sel >= 0 ? rows[sel] : null
   const shown = current && (current.kind === 'query' || current.kind === 'recent') ? current.text : typed

@@ -8,7 +8,9 @@
 // you said help with it.
 // A block repeated up to its deadline is a set of copies, one per day, sharing a `series` (the first
 // one's id): each is a session you mark done on its own, and they share one deadline and one tally.
+// `locked` shuts the gated sites during the block, and refuses undoing it once it runs (lock.js).
 import { addDays, dayKey, hmToMin, parseKey } from './dates.js'
+import { lockRefusal } from './lock.js'
 import { blockOf, minLabel, suggestStart } from './plan.js'
 import { getSettings } from './settings.js'
 
@@ -30,6 +32,7 @@ export function withTaskDefaults(task) {
     notes: task.notes ?? null,
     sites: task.sites ?? [],
     helpers: task.helpers ?? [],
+    locked: Boolean(task.locked),
   }
 }
 
@@ -61,6 +64,7 @@ export function newTask(fields) {
     notes: null,
     sites: [],
     helpers: [],
+    locked: false,
     done: false,
     doneAt: null,
     createdAt: Date.now(),
@@ -82,12 +86,35 @@ export async function addTask(fields) {
   return task
 }
 
-export function patchTask(id, patch) {
-  return updateTasks((tasks) => tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)))
+const minutesOf = (ms) => {
+  const d = new Date(ms)
+  return d.getHours() * 60 + d.getMinutes()
 }
 
-export function removeTask(id) {
-  return updateTasks((tasks) => tasks.filter((t) => t.id !== id))
+// Why task `id` can't take `patch` at `now` (a locked block that's running), or null.
+function refusalOf(tasks, id, patch, now) {
+  const task = tasks.find((t) => t.id === id)
+  return task ? lockRefusal(task, patch, dayKey(now), minutesOf(now)) : null
+}
+
+// Resolves to the new list, or to { ok: false, reason: 'locked', until } when a running locked block
+// refuses the change (the list is left as it was).
+export async function patchTask(id, patch, now = Date.now()) {
+  let refusal = null
+  const next = await updateTasks((tasks) => {
+    refusal = refusalOf(tasks, id, patch, now)
+    return refusal ? tasks : tasks.map((t) => (t.id === id ? { ...t, ...patch } : t))
+  })
+  return refusal ? { ok: false, ...refusal } : next
+}
+
+export async function removeTask(id, now = Date.now()) {
+  let refusal = null
+  const next = await updateTasks((tasks) => {
+    refusal = refusalOf(tasks, id, { locked: false }, now)
+    return refusal ? tasks : tasks.filter((t) => t.id !== id)
+  })
+  return refusal ? { ok: false, ...refusal } : next
 }
 
 export function setDone(id, done) {

@@ -51,11 +51,23 @@ export function emptyTrack(now, today) {
 // Still taking time: open, or done today (time you keep putting in after Done counts).
 const isLive = (ctx, id) => Boolean(id) && ctx.tasks.some((t) => t.id === id && (!t.done || (t.doneAt && dayKey(t.doneAt) === ctx.today)))
 
+// { domain: taskId } for the task passes live at `now` (local `passes`), as classify() reads ctx.taskPasses.
+export function taskPassesOf(passes, now) {
+  return Object.fromEntries(
+    Object.entries(passes ?? {})
+      .filter(([, p]) => p.method === 'task' && p.end > now)
+      .map(([domain, p]) => [domain, p.taskId]),
+  )
+}
+
 // What a page is to the counting: 'none' (not a web page), 'distract' (behind the gate), 'task' (a task's
 // site; taskId says which), 'helper' (a helper of the active task) or 'other'.
 export function classify(url, track, ctx) {
   const host = hostOf(url ?? '')
   if (!host) return { kind: 'none', host: '' }
+  // A listed site opened with a task pass at the gate is that task's page for the pass.
+  const passDomain = Object.keys(ctx.taskPasses ?? {}).find((d) => matchDomain(host, [d]))
+  if (passDomain) return { kind: 'task', host, taskId: ctx.taskPasses[passDomain], pass: true }
   if (matchDomain(host, ctx.sites)) return { kind: 'distract', host }
   const task = pickTask(url, ctx.tasks, { sites: ctx.sites, pins: track.pins, lastWorked: ctx.lastWorked ?? {}, today: ctx.today, nowMin: ctx.nowMin })
   if (task) return { kind: 'task', host, taskId: task.id }
@@ -140,7 +152,8 @@ function creditWork(track, ctx, out, page, c, from, end) {
   let stop = end
   const quietSince = Math.max(page.input || 0, page.playingSince || 0, track.heard || 0)
   const asks = quietSince + WATCH_MS
-  if (page.playing && asks < end) stop = Math.max(from, asks)
+  // On a task pass the video checks ask "Still on it?" themselves (src/content/video.js).
+  if (page.playing && asks < end && !c.pass) stop = Math.max(from, asks)
   push(out, from, stop, 'f', c.taskId)
   if (stop >= end) return
   const q = track.question

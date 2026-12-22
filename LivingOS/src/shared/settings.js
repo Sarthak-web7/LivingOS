@@ -8,18 +8,18 @@ export const DEFAULT_SETTINGS = {
   setupDone: false,
   dayStart: '08:00',
   dayEnd: '22:00',
-  budgetMin: 60,
+  budgetMin: 60, // the daily limit: listed sites open freely for this many minutes, then the gate is on
   sites: ['youtube.com', 'instagram.com'],
   passLengths: [5, 10, 15, 30],
-  waitSec: 180,
+  breakMin: 10, // the longest break a win gives; one of passLengths
   holdSec: 5,
   attempts: 3,
   bossLevel: 'standard',
-  island: true, // the island in the corner of web pages (not gated ones, but YouTube), and its questions
+  island: true, // the island in the corner of web pages and its questions
   remindBlocks: true, // a heads-up 5 min before a block, and 10 min into one that started without you
   driftMin: 45, // "What happened?" after this long off your tasks; 0 = off
   remindReview: true, // the evening review, 30 min before the day ends
-  remindNotices: true, // budget and deadline notices in the list
+  remindNotices: true, // limit warnings, and deadline notices in the list
   systemNotify: true, // Windows notifications when Chrome isn't in front
 }
 
@@ -54,7 +54,7 @@ export function splitChange(cur, next) {
     sites: [...next.sites, ...removedSites],
     budgetMin: Math.min(cur.budgetMin, next.budgetMin),
     passLengths: keptLengths.length ? keptLengths : cur.passLengths,
-    waitSec: Math.max(cur.waitSec, next.waitSec),
+    breakMin: Math.min(cur.breakMin, next.breakMin),
     holdSec: Math.max(cur.holdSec, next.holdSec),
     attempts: Math.min(cur.attempts, next.attempts),
     bossLevel: BOSS_LEVELS[Math.max(level(cur), level(next))],
@@ -62,9 +62,9 @@ export function splitChange(cur, next) {
 
   const loosened = []
   if (removedSites.length) loosened.push(`${removedSites.join(', ')} off the list`)
-  if (next.budgetMin > cur.budgetMin) loosened.push(`budget ${next.budgetMin} min`)
+  if (next.budgetMin > cur.budgetMin) loosened.push(`limit ${next.budgetMin} min`)
   if (addedLengths.length) loosened.push(`${addedLengths.join(', ')} min passes`)
-  if (next.waitSec < cur.waitSec) loosened.push(`wait ${next.waitSec / 60} min`)
+  if (next.breakMin > cur.breakMin) loosened.push(`break ${next.breakMin} min`)
   if (next.holdSec < cur.holdSec) loosened.push(`hold ${next.holdSec} s`)
   if (next.attempts > cur.attempts) loosened.push(`${next.attempts} attempts`)
   if (level(next) < level(cur)) loosened.push(`${next.bossLevel} bosses`)
@@ -72,7 +72,7 @@ export function splitChange(cur, next) {
   return { now, loosened }
 }
 
-// 'From tomorrow: instagram.com off the list, budget 90 min' while a loosening waits, otherwise ''.
+// 'From tomorrow: instagram.com off the list, limit 90 min' while a loosening waits, otherwise ''.
 export function fromTomorrowText(settings, pending) {
   if (!pending) return ''
   return `From tomorrow: ${splitChange(settings, pending.settings).loosened.join(', ')}`

@@ -356,7 +356,7 @@ function useRoving(keys, start, vertical) {
 // One day's square. `info` is { level, hasData, over, focus, distracted, done, count, future }.
 function HeatCell({ dayKey, info, small, tabbable, tipAlign, onOpen, number }) {
   const [hover, setHover] = useState(false)
-  const label = `${longDay(dayKey)}: ${info.future ? 'still to come' : info.hasData ? `productive ${duration(info.focus)}, distracted ${duration(info.distracted)}${info.over ? ', over budget' : ''}` : 'no data'}`
+  const label = `${longDay(dayKey)}: ${info.future ? 'still to come' : info.hasData ? `productive ${duration(info.focus)}, distracted ${duration(info.distracted)}${info.over ? ', over your limit' : ''}` : 'no data'}`
   return (
     <button
       data-key={dayKey}
@@ -406,7 +406,7 @@ export function HeatLegend() {
         <i className="hm-key lx" aria-hidden="true" /> No data
       </span>
       <span>
-        <i className="hm-key over" aria-hidden="true" /> Over budget
+        <i className="hm-key over" aria-hidden="true" /> Over your limit
       </span>
       <span className="sr-only">Productive time steps: {HEAT_STEPS.map((s) => duration(s)).join(', ')}</span>
     </div>

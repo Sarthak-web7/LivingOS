@@ -11,7 +11,14 @@ export function emptyDay() {
     segs: [],
     tasks: {}, // taskId -> productive seconds ('f' and 'm')
     byYou: {}, // taskId -> the part of those seconds added by you ('m')
-    gate: { visits: 0, back: 0, passes: 0, fights: 0, wins: 0, losses: 0, emergencies: 0 },
+    // The gate. passes counts every pass; breaks (won in a fight), taskPasses and emergencies split it.
+    // starts: "Start 2 minutes" presses; worth*: "Worth it?" answers; locked: the locked wall shown;
+    // drawn*: bosses drawn; checked, blocked, overrides, askedYou, scrolling: a task pass's video checks.
+    gate: {
+      visits: 0, back: 0, passes: 0, fights: 0, wins: 0, losses: 0, emergencies: 0,
+      breaks: 0, taskPasses: 0, starts: 0, worthYes: 0, worthMeh: 0, worthNo: 0, locked: 0,
+      drawnEasy: 0, drawnMedium: 0, drawnHard: 0, checked: 0, blocked: 0, overrides: 0, askedYou: 0, scrolling: 0,
+    },
   }
 }
 

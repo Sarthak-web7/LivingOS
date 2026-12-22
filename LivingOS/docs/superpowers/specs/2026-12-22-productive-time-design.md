@@ -332,6 +332,20 @@ The user's feedback after using the island, and what was built:
 
 Builder's calls: the question is asked once per task per day and kept as `doneAsk` ({ day, open, asked }) in local storage; it shows on every tab's island, after a tab's own question, and even where × was pressed before it was asked.
 
+## Motion (2026-12-22, fourth round)
+
+The user asked for the island to move like Apple's Dynamic Island: the shape expands when a notification comes and contracts after, text comes in rather than popping, "fluid animations, bouncy animations". The look stays as it is (the translucent frosted glass). They approved the proposal with "build it the way you say".
+
+- **One glass shape.** The glass moved off each shape (capsule, card, question, heads-up, Undo) onto one shell that stays on the page; the script sets its size and springs it to the size of what it shows. What it shows sits in a face pinned to the island's corner, so a new shape grows out of that corner.
+- **Springs.** Growing: bounce 0.32 (about 5% overshoot). Folding back: bounce 0.2, since a bounce sized to a tall card squashed the 38 px capsule to 32 px. New numbers on the same shape: no bounce. Springs are CSS `linear()` easings worked out in `src/content/motion.js` (SwiftUI's model: perceptual duration and bounce).
+- **Text.** The old face blurs and shrinks away over the new one (170 ms). The new face's lines each come in out of a 6 px blur, rising a little, 32 ms apart, starting a beat after the glass starts to grow.
+- **Minutes.** A new minute on the same shape rolls only the characters that changed, lined up from the right (9m to 10m keeps the m), up and out with a slight blur. No bounce, so the once-a-minute change stays quiet.
+- **Arriving and leaving.** The island grows out of an 18 px dot in its corner when a page gets it, and shrinks back into the dot when it goes (Undo running out included; the Undo capsule's own fade is gone).
+- **Moving.** After a drag, and when the pass pill pushes it up, the island glides into its corner with a small bounce instead of jumping.
+- **Reduced motion** (Windows animation effects off): no springs, no glide, no roll; the glass snaps to size and faces fade.
+
+Builder's calls: what counts as a new thing to morph to (`islandForm`): the shape, task, mode, question, heads-up or the review card opening; anything else (minutes, progress, the review list shrinking) updates in place. An update that lands while a face is still fading in morphs instead, so nothing pops. The question and heads-up glow (and the timer's amber "full" glow) moved onto the glass. The capsule's focus ring is drawn on the glass, since the glass clips its contents.
+
 ## Later
 
 - Gemini deciding whether a page (including a gated one) belongs to a task.

@@ -2,7 +2,11 @@
 // everywhere else. It only draws the view the background sends, and sends back presses. It lives in a closed shadow root, with its styles in a
 // constructed stylesheet, and builds its DOM without innerHTML or style attributes, so neither the
 // page's styles nor its CSP can reach it.
+// It moves like a Dynamic Island: one glass shape springs between capsule, card and question, growing
+// out of its corner, while what it shows blurs out and in; new minutes roll over in place. Motion goes
+// through the Web Animations API, which a page's CSP can't block either.
 import { ISLAND_CSS } from './island-css.js'
+import { glideFrom, islandForm, rollPlan, spring } from './motion.js'
 import { pillHeight } from './pass.js'
 import { answerChoice, bottomGap, islandShape, nearestCorner, NOTE_MS, noteShowing } from './rules.js'
 
@@ -17,6 +21,23 @@ const ARRIVE_FRESH_MS = 10_000 // an arrival older than this is from an earlier 
 const LEAVE_MS = 2000 // the arrival card folds this long after the pointer leaves it
 const DRAG_PX = 4 // a press that moves less than this is a click
 const UNDO_MS = 5000 // after ×, the Hidden capsule offers Undo this long
+
+// The motion. The shape springs out with a clear bounce and folds back with a softer one (a bounce
+// sized to a tall card would squash a small capsule); a size change that's only new numbers settles
+// without one; a move to another corner glides with a little. Text eases in without overshoot.
+const LINEAR_OK = typeof CSS !== 'undefined' && CSS.supports?.('animation-timing-function', 'linear(0, 1)')
+const curve = (spec) => {
+  const s = spring(spec)
+  return LINEAR_OK ? s : { ms: s.ms, easing: spec.bounce ? 'cubic-bezier(.34, 1.45, .64, 1)' : 'cubic-bezier(.2, .8, .2, 1)' }
+}
+const SHAPE = curve({ bounce: 0.32, duration: 500 })
+const FOLD = curve({ bounce: 0.2, duration: 460 })
+const SOFT = curve({ bounce: 0, duration: 380 })
+const GLIDE = curve({ bounce: 0.28, duration: 520 })
+const TEXT_EASE = 'cubic-bezier(.2, .8, .2, 1)'
+const DOT = { w: 18, h: 18, r: 9 } // the island arrives out of this, in its corner, and leaves into it
+const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+const px = (n) => `${n}px`
 
 const stroke = (width) => ({ fill: 'none', stroke: 'currentColor', 'stroke-width': width, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
 const ICONS = {
@@ -62,6 +83,16 @@ let noteTimer = 0
 let noteTimerId = null
 let reviewing = false // the review's card is open
 let settled = new Set() // review rows just answered, hidden until the background's list drops them
+let shellEl = null // the glass, which stays while the island is on the page
+let faceEl = null // what the glass shows now
+let form = null // what kind of thing that is (motion.js islandForm): a new form morphs, the same updates
+let goal = null // the size the glass is headed for: { w, h, r }
+let sizeAnim = null
+let glideAnim = null
+let glideNext = null // where a drag let go, to glide into the corner from
+let leaving = null // the animation the island leaves on, while it runs
+let pulse = null // 'glow' or 'full': the glass lights once after this draw
+let resizer = null // follows the face's size when it changes on its own (fonts, leaving fullscreen)
 
 function attrs(node, values) {
   for (const [k, v] of Object.entries(values)) node.setAttribute(k, String(v))
@@ -140,13 +171,21 @@ function ring(v, size, glyph = glyphOf(v)) {
   return vars(r, { '--c': colorOf(v), '--p': pct(v) })
 }
 
+// The minutes, marked so the next update can roll the characters that changed.
+function minutes(cls, text) {
+  const n = h('span', cls, text)
+  n.dataset.roll = 'm'
+  n.dataset.text = text
+  return n
+}
+
 function capsule(v) {
-  const b = h('button', `isl${quiet(v) ? ' quiet' : ''}`, ring(v, 9), h('span', `num${dimmed(v) ? ' dim' : ''}`, v.minutes))
+  const b = h('button', `isl${quiet(v) ? ' quiet' : ''}`, ring(v, 9), minutes(`num${dimmed(v) ? ' dim' : ''}`, v.minutes))
   b.type = 'button'
   b.dataset.k = 'isl'
   b.setAttribute('aria-label', v.label)
   if (full) {
-    b.classList.add('full')
+    pulse = 'full'
     full = false
   }
   b.addEventListener('pointerdown', startDrag)
@@ -188,7 +227,7 @@ function card(v) {
     box,
     h('div', 'top', h('span', 'lab', ring(v, 7), v.state), hide),
     quiet(v) ? null : h('div', 'ttl', v.title),
-    h('div', 'big', h('span', 'n num', v.minutes), v.planned ? h('span', 'of', v.planned) : null),
+    h('div', 'big', minutes('n num', v.minutes), v.planned ? h('span', 'of', v.planned) : null),
     v.planned && !quiet(v) ? h('div', 'prog', h('span')) : null,
     v.buttons.includes('start') ? startList(v) : null,
     acts.length ? h('div', 'acts', ...acts.map((name) => actionButton(v, name))) : null,
@@ -196,18 +235,18 @@ function card(v) {
   return box
 }
 
-// The quiet card's way into the timer: today's open tasks, and you pick. None is picked for you.
+// The quiet card's way into the timer (on YouTube, into a visit for a task): today's open tasks, and you pick. None is picked for you.
 function startList(v) {
   const list = h('div', 'list starts')
   for (const t of v.starts ?? []) {
     const row = button('opt', `start:${t.id}`, () => {
       setOpen(false)
-      act({ action: 'start', taskId: t.id })
+      act({ action: v.visit ? 'visit' : 'start', taskId: t.id })
     }, h('span', 'sw'), h('span', 't', t.title), t.at ? h('span', 'm num', t.at) : null)
-    row.setAttribute('aria-label', `Start the timer for ${t.title}`)
+    row.setAttribute('aria-label', v.visit ? `Watch for ${t.title}` : `Start the timer for ${t.title}`)
     list.append(vars(row, { '--c': t.color ?? GREY }))
   }
-  return add(h('div', 'pick'), h('div', 'sub', 'Start the timer for'), list)
+  return add(h('div', 'pick'), h('div', 'sub', v.visit ? 'Watching for a task?' : 'Start the timer for'), list)
 }
 
 // ×: hidden on this tab until something new happens, with Undo on offer for a few seconds.
@@ -276,7 +315,7 @@ function question(v, q, onYes, onNo) {
   box.setAttribute('aria-label', `${q.before}${q.strong}${q.after}`)
   if (q.id !== askSeen) {
     askSeen = q.id
-    box.classList.add('glow')
+    pulse = 'glow'
   }
   const answer = (yes) => {
     answeredId = q.id
@@ -301,7 +340,7 @@ function noteCapsule(v, n) {
   box.setAttribute('aria-label', `${n.before}${n.strong}${n.after}`)
   if (n.id !== noteGlowed) {
     noteGlowed = n.id
-    box.classList.add('glow')
+    pulse = 'glow'
   }
   box.addEventListener('pointerenter', () => {
     noteHover = true
@@ -340,7 +379,7 @@ function driftCard(v, q) {
   box.setAttribute('aria-label', `${q.strong}${q.after}. ${q.prompt}`)
   if (q.id !== askSeen) {
     askSeen = q.id
-    box.classList.add('glow')
+    pulse = 'glow'
   }
   const answer = (key) => {
     answeredId = q.id
@@ -439,7 +478,7 @@ function onKey(e) {
   }
   if (e.key !== 'Escape' || !open) return
   setOpen(false)
-  spotEl.querySelector('[data-k="isl"]')?.focus()
+  faceEl?.querySelector('[data-k="isl"]')?.focus()
 }
 
 function onOutside(e) {
@@ -467,6 +506,10 @@ function moveDrag(e) {
   const dx = e.clientX - drag.x
   const dy = e.clientY - drag.y
   if (!drag.moved && Math.hypot(dx, dy) < DRAG_PX) return
+  if (!drag.moved) {
+    glideAnim?.cancel() // the hand has it now
+    glideAnim = null
+  }
   drag.moved = true
   drag.target.classList.add('dragging')
   spotEl.style.transform = `translate(${dx}px, ${dy}px)`
@@ -485,6 +528,7 @@ function endDrag(e) {
     dragged = true // swallow the click that follows the release
     act({ action: 'spot', spot })
   }
+  if (moved) glideNext = spotEl.getBoundingClientRect() // it springs into its corner from here
   spotEl.style.transform = ''
   target.classList.remove('dragging')
   drag = null
@@ -514,11 +558,17 @@ function mount() {
     spotEl = h('div', 'spot')
     spotEl.addEventListener('keydown', onKey)
     spotEl.addEventListener('pointerdown', onPress, true)
+    shellEl = h('div', 'shell')
+    spotEl.append(shellEl)
     shadow.append(spotEl)
+    resizer = new ResizeObserver(fit)
   }
+  if (leaving) stay()
+  let entering = false
   if (!hostEl.isConnected) {
     document.documentElement.append(hostEl)
     drawn = ''
+    entering = true
   }
   if (!listening) {
     document.addEventListener('pointerdown', onOutside, true)
@@ -527,9 +577,11 @@ function mount() {
     window.addEventListener('pointercancel', onRelease, true)
     listening = true
   }
+  return entering
 }
 
-function unmount() {
+// Forgets what the island was doing: it's going away.
+function reset() {
   clearTimeout(closeTimer)
   clearTimeout(undoTimer)
   clearTimeout(noteTimer)
@@ -544,6 +596,25 @@ function unmount() {
   drag = null
   pressing = 0
   drawn = ''
+  glideNext = null
+}
+
+// Takes the island off the page at once, with its glass back to nothing.
+function detach() {
+  resizer?.disconnect()
+  for (const a of [...(spotEl?.getAnimations({ subtree: true }) ?? [])]) a.cancel()
+  leaving = null
+  sizeAnim = null
+  glideAnim = null
+  faceEl = null
+  form = null
+  goal = null
+  if (shellEl) {
+    shellEl.replaceChildren()
+    shellEl.removeAttribute('style')
+    shellEl.className = 'shell'
+  }
+  spotEl?.style.removeProperty('transform')
   hostEl?.remove()
   if (listening) {
     document.removeEventListener('pointerdown', onOutside, true)
@@ -554,25 +625,235 @@ function unmount() {
   }
 }
 
-// Puts the island in its corner, above the pass pill when they share one.
+function unmount() {
+  reset()
+  detach()
+}
+
+// Nothing to show: the island shrinks back into its corner, then goes.
+function leave() {
+  if (leaving) return
+  if (!hostEl?.isConnected || spotEl.hidden || !faceEl) return unmount()
+  reset()
+  const from = sizeNow()
+  sizeAnim?.cancel()
+  sizeAnim = null
+  resizer.disconnect()
+  retire(faceEl)
+  faceEl = null
+  form = null
+  const motion = !reduced()
+  const frames = motion
+    ? [
+        { width: px(from.w), height: px(from.h), borderRadius: px(from.r), opacity: 1 },
+        { opacity: 1, offset: 0.5 },
+        { width: px(DOT.w), height: px(DOT.h), borderRadius: px(DOT.r), opacity: 0 },
+      ]
+    : [{ opacity: 1 }, { opacity: 0 }]
+  const a = shellEl.animate(frames, { duration: motion ? 320 : 160, easing: motion ? 'cubic-bezier(.45, 0, .25, 1)' : 'ease-in', fill: 'forwards' })
+  leaving = a
+  a.onfinish = () => {
+    if (leaving === a) unmount()
+  }
+}
+
+// Something came while the island was leaving: it stops where it is and grows from there.
+function stay() {
+  const a = leaving
+  leaving = null
+  try {
+    a.commitStyles()
+  } catch {} // not rendered (the page went fullscreen): it grows from wherever it was
+  a.cancel()
+  const o = Number.parseFloat(shellEl.style.opacity || '1')
+  shellEl.style.removeProperty('opacity')
+  if (o < 1) shellEl.animate([{ opacity: o }, { opacity: 1 }], { duration: 160, easing: 'ease-out' })
+  goal = null
+  drawn = ''
+}
+
+// The glass's size and roundness this frame, mid-flight if it's moving.
+function sizeNow() {
+  const b = shellEl.getBoundingClientRect()
+  return { w: b.width, h: b.height, r: Number.parseFloat(getComputedStyle(shellEl).borderTopLeftRadius) || 0 }
+}
+
+// The size the face wants: the glass fits it exactly, with the roundness of its shape.
+function sizeOf(face) {
+  const cs = getComputedStyle(face)
+  const r = Number.parseFloat(getComputedStyle(face.firstElementChild).borderTopLeftRadius) || 0
+  return { w: Math.ceil(Number.parseFloat(cs.width)), h: Math.ceil(Number.parseFloat(cs.height)), r }
+}
+
+const sameSize = (a, b) => Boolean(a && b) && a.w === b.w && a.h === b.h && a.r === b.r
+
+// Sends the glass to `to`, springing from `from` on `curve` (or snapping, with no curve).
+function resize(from, to, motion) {
+  goal = to
+  sizeAnim?.cancel()
+  sizeAnim = null
+  shellEl.style.width = px(to.w)
+  shellEl.style.height = px(to.h)
+  shellEl.style.borderRadius = px(to.r)
+  if (!from || !motion || sameSize(from, to)) return
+  sizeAnim = shellEl.animate(
+    [
+      { width: px(from.w), height: px(from.h), borderRadius: px(from.r) },
+      { width: px(to.w), height: px(to.h), borderRadius: px(to.r) },
+    ],
+    { duration: motion.ms, easing: motion.easing },
+  )
+}
+
+// The face changed size by itself (a font arrived, the page left fullscreen): the glass follows.
+function fit() {
+  if (!faceEl || leaving || spotEl.hidden) return
+  const to = sizeOf(faceEl)
+  if (!to.w || sameSize(goal, to)) return
+  const from = sizeNow()
+  resize(from.w ? from : null, to, reduced() ? null : SOFT)
+}
+
+// A face on its way out: it blurs away over the new one, and can't be pressed or read meanwhile.
+function retire(face, now = false) {
+  face.classList.add('out')
+  face.inert = true
+  face.setAttribute('aria-hidden', 'true')
+  if (now || spotEl.hidden) return face.remove()
+  const motion = !reduced()
+  const a = face.animate(
+    motion
+      ? [{ opacity: 1, filter: 'blur(0px)', transform: 'none' }, { opacity: 0, filter: 'blur(6px)', transform: 'scale(.96)' }]
+      : [{ opacity: 1 }, { opacity: 0 }],
+    { duration: motion ? 170 : 120, easing: 'ease-in', fill: 'forwards' },
+  )
+  a.onfinish = () => face.remove()
+  a.oncancel = () => face.remove()
+}
+
+// The new face comes in a beat after the glass starts to grow: each line out of a soft blur, rising a
+// little, one after the other.
+function reveal(face, content, how, from, to) {
+  if (reduced()) {
+    face.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, delay: 60, easing: 'ease-out', fill: 'backwards' })
+    return
+  }
+  const grows = to.w * to.h > from.w * from.h
+  const delay = how === 'enter' ? 110 : grows ? 60 : 20
+  face.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay, easing: 'ease-out', fill: 'backwards' })
+  ;[...content.children].forEach((kid, i) => {
+    kid.animate(
+      [
+        { opacity: 0, filter: 'blur(6px)', transform: 'translateY(6px) scale(.96)' },
+        { opacity: 1, filter: 'blur(0px)', transform: 'none' },
+      ],
+      { duration: 420, delay: delay + Math.min(i, 6) * 32, easing: TEXT_EASE, fill: 'backwards' },
+    )
+  })
+}
+
+// New minutes on the same shape: the characters that changed roll up, the old ones out over them.
+function roll(el, from) {
+  const to = el.dataset.text
+  const plan = rollPlan(from ?? null, to)
+  if (!plan.some((c) => c.was !== null)) return
+  el.replaceChildren()
+  const moves = []
+  for (const c of plan) {
+    if (c.was === null) {
+      el.append(c.ch)
+      continue
+    }
+    const now = h('span', 'in', c.ch)
+    const cell = h('span', 'roll', now)
+    el.append(cell)
+    moves.push(now.animate(
+      [{ opacity: 0, filter: 'blur(3px)', transform: 'translateY(.6em)' }, { opacity: 1, filter: 'blur(0px)', transform: 'none' }],
+      { duration: 420, easing: TEXT_EASE },
+    ))
+    if (!c.was) continue
+    const was = h('span', 'was', c.was)
+    was.setAttribute('aria-hidden', 'true')
+    cell.append(was)
+    was.animate(
+      [{ opacity: 1, filter: 'blur(0px)', transform: 'none' }, { opacity: 0, filter: 'blur(3px)', transform: 'translateY(-.6em)' }],
+      { duration: 300, easing: 'ease-in', fill: 'forwards' },
+    )
+  }
+  // Plain text again once it's rolled, for screen readers and the next roll.
+  Promise.all(moves.map((a) => a.finished)).then(() => {
+    if (el.isConnected) el.textContent = to
+  }, () => {})
+}
+
+// Puts `content` on the glass. `how`: 'enter' grows the glass out of a dot in its corner, 'morph'
+// springs it from the shape it was while the old face blurs away, 'update' swaps the face at once
+// (same shape, new numbers) and lets the glass settle to any new width.
+function swap(content, how) {
+  const face = h('div', 'face', content)
+  const old = faceEl
+  // A face still on its way in doesn't pop to the next one: it morphs.
+  if (how === 'update' && old?.getAnimations({ subtree: true }).some((a) => a.playState === 'running')) how = 'morph'
+  const nums = new Map()
+  if (old) {
+    for (const el of old.querySelectorAll('[data-roll]')) nums.set(el.dataset.roll, el.dataset.text)
+    retire(old, how === 'update')
+  }
+  faceEl = face
+  shellEl.append(face)
+  shellEl.classList.toggle('wide', content.classList.contains('isx'))
+  resizer.disconnect()
+  resizer.observe(face)
+  if (spotEl.hidden) return // nothing to measure in fullscreen: fit() sizes it when it shows
+  const to = sizeOf(face)
+  const from = how === 'enter' ? DOT : sizeNow()
+  const grows = to.w * to.h >= from.w * from.h
+  const motion = reduced() ? null : how === 'update' ? SOFT : grows ? SHAPE : FOLD
+  resize(from.w ? from : null, to, motion)
+  if (how === 'enter') shellEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: motion ? 200 : 160, easing: 'ease-out' })
+  if (how !== 'update') return reveal(face, content, how, from, to)
+  if (motion) for (const el of face.querySelectorAll('[data-roll]')) roll(el, nums.get(el.dataset.roll))
+}
+
+// Lights the glass once.
+function flash(name) {
+  shellEl.classList.remove('glow', 'full')
+  void shellEl.offsetWidth // a fresh start for the animation
+  shellEl.classList.add(name)
+}
+
+// Springs the island into its corner from where it was, if it moved there.
+function glide(was, spot) {
+  const d = glideFrom(was, spotEl.getBoundingClientRect(), spot)
+  if (!d || reduced()) return
+  glideAnim = spotEl.animate([{ transform: `translate(${d.dx}px, ${d.dy}px)` }, { transform: 'none' }], { duration: GLIDE.ms, easing: GLIDE.easing })
+}
+
+// Puts the island in its corner, above the pass pill when they share one, and says which corner.
 function place(v) {
   const spot = spotOverride ?? v?.spot ?? 'br'
   spotEl.className = `spot ${spot[0]} ${spot[1]}`
   spotEl.style.bottom = spot[0] === 'b' ? `${bottomGap(spot, pillHeight())}px` : ''
+  return spot
 }
 
 function draw() {
   if (gone) return
   const v = view
-  if (!v && !hiddenView) return unmount()
+  if (!v && !hiddenView) return leave()
   if (drag) return // a drag is under way: draw when it ends
   if (pressing && Date.now() - pressing < PRESS_MS) return // a press is under way: draw after its click
   if (picking && !v?.choices?.length) picking = false
-  mount()
+  const entering = mount()
   spotEl.hidden = Boolean(document.fullscreenElement)
   // While Undo is on offer it stays, whatever comes in; what came shows once it goes.
   const show = hiddenView ? hiddenView : v
-  place(show)
+  // Where the island was (mid-glide, or where a drag let go), to glide from if it moves.
+  const was = glideNext ?? (entering || spotEl.hidden ? null : spotEl.getBoundingClientRect())
+  glideNext = null
+  glideAnim?.cancel()
+  glideAnim = null
+  const spot = place(show)
   const q = !hiddenView && v.question && v.question.id !== answeredId ? v.question : null
   // The heads-up: on for its 8 s, or while the pointer holds it. While Undo is on offer there's no view.
   const n = hiddenView ? null : v.note
@@ -582,27 +863,41 @@ function draw() {
   if (q?.kind !== 'review') reviewing = false
   const shape = islandShape({ undo: Boolean(hiddenView), ask: Boolean(q), note: Boolean(noteNow), open, picking })
   const key = JSON.stringify([shape, show, q?.id, noteNow?.id, reviewing, [...settled]])
-  if (key === drawn) return
-  drawn = key
-  const focused = shadow.activeElement?.dataset?.k ?? null
-  const next =
-    shape === 'undo' ? undoCapsule()
-    : shape === 'ask' ? askShape(v, q)
-    : shape === 'note' ? noteCapsule(v, noteNow)
-    : shape === 'capsule' ? capsule(v)
-    : card(v)
-  spotEl.replaceChildren(next)
-  // Keeps keyboard focus that was already in the island (from × to Undo, and from Undo back to the
-  // island); a question never takes it.
-  const want = focused === 'x' ? 'undo' : focused === 'undo' ? 'isl' : focused
-  if (want && shape !== 'ask') {
-    for (const b of spotEl.querySelectorAll('[data-k]')) if (b.dataset.k === want) b.focus()
+  if (key !== drawn) {
+    drawn = key
+    const focused = shadow.activeElement?.dataset?.k ?? null
+    pulse = null
+    const next =
+      shape === 'undo' ? undoCapsule()
+      : shape === 'ask' ? askShape(v, q)
+      : shape === 'note' ? noteCapsule(v, noteNow)
+      : shape === 'capsule' ? capsule(v)
+      : card(v)
+    const nextForm = islandForm({ shape, view: show, ask: shape === 'ask' ? q : null, note: shape === 'note' ? noteNow : null, reviewing })
+    swap(next, entering ? 'enter' : nextForm === form ? 'update' : 'morph')
+    form = nextForm
+    if (pulse) flash(pulse)
+    // Keeps keyboard focus that was already in the island (from × to Undo, and from Undo back to the
+    // island); a question never takes it.
+    const want = focused === 'x' ? 'undo' : focused === 'undo' ? 'isl' : focused
+    if (want && shape !== 'ask') {
+      for (const b of faceEl.querySelectorAll('[data-k]')) if (b.dataset.k === want) b.focus()
+    }
   }
+  if (!spotEl.hidden) glide(was, spot)
 }
 
 // The ask's shape by kind: the drift card, the review's capsule (or its card once opened), or the wide capsule.
 function askShape(v, q) {
   if (q.kind === 'drift') return driftCard(v, q)
+  if (q.kind === 'start') {
+    const reply = (answer) => () => {
+      answeredId = q.id
+      act({ action: 'start', id: q.id, answer })
+      draw()
+    }
+    return question(v, q, reply('yes'), reply('no'))
+  }
   if (q.kind === 'review') {
     if (reviewing) return reviewCard(v, q)
     return question(v, q, () => {

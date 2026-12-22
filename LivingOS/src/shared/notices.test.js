@@ -91,16 +91,22 @@ test("late fires 10 min in when the task wasn't touched", () => {
   assert.equal(kinds(due({ tasks: [task('a', { start: '09:55', estimate: 60 })] }), 'late').length, 0, 'only 5 min in')
 })
 
-test('budget at 80 and 100 percent, inside the day only', () => {
+test('the limit: a warning at 80%, one with 5 minutes left, then reached, at any hour', () => {
   const at80 = due({ distractedSec: 2880 })
-  assert.deepEqual(at80.map((i) => i.id), ['budget80:2026-12-22'])
-  assert.deepEqual(line(at80[0]), ['', '48m of 60m', ' distracted'])
+  assert.deepEqual(at80.map((i) => [i.id, i.kind]), [['limit80:2026-12-22', 'limit']])
+  assert.deepEqual(line(at80[0]), ['', '12m left', " of today's 1h"])
+  assert.deepEqual(due({ distractedSec: 3300 }).map((i) => [i.id, i.strong]), [['limitlast:2026-12-22', '5m left']])
   const at100 = due({ distractedSec: 3600 })
-  assert.deepEqual(at100.map((i) => i.id), ['budget80:2026-12-22', 'budget100:2026-12-22'])
-  assert.deepEqual(line(at100[1]), ['', 'Budget used', ': 1h distracted'])
-  assert.equal(due({ distractedSec: 3600, now: at(23, 0), nowMin: 1380 }).length, 0)
+  assert.deepEqual(at100.map((i) => [i.id, i.kind]), [['limit100:2026-12-22', 'budget']])
+  assert.equal(due({ distractedSec: 3600, now: at(23, 0), nowMin: 1380 }).length, 1)
   assert.equal(due({ distractedSec: 3600, settings: { ...settings, remindNotices: false } }).length, 0)
-  assert.equal(due({ distractedSec: 2879 }).length, 0)
+  assert.deepEqual(due({ distractedSec: 550, settings: { ...settings, budgetMin: 10 } }).map((i) => i.id), ['limit80:2026-12-22'], 'a short limit warns once')
+})
+
+test('a limit warning shows even while a video plays and right after another interruption', () => {
+  const now = at(10, 0)
+  const inbox = { items: due({ distractedSec: 2880, now }).map((i) => ({ ...i, seen: false })), lastInterrupt: now - 1000 }
+  assert.equal(present(inbox, { now, today: '2026-12-22', playing: true }).note?.kind, 'limit')
 })
 
 test('deadlines due today or tomorrow, from day start', () => {
@@ -339,4 +345,17 @@ test("expireNotes drops a late once you're on its task", () => {
   assert.equal(run({ timerTaskId: 'a' }).items[0].seen, true, 'on its timer')
   assert.equal(run({ lastWorked: { a: at(9, 45) } }).items[0].seen, true, 'worked on since it started')
   assert.equal(run({ lastWorked: { a: at(9, 0) } }), inbox, 'worked on before the block only')
+})
+
+test('"Keep going?" after Start 2 minutes shows at once: no cap, no waiting for the video', () => {
+  const start = item('start:1', 'start', { open: true, taskId: 'a' })
+  const out = show(box([start], T0 - 60_000), { playing: true })
+  assert.equal(out.ask?.id, 'start:1')
+  assert.deepEqual(out.shown, ['start:1'])
+})
+
+test('"Keep going?" goes before a drift question', () => {
+  const drift = item('drift:1', 'drift', { open: true })
+  const start = item('start:1', 'start', { open: true, taskId: 'a' })
+  assert.equal(show(box([drift, start])).ask.id, 'start:1')
 })

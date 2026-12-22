@@ -15,16 +15,20 @@ export const KINDS = {
   tally: { level: 'note', system: true },
   drift: { level: 'ask' },
   review: { level: 'ask', system: true },
-  budget: { level: 'list' },
+  start: { level: 'ask' }, // "2 minutes in. Keep going?" after Start 2 minutes at the gate
+  limit: { level: 'note', urgent: true }, // most of the day's limit is used: said while there's time to stop
+  budget: { level: 'list' }, // the limit is reached
   deadline: { level: 'list' },
 }
 
 export const NOTE_MS = 8000 // a heads-up shows this long, then folds
-export const CAP_MS = 600_000 // one new interruption per 10 minutes (soon is exempt)
+export const CAP_MS = 600_000 // one new interruption per 10 minutes (soon and limit are exempt)
 export const SOON_MIN = 5 // the heads-up before a block
 export const LATE_MIN = 10 // the heads-up into a block that started without you
 export const BREAK_MS = 1_800_000 // "Taking a break" keeps the drift check quiet this long
 export const RESET_MS = 1_200_000 // this long with nothing in Chrome is a break: the drift stretch starts over
+export const LAST_SEC = 300 // the last word before the limit comes with this much left
+const LIMIT_NOTE_MS = 120_000 // its minutes go stale: one that couldn't show by then leaves
 export const KEEP_DAYS = 7 // the list keeps a week
 
 const levelOf = (item) => KINDS[item.kind]?.level
@@ -110,7 +114,7 @@ export function settleOff(inbox, settings, now) {
     (i.kind === 'drift' && !(settings.driftMin > 0)) ||
     (i.kind === 'review' && !settings.remindReview) ||
     ((i.kind === 'soon' || i.kind === 'late') && !settings.remindBlocks) ||
-    ((i.kind === 'budget' || i.kind === 'deadline') && !settings.remindNotices)
+    ((i.kind === 'limit' || i.kind === 'budget' || i.kind === 'deadline') && !settings.remindNotices)
   let changed = false
   const items = inbox.items.map((i) => {
     if (!off(i)) return i
@@ -157,10 +161,13 @@ export function dueNotices(c) {
 
   if (settings.remindNotices) {
     const hours = dayHours(settings)
-    const budget = settings.budgetMin * 60
-    if (budget > 0 && hours.start <= nowMin && nowMin < hours.end) {
-      if (distractedSec >= budget * 0.8) add(`budget80:${today}`, 'budget', `${duration(distractedSec)} of ${settings.budgetMin}m`, ' distracted')
-      if (distractedSec >= budget) add(`budget100:${today}`, 'budget', 'Budget used', `: ${duration(distractedSec)} distracted`)
+    // At any hour, as the limit itself holds: at 80%, and again with 5 minutes left when that comes later.
+    const limit = settings.budgetMin * 60
+    const left = limit - distractedSec
+    const last = limit * 0.2 > LAST_SEC && left <= LAST_SEC
+    if (limit > 0 && left <= 0) add(`limit100:${today}`, 'budget', 'Limit reached', '. Breaks take a fight now')
+    else if (limit > 0 && left <= limit * 0.2) {
+      add(`${last ? 'limitlast' : 'limit80'}:${today}`, 'limit', `${duration(left)} left`, ` of today's ${duration(limit)}`, { until: now + LIMIT_NOTE_MS })
     }
     if (nowMin >= hours.start) {
       const tomorrow = addDays(today, 1)
@@ -267,10 +274,11 @@ export function answerDrift(clock, answer, now) {
   return c
 }
 
-const ASK_ORDER = ['review', 'drift']
+const ASK_ORDER = ['start', 'review', 'drift']
 
 // What the page in use shows now: one ask and one heads-up at most. A first showing waits while a video
-// plays, and only one new interruption gets through every 10 minutes; `soon` skips both rules.
+// plays, and only one new interruption gets through every 10 minutes; `soon` and `limit` skip both rules, and so
+// does `start`, the check-in you asked for at the gate.
 // `shown` lists the first showings (the background marks them shown), `interrupt` whether one counts
 // against the cap.
 export function present(inbox, { now, today, playing }) {
@@ -285,6 +293,11 @@ export function present(inbox, { now, today, playing }) {
   let ask = null
   for (const i of asks) {
     if (i.shownAt) { ask = i; break }
+    if (i.kind === 'start') {
+      ask = i
+      shown.push(i.id)
+      break
+    }
     if (capFree) {
       ask = i
       shown.push(i.id)

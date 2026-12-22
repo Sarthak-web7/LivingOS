@@ -1,9 +1,10 @@
 // LivingOS inside a web page. Every frame sends heartbeats; the top frame also draws the island
-// and the pass pill. Content scripts can't import modules at run time, so the build bundles these
+// and the pass pill, and on YouTube watches the videos during a task pass. Content scripts can't import modules at run time, so the build bundles these
 // files into one, and nothing here imports from outside src/content.
 import { startHeartbeat } from './heartbeat.js'
 import { showIsland } from './island.js'
 import { startPassPill } from './pass.js'
+import { startVideoWatch } from './video.js'
 
 if (window.top === window) {
   let latest = null
@@ -17,6 +18,7 @@ if (window.top === window) {
     if (msg?.type === 'island') onView(msg.view)
   })
   startHeartbeat(onView)
+  if (/(^|\.)youtube\.com$/.test(location.hostname)) startVideoWatch()
 } else {
   startHeartbeat(null)
 }

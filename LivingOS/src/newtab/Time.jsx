@@ -76,7 +76,7 @@ function useRecords(range, anchor, today) {
 
 // Where your time went, measured against what you meant to do with it: a day, week, month or year
 // at a time. One line up top says what stands out; four tiles hold your plan, your productive time,
-// your distraction budget and the gate; then a chart, and what's behind the numbers. It sits on the
+// your daily limit and the gate; then a chart, and what's behind the numbers. It sits on the
 // new tab's photo and glass, under the same bookmarks bar and top bar, like the Plan page.
 export function Time({ data }) {
   const { settings, timer, today, ntp } = data
@@ -244,17 +244,17 @@ function Tiles({ s }) {
       />
       <Tile
         label="Distracted"
-        hint="Time on your blocked sites, against your daily budget for each of these days."
+        hint="Time on your blocked sites, against your daily limit for each of these days."
         value={duration(distracted)}
         tone={distracted >= budget / 2 ? 'rose-c' : ''}
         meter={budget ? distracted / budget : 1}
         kind="d"
-        sub={over ? `${duration(distracted - budget)} over budget` : `of ${duration(budget)} budget`}
+        sub={over ? `${duration(distracted - budget)} over your limit` : `of ${duration(budget)} limit`}
         subTone={over ? 'rose-c' : ''}
       />
       <Tile
         label="Turned back"
-        hint="Times you went back at the gate, out of your visits to blocked sites."
+        hint="Times you went back at the gate, out of the visits it stopped: past your limit, or in a locked block."
         value={gate.visits ? pct(gate.back / gate.visits) : 'None'}
         meter={gate.visits ? gate.back / gate.visits : null}
         kind="plain"
@@ -298,7 +298,7 @@ function ChartCard({ view, data, now, onOpen }) {
     <section className="tm-card tm-chart" aria-label="Each day">
       <header className="tm-card-head">
         <h2 className="label">Each day</h2>
-        <span className="muted small" title="Days within your distraction budget with every planned task done">
+        <span className="muted small" title="Days within your daily limit with every planned task done">
           On track <span className="num">{s.onTrack}</span> of <span className="num">{of}</span> {range === 'week' ? 'days' : 'tracked days'}
         </span>
       </header>

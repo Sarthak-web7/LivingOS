@@ -150,6 +150,14 @@
   overflow: hidden;
 }
 
+/* A change a running locked block refused, for 3 s under the bar. */
+.pl-refused {
+  flex: none;
+  margin: 0;
+  padding: 8px 20px;
+  border-bottom: 1px solid var(--line);
+}
+
 .pl-bar {
   flex: none;
   display: flex;

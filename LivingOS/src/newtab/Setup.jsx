@@ -53,14 +53,14 @@ export function Setup({ data }) {
         {id === 'welcome' && (
           <>
             <h1 className="ritual-title">LivingOS runs your day.</h1>
-            <p className="ritual-sub">It becomes your new tab: what to do now, how your time went, and a gate in front of the sites that pull you away. Four quick questions.</p>
+            <p className="ritual-sub">It becomes your new tab: what to do now, how your time went, and a daily limit on the sites that pull you away. Four quick questions.</p>
           </>
         )}
 
         {id === 'sites' && (
           <>
             <h1 className="ritual-title">What pulls you away?</h1>
-            <p className="ritual-sub">These go behind the gate. You can change the list any time in Settings.</p>
+            <p className="ritual-sub">These share one daily limit. You can change the list any time in Settings.</p>
             <SitePicker sites={s.sites} onChange={(sites) => set({ sites })} />
           </>
         )}
@@ -68,7 +68,7 @@ export function Setup({ data }) {
         {id === 'day' && (
           <>
             <h1 className="ritual-title">Your day</h1>
-            <p className="ritual-sub">When it starts and ends, and how many minutes of distraction it can take.</p>
+            <p className="ritual-sub">When it starts and ends, and how long you can scroll before it costs you.</p>
             <div className="ritual-times">
               <label>
                 <span className="label">Starts</span>
@@ -80,17 +80,17 @@ export function Setup({ data }) {
               </label>
             </div>
             <div className="ritual-budget">
-              <span className="label">Distraction budget per day</span>
-              <Stepper big value={s.budgetMin} onChange={(budgetMin) => set({ budgetMin })} step={5} min={0} max={600} unit="min" label="budget" />
+              <span className="label">Daily limit for scrolling</span>
+              <Stepper big value={s.budgetMin} onChange={(budgetMin) => set({ budgetMin })} step={5} min={0} max={600} unit="min" label="daily limit" />
             </div>
           </>
         )}
 
         {id === 'gate' && (
           <>
-            <h1 className="ritual-title">How you get in</h1>
+            <h1 className="ritual-title">Past your limit</h1>
             <p className="ritual-sub">
-              To open a site on your list, hold a button to fight a boss, or wait {s.waitSec / 60} minutes without leaving the tab. Win and you get a pass for as long as you chose.
+              Your sites open freely for {s.budgetMin} minutes a day. After that, a break takes a 10-second pause and a boss fight. Win and you get a break as long as you chose.
             </p>
             <span className="label">Pass lengths on offer</span>
             <div className="chips center">
@@ -135,7 +135,7 @@ export function Setup({ data }) {
           <>
             <h1 className="ritual-title">Ready.</h1>
             <p className="ritual-sub">
-              {s.sites.map(siteName).join(', ')} {s.sites.length === 1 ? 'is' : 'are'} behind the gate from now on. Add what you need to do today.
+              {s.sites.map(siteName).join(', ')} {s.sites.length === 1 ? 'has' : 'share'} {s.budgetMin} minutes a day from now on. Add what you need to do today.
             </p>
           </>
         )}

@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeChrome } from '../background/fake-chrome.js'
-import { addTask, carriesOver, crossSeries, deadlineTasks, nowAndNext, parseQuickAdd, repeatDays, todayTasks, toPlace, withRepeats, withTaskDefaults } from './tasks.js'
+import { addTask, carriesOver, crossSeries, deadlineTasks, getTasks, nowAndNext, parseQuickAdd, patchTask, removeTask, repeatDays, todayTasks, toPlace, withRepeats, withTaskDefaults } from './tasks.js'
 
 const TODAY = '2026-12-20' // a Sunday
 let n = 0
@@ -155,4 +155,34 @@ test("a repeated task is one deadline, crossed out as one, and a missed session 
   assert.ok(crossSeries(all, all[2].id, TODAY).every((t) => t.tally.includes(TODAY)))
   const other = task({ title: 'other' })
   assert.deepEqual(crossSeries([other, ...all], other.id, TODAY).map((t) => t.tally.includes(TODAY)), [true, false, false, false])
+})
+
+test('tasks saved before locks read as unlocked', () => {
+  assert.equal(withTaskDefaults({ id: 'x', title: 'old', day: TODAY }).locked, false)
+})
+
+test('a locked block mid-block refuses a move and a delete, and takes a tick', async () => {
+  globalThis.chrome = fakeChrome()
+  const lab = { id: 'lab', title: 'Lab 3', day: '2026-12-22', start: '10:00', estimate: 60, locked: true, done: false }
+  await chrome.storage.local.set({ tasks: [lab] })
+  const mid = new Date(2026, 11, 22, 10, 30).getTime()
+
+  assert.deepEqual(await patchTask('lab', { start: '12:00' }, mid), { ok: false, reason: 'locked', until: 660 })
+  assert.deepEqual(await removeTask('lab', mid), { ok: false, reason: 'locked', until: 660 })
+  assert.equal((await getTasks())[0].start, '10:00')
+  assert.equal((await getTasks()).length, 1)
+
+  await patchTask('lab', { done: true, doneAt: mid }, mid)
+  assert.equal((await getTasks())[0].done, true)
+
+  const after = new Date(2026, 11, 22, 11, 0).getTime()
+  await patchTask('lab', { start: '12:00' }, after)
+  assert.equal((await getTasks())[0].start, '12:00')
+})
+
+test('a repeated locked block is locked on every day', () => {
+  const lab = task({ start: '10:00', estimate: 60, locked: true, due: '2026-12-23' })
+  const all = withRepeats([lab], lab.id, ['2026-12-21', '2026-12-22'])
+  assert.equal(all.length, 3)
+  assert.ok(all.every((t) => t.locked === true))
 })

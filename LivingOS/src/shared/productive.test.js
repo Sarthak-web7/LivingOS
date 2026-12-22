@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { dayKey } from './dates.js'
-import { answer, emptyTrack, GRACE_MS, pause, pin, resume, step, timerStart } from './productive.js'
+import { answer, classify, emptyTrack, GRACE_MS, pause, pin, resume, step, taskPassesOf, timerStart } from './productive.js'
 
 const T0 = new Date(2026, 11, 22, 10, 0).getTime()
 const min = (n) => n * 60_000
@@ -469,4 +469,29 @@ test("an answer to a question that's no longer open does nothing", () => {
   const r = answer(s.track, { id: 'helper:0', choice: 'yes' }, ctxAt(T0, s))
   assert.equal(r.track, s.track)
   assert.deepEqual(r.spans, [])
+})
+
+test("a listed site under a task pass is that task's page", () => {
+  const ctx = { tasks: [ML], sites: ['youtube.com'], today: '2026-12-22', nowMin: 600, lastWorked: {} }
+  const track = emptyTrack(T0, '2026-12-22')
+  assert.deepEqual(classify(YT, track, { ...ctx, taskPasses: { 'youtube.com': 'a' } }), { kind: 'task', host: 'youtube.com', taskId: 'a', pass: true })
+  assert.equal(classify(YT, track, ctx).kind, 'distract')
+  assert.equal(classify(YT, track, { ...ctx, taskPasses: { 'instagram.com': 'a' } }).kind, 'distract')
+})
+
+test('a video on a task pass counts for its task with no "Still watching?"', () => {
+  const s = drive(start(), T0, T0 + min(25), playing(YT, T0), { taskPasses: { 'youtube.com': 'ml' } })
+  assert.equal(s.track.question, null)
+  assert.equal(sum(s.spans, 'f', 'ml'), 25 * 60)
+  assert.equal(sum(s.spans, 'd'), 0)
+})
+
+test('only live task passes make a site count for a task', () => {
+  const passes = {
+    'youtube.com': { start: 0, end: 2000, method: 'task', taskId: 'ml' },
+    'instagram.com': { start: 0, end: 2000, method: 'boss' },
+    'reddit.com': { start: 0, end: 500, method: 'task', taskId: 'essay' },
+  }
+  assert.deepEqual(taskPassesOf(passes, 1000), { 'youtube.com': 'ml' })
+  assert.deepEqual(taskPassesOf(undefined, 1000), {})
 })

@@ -699,7 +699,7 @@
   color: var(--paper);
 }
 
-/* How much of the day's distraction budget is gone. */
+/* How much of the day's limit is gone. */
 .ds-meter {
   display: block;
   height: 2px;
@@ -1492,4 +1492,9 @@
 
 .tally-item.marked .ritual-item {
   color: var(--ash);
+}
+
+/* Why a running locked block refused the save or the delete. */
+.td-refused {
+  margin: 12px 0 0;
 }

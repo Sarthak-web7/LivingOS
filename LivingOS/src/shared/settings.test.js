@@ -24,17 +24,17 @@ test('nothing waiting: no line', () => {
   assert.equal(fromTomorrowText(base, null), '')
 })
 
-test('a removed site and a bigger budget read as one line, joined with a comma', () => {
+test('a removed site and a bigger limit read as one line, joined with a comma', () => {
   assert.equal(
     fromTomorrowText(base, waiting({ sites: ['youtube.com'], budgetMin: 90 })),
-    'From tomorrow: instagram.com off the list, budget 90 min',
+    'From tomorrow: instagram.com off the list, limit 90 min',
   )
 })
 
 test('every rule loosened at once still has no middle dot', () => {
   const text = fromTomorrowText(
     { ...base, bossLevel: 'hard' },
-    waiting({ sites: [], budgetMin: 120, passLengths: [5, 10, 15, 30, 60], waitSec: 60, holdSec: 2, attempts: 5, bossLevel: 'standard' }),
+    waiting({ sites: [], budgetMin: 120, passLengths: [5, 10, 15, 30, 60], breakMin: 30, holdSec: 2, attempts: 5, bossLevel: 'standard' }),
   )
   assert.match(text, /^From tomorrow: /)
   assert.ok(!text.includes('·'), text)
@@ -48,4 +48,21 @@ test('the island switch applies on Save, either way', () => {
   const on = splitChange({ ...base, island: false }, { ...base, island: true })
   assert.equal(on.now.island, true)
   assert.deepEqual(on.loosened, [])
+})
+
+test('break length: raising it waits for tomorrow, lowering applies now', () => {
+  const cur = { ...DEFAULT_SETTINGS, setupDone: true, breakMin: 10 }
+  const up = splitChange(cur, { ...cur, breakMin: 15 })
+  assert.equal(up.now.breakMin, 10)
+  assert.deepEqual(up.loosened, ['break 15 min'])
+  const down = splitChange(cur, { ...cur, breakMin: 5 })
+  assert.equal(down.now.breakMin, 5)
+  assert.deepEqual(down.loosened, [])
+})
+
+test('the wait is gone from the defaults and from loosening', () => {
+  assert.equal('waitSec' in DEFAULT_SETTINGS, false)
+  assert.equal(DEFAULT_SETTINGS.breakMin, 10)
+  const cur = { ...DEFAULT_SETTINGS, waitSec: 180 }
+  assert.deepEqual(splitChange(cur, { ...cur, waitSec: 60 }).loosened, [])
 })

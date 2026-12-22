@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { colorHex } from '../shared/colors.js'
 import { addDays, hmToMin, longDate, parseKey, weekOf } from '../shared/dates.js'
 import { duration, estimate, hm } from '../shared/format.js'
+import { lockText } from '../shared/lock.js'
 import { blockLength, canMarkDone, columnAt, DAY_MIN, DEFAULT_BLOCK, doneEarly, elapsed, filledByYou, layoutDay, minLabel, SNAP, snap } from '../shared/plan.js'
 import { saveRitual } from '../shared/ritual.js'
 import { liveDay, send } from '../shared/store.js'
@@ -55,6 +56,8 @@ export function Planner({ data }) {
   const [detail, setDetail] = useState(null) // { id, rect }
   const [drag, setDrag] = useState(null)
   const [hover, setHover] = useState(null) // a task dragged in from the side: { col, start, end }
+  const [refused, setRefused] = useState('') // why a running locked block didn't move, for 3 s
+  const refusedTimer = useRef(0)
   const dragRef = useRef(null)
   const lane = useRef(null)
   const scroller = useRef(null)
@@ -172,6 +175,14 @@ export function Planner({ data }) {
     }
   }
 
+  // A change a running locked block refused: the block stays where it was, and the bar says why.
+  function check(result) {
+    if (result?.ok !== false) return
+    clearTimeout(refusedTimer.current)
+    setRefused(lockText(result))
+    refusedTimer.current = setTimeout(() => setRefused(''), 3000)
+  }
+
   async function onLaneUp() {
     const d = dragRef.current
     if (!d) return
@@ -182,9 +193,9 @@ export function Planner({ data }) {
     } else if (!d.moved) {
       setDetail({ id: d.id, rect: beside(d.el.getBoundingClientRect()) })
     } else if (d.kind === 'move') {
-      await patchTask(d.id, { start: minLabel(d.start), day: days[d.col] })
+      check(await patchTask(d.id, { start: minLabel(d.start), day: days[d.col] }))
     } else {
-      await patchTask(d.id, { estimate: d.end - d.start })
+      check(await patchTask(d.id, { estimate: d.end - d.start }))
     }
   }
 
@@ -207,7 +218,7 @@ export function Planner({ data }) {
     const col = colAt(e.clientX)
     const start = slotAt(e.clientY)
     const len = Math.min(task.estimate || DEFAULT_BLOCK, DAY_MIN - start)
-    await patchTask(id, { day: days[col], start: minLabel(start), estimate: len })
+    check(await patchTask(id, { day: days[col], start: minLabel(start), estimate: len }))
   }
 
   async function finish() {
@@ -322,6 +333,12 @@ export function Planner({ data }) {
             {todayCol >= 0 ? 'Done planning' : 'Done'}
           </button>
         </header>
+
+        {refused && (
+          <p className="pl-refused small amber-c" role="status">
+            {refused}
+          </p>
+        )}
 
         <div className="pl-heads" style={{ '--n': days.length }}>
           <span className="pl-gmt" />
@@ -441,6 +458,7 @@ export function Planner({ data }) {
           nowMin={nowMin}
           filled={filled.has(detailTask.id)}
           timerId={timer?.taskId}
+          onRefused={check}
           onClose={() => setDetail(null)}
           onEdit={() => {
             setDetail(null)
@@ -605,7 +623,7 @@ function QuickBlock({ anchor, day, today, range, onClose, onMore }) {
 }
 
 // A block's card: what it is, when it's due, and what you can do with it.
-function BlockDetail({ task, anchor, today, nowMin, filled, timerId, onClose, onEdit }) {
+function BlockDetail({ task, anchor, today, nowMin, filled, timerId, onRefused, onClose, onEdit }) {
   const [weekdays, setWeekdays] = useState(null) // the Repeat row, once opened
   const repeatable = !task.done && task.due && task.day && task.due > task.day
   const days = weekdays ? repeatDays(task.day, task.due, weekdays) : []
@@ -628,8 +646,9 @@ function BlockDetail({ task, anchor, today, nowMin, filled, timerId, onClose, on
           aria-label={`Delete ${task.title}`}
           title="Delete"
           onClick={act(async () => {
+            const r = await removeTask(task.id)
+            if (r?.ok === false) return onRefused(r)
             if (timerId === task.id) await send('timer:stop')
-            await removeTask(task.id)
           })}
         >
           <Trash2 size={14} strokeWidth={1.5} />

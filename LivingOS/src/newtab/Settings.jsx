@@ -68,16 +68,20 @@ export function SettingsPanel({ data, onClose }) {
     <Sheet title="Settings" onClose={onClose} closeOnOutside={!dirty} footer={footer}>
       {waiting && <p className="set-pending small muted">{waiting}</p>}
 
-      <p className="sheet-label">Behind the gate</p>
+      <p className="sheet-label">Daily limit</p>
+      <div className="sheet-group">
+        <Row title="Scrolling per day" note="Your sites open freely until then. After that, every break takes a boss fight.">
+          <Stepper value={draft.budgetMin} onChange={(budgetMin) => set({ budgetMin })} step={5} min={0} max={600} unit="min" label="daily limit" />
+        </Row>
+      </div>
+
+      <p className="sheet-label">Sites that count</p>
       <div className="sheet-group set-sites">
         <SiteList sites={draft.sites} onChange={(sites) => set({ sites })} />
       </div>
 
-      <p className="sheet-label">Gate</p>
+      <p className="sheet-label">Past the limit</p>
       <div className="sheet-group">
-        <Row title="Daily budget">
-          <Stepper value={draft.budgetMin} onChange={(budgetMin) => set({ budgetMin })} step={5} min={0} max={600} unit="min" label="budget" />
-        </Row>
         <Row title="Pass lengths" stack>
           <div className="chips">
             {PASS_OPTIONS.map((m) => {
@@ -96,14 +100,16 @@ export function SettingsPanel({ data, onClose }) {
             })}
           </div>
         </Row>
-      </div>
-
-      <p className="sheet-label">Getting in</p>
-      <div className="sheet-group">
-        <Row title="Wait">
-          <Stepper value={draft.waitSec / 60} onChange={(m) => set({ waitSec: m * 60 })} min={1} max={15} unit="min" label="wait" />
+        <Row title="Break length" stack>
+          <div className="chips">
+            {draft.passLengths.map((m) => (
+              <button key={m} className="chip num" aria-pressed={draft.breakMin === m} onClick={() => set({ breakMin: m })}>
+                {m}m
+              </button>
+            ))}
+          </div>
         </Row>
-        <Row title="Hold to fight">
+        <Row title="Hold to draw">
           <Stepper value={draft.holdSec} onChange={(holdSec) => set({ holdSec })} min={2} max={15} unit="s" label="hold" />
         </Row>
         <Row title="Fights per visit">
@@ -122,7 +128,7 @@ export function SettingsPanel({ data, onClose }) {
 
       <p className="sheet-label">Productive time</p>
       <div className="sheet-group">
-        <Toggle label="Show the island" note="The counter in the corner of websites, except gated ones (YouTube keeps it)" on={draft.island !== false} onChange={(island) => set({ island })} />
+        <Toggle label="Show the island" note="The counter in the corner of websites. On your listed sites it shows the time left" on={draft.island !== false} onChange={(island) => set({ island })} />
       </div>
 
       <p className="sheet-label">Reminders</p>
@@ -138,7 +144,7 @@ export function SettingsPanel({ data, onClose }) {
           </div>
         </Row>
         <Toggle label="Evening review" note="30 minutes before your day ends" on={draft.remindReview !== false} onChange={(remindReview) => set({ remindReview })} />
-        <Toggle label="Budget and deadline notices" on={draft.remindNotices !== false} onChange={(remindNotices) => set({ remindNotices })} />
+        <Toggle label="Limit and deadline notices" on={draft.remindNotices !== false} onChange={(remindNotices) => set({ remindNotices })} />
         <Toggle label="Windows notifications" note="When Chrome isn't in front" on={draft.systemNotify !== false} onChange={(systemNotify) => set({ systemNotify })} />
       </div>
 

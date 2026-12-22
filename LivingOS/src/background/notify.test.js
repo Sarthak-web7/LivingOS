@@ -267,3 +267,58 @@ test("a page our script can't run on holds a heads-up", async () => {
   const soon = (await get('inbox')).items.find((i) => i.kind === 'soon')
   assert.deepEqual([soon.shownAt, soon.seen], [undefined, false])
 })
+
+test('Start 2 minutes at the gate starts the timer, counts the start and sets the 2-minute check', async () => {
+  await chrome.storage.local.set({ tasks: [task('essay', { start: '09:30' })] })
+  await counter.startBegin({ taskId: 'essay' })
+  assert.equal((await get('timer'))?.taskId, 'essay')
+  assert.deepEqual(await get('startCheck'), { taskId: 'essay', at: T0, day: TODAY })
+  assert.equal((await get(`day:${TODAY}`)).gate.starts, 1)
+})
+
+test('two minutes after Start, the island asks "Keep going?" once', async () => {
+  await chrome.storage.local.set({ tasks: [task('essay', { start: '09:30' })] })
+  await counter.startBegin({ taskId: 'essay' })
+  Date.now = () => T0 + 119_000
+  await counter.tick()
+  assert.equal((await get('inbox')).items.some((i) => i.kind === 'start'), false, 'not before 2 minutes')
+  Date.now = () => T0 + 120_000
+  await counter.tick()
+  await counter.tick()
+  const asks = (await get('inbox')).items.filter((i) => i.kind === 'start')
+  assert.equal(asks.length, 1)
+  assert.deepEqual(
+    [asks[0].id, asks[0].open, asks[0].taskId, asks[0].before, asks[0].strong, asks[0].after],
+    [`start:${T0 + 120_000}`, true, 'essay', '2 minutes in. ', 'Keep going?', ''],
+  )
+  assert.equal(await get('startCheck'), undefined)
+})
+
+test('a start check from yesterday never asks', async () => {
+  await chrome.storage.local.set({ tasks: [task('essay')], startCheck: { taskId: 'essay', at: T0 - 86_400_000, day: dayKey(T0 - 86_400_000) } })
+  await counter.tick()
+  assert.equal(((await get('inbox'))?.items ?? []).some((i) => i.kind === 'start'), false)
+  assert.equal(await get('startCheck'), undefined)
+})
+
+const startOpen = () => ({
+  items: [{ id: 'start:1', kind: 'start', day: TODAY, at: T0 - 1000, open: true, taskId: 'essay', before: '2 minutes in. ', strong: 'Keep going?', after: '', seen: true, shownAt: T0 - 1000 }],
+  lastInterrupt: 0,
+})
+const running = { taskId: 'essay', startedAt: T0 - 120_000, accMs: 0, runningSince: T0 - 120_000, lastSeen: T0 - 1000 }
+
+test('"Take a break" closes the ask and stops the timer', async () => {
+  await chrome.storage.local.set({ tasks: [task('essay')], inbox: startOpen(), timer: running })
+  await counter.act({ action: 'start', id: 'start:1', answer: 'no' }, sender)
+  const item = (await get('inbox')).items[0]
+  assert.deepEqual([item.open, item.answer], [false, 'no'])
+  assert.equal(await get('timer'), null)
+})
+
+test('"Keep going" closes the ask and leaves the timer running', async () => {
+  await chrome.storage.local.set({ tasks: [task('essay')], inbox: startOpen(), timer: running })
+  await counter.act({ action: 'start', id: 'start:1', answer: 'yes' }, sender)
+  const item = (await get('inbox')).items[0]
+  assert.deepEqual([item.open, item.answer], [false, 'yes'])
+  assert.equal((await get('timer'))?.taskId, 'essay')
+})

@@ -17,12 +17,16 @@ import { getTasks, nowAndNext, patchTask, setDone } from '../shared/tasks.js'
 
 const DRIFT_ANSWERS = ['break', 'came-up', 'back', 'not-today', 'dismiss']
 const LATER_MS = 1_800_000
+const START_CHECK_MS = 120_000 // "Start 2 minutes" asks "Keep going?" this long after the start
 
 let refusedOnce = false
 
 async function read() {
-  const got = await chrome.storage.local.get(['inbox', 'driftClock', 'ritual', 'lastWorked'])
-  return { inbox: got.inbox ?? emptyInbox(), clock: got.driftClock ?? null, ritual: got.ritual ?? {}, lastWorked: got.lastWorked ?? {} }
+  const got = await chrome.storage.local.get(['inbox', 'driftClock', 'ritual', 'lastWorked', 'startCheck'])
+  return {
+    inbox: got.inbox ?? emptyInbox(), clock: got.driftClock ?? null, ritual: got.ritual ?? {}, lastWorked: got.lastWorked ?? {},
+    startCheck: got.startCheck ?? null,
+  }
 }
 
 const writeInbox = (inbox) => chrome.storage.local.set({ inbox })
@@ -83,6 +87,18 @@ export async function update({ s, obs, day, front }) {
     clock = answerDrift(clock, 'went-back', now)
   } else if (driftDue(clock, { settings, island: s.ctx.island, now, nowMin, tasks, today, openDrift: Boolean(openDrift) })) {
     inbox = addItems(inbox, [driftItem(clock, { now, today, tasks, timer: s.timer, nowMin })])
+  }
+
+  // Two minutes after "Start 2 minutes" on the gate: "Keep going?". A check left from another day goes.
+  const check = got.startCheck
+  if (check && (check.day !== today || now - check.at >= START_CHECK_MS)) {
+    if (check.day === today) {
+      inbox = addItems(inbox, [{
+        id: `start:${now}`, kind: 'start', day: today, at: now, open: true, taskId: check.taskId,
+        before: '2 minutes in. ', strong: 'Keep going?', after: '',
+      }])
+    }
+    await chrome.storage.local.remove('startCheck')
   }
 
   // The evening review: open while a task planned today is still open, settled when none is.
@@ -171,6 +187,11 @@ export async function act(msg, s) {
       else if (task) result = { timerStart: task.id }
     }
     return result
+  }
+
+  if (msg.action === 'start' && item?.kind === 'start' && item.open && ['yes', 'no'].includes(msg.answer)) {
+    await writeInbox(closeItem(inbox, item.id, msg.answer, now))
+    return msg.answer === 'no' ? { timerStop: true } : null
   }
 
   if (msg.action === 'review') {

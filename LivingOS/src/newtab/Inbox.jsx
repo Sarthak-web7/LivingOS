@@ -9,7 +9,7 @@ import { go } from '../ui/hooks.js'
 import { Popover } from '../ui/Popover.jsx'
 import './inbox.css'
 
-const ICONS = { soon: Clock, late: Clock, review: Moon, drift: CircleHelp, plan: CalendarDays, tally: PenLine, budget: Hourglass, deadline: Flag }
+const ICONS = { soon: Clock, late: Clock, review: Moon, drift: CircleHelp, plan: CalendarDays, tally: PenLine, limit: Hourglass, budget: Hourglass, deadline: Flag }
 
 // The bell in the top bar: a count of what needs you and what you haven't seen, and the list under it.
 // Without `onRitual`/`onTask` (the Plan and Time pages) its actions go to the new tab.
@@ -75,7 +75,7 @@ function InboxPanel({ data, anchor, onClose, onRitual, onTask }) {
     if (i.kind === 'plan') return ['Plan', () => go('/plan')]
     if (i.kind === 'tally') return ['Open', () => ritual('tally')]
     if (i.kind === 'review') return ['Review', () => ritual('review')]
-    if (i.kind === 'budget') return ['Time', () => go('/time')]
+    if (i.kind === 'budget' || i.kind === 'limit') return ['Time', () => go('/time')]
     if (i.kind === 'deadline' && task && !task.done) return ['Open', () => openTask(task.id)]
     return null
   }
@@ -138,6 +138,27 @@ function InboxPanel({ data, anchor, onClose, onRitual, onTask }) {
     )
   }
 
+  // "2 minutes in. Keep going?" after Start 2 minutes on the gate.
+  const startAsk = (i) => {
+    const answer = (key) => () => send('notice:act', { action: 'start', id: i.id, answer: key })
+    return (
+      <div key={i.id} className="inbox-ask">
+        <p className="inbox-line">
+          <CircleHelp className="inbox-ic" size={14} strokeWidth={1.6} aria-hidden="true" />
+          <span>{line(i)}</span>
+        </p>
+        <div className="inbox-answers">
+          <button className="inbox-act solid" onClick={answer('yes')}>
+            Keep going
+          </button>
+          <button className="inbox-act" onClick={answer('no')}>
+            Take a break
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   const reviewAsk = (i) => {
     const n = reviewTasks(tasks, today).length
     return (
@@ -167,7 +188,7 @@ function InboxPanel({ data, anchor, onClose, onRitual, onTask }) {
           {(asks.length > 0 || doneTask) && (
             <section>
               <h3 className="inbox-h">Needs you</h3>
-              {asks.map((i) => (i.kind === 'review' ? reviewAsk(i) : driftAsk(i)))}
+              {asks.map((i) => (i.kind === 'review' ? reviewAsk(i) : i.kind === 'start' ? startAsk(i) : driftAsk(i)))}
               {doneTask && (
                 <div className="inbox-ask">
                   <p className="inbox-line">
