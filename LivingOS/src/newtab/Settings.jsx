@@ -125,6 +125,23 @@ export function SettingsPanel({ data, onClose }) {
         <Toggle label="Show the island" note="The counter in the corner of websites, except gated ones (YouTube keeps it)" on={draft.island !== false} onChange={(island) => set({ island })} />
       </div>
 
+      <p className="sheet-label">Reminders</p>
+      <div className="sheet-group">
+        <Toggle label="Block reminders" note="Before a block starts, and if it starts without you" on={draft.remindBlocks !== false} onChange={(remindBlocks) => set({ remindBlocks })} />
+        <Row title="Check in when off tasks" stack>
+          <div className="chips">
+            {[0, 30, 45, 60].map((m) => (
+              <button key={m} className="chip num" aria-pressed={draft.driftMin === m} onClick={() => set({ driftMin: m })}>
+                {m ? `${m}m` : 'Off'}
+              </button>
+            ))}
+          </div>
+        </Row>
+        <Toggle label="Evening review" note="30 minutes before your day ends" on={draft.remindReview !== false} onChange={(remindReview) => set({ remindReview })} />
+        <Toggle label="Budget and deadline notices" on={draft.remindNotices !== false} onChange={(remindNotices) => set({ remindNotices })} />
+        <Toggle label="Windows notifications" note="When Chrome isn't in front" on={draft.systemNotify !== false} onChange={(systemNotify) => set({ systemNotify })} />
+      </div>
+
       <p className="sheet-label">Your day</p>
       <div className="sheet-group">
         <Row title="Starts">

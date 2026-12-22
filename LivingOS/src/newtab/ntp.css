@@ -9,6 +9,7 @@
 
 .ntp-hello {
   margin: 28px 0 0;
+  text-wrap: balance; /* a long line with a name breaks evenly */
   font-size: 28px;
   line-height: 1.15;
   font-weight: 600;
@@ -310,6 +311,14 @@
 
 .sheet-seg button {
   flex: 1;
+}
+
+/* The name for the greeting, under "Above the search": a card like the groups below. */
+.sheet-name {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  background: var(--ink);
 }
 
 .sheet-group {

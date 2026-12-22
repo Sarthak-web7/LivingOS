@@ -16,7 +16,7 @@ test('a tab that has never reported, or whose page changed, falls back to Chrome
 
 test("a tab's frames combine: latest input, any playing, ignoring frames silent for 30 s", () => {
   const frames = { 0: beat({ input: NOW - 10_000 }), 7: beat({ playing: true, playingSince: NOW - 60_000, url: 'https://player.vimeo.com/1' }), 9: beat({ playing: true, playingSince: NOW - 9e5, at: NOW - 31_000 }) }
-  assert.deepEqual(tabEngagement(frames, NOW, URL1, true), { visible: true, input: NOW - 10_000, playing: true, playingSince: NOW - 60_000 })
+  assert.deepEqual(tabEngagement(frames, NOW, URL1, true), { visible: true, input: NOW - 10_000, playing: true, playingSince: NOW - 60_000, full: false })
 })
 
 test("a video in a frame counts only while the tab makes sound: a muted ad in a frame doesn't", () => {

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { NTP_DEFAULTS, saveNtp } from '../shared/ntp.js'
 import { Sheet } from '../ui/Sheet.jsx'
 import { Toggle } from '../ui/Toggle.jsx'
@@ -7,6 +8,12 @@ import { WallpaperPicker } from './WallpaperPicker.jsx'
 // Changes apply at once; onPreview carries a slider's value while it's being dragged.
 export function CustomizePanel({ ntp, onClose, onPreview }) {
   const set = (key) => (value) => saveNtp({ [key]: value })
+  // Its own copy, so typing never waits on the storage round trip.
+  const [name, setName] = useState(ntp.name || '')
+  const typeName = (e) => {
+    setName(e.target.value)
+    saveNtp({ name: e.target.value })
+  }
 
   return (
     <Sheet title="Customize" label="Customize new tab" onClose={onClose}>
@@ -24,6 +31,18 @@ export function CustomizePanel({ ntp, onClose, onPreview }) {
           </button>
         ))}
       </div>
+      {ntp.header === 'greeting' && (
+        <input
+          className="field sheet-name"
+          value={name}
+          onChange={typeName}
+          maxLength={24}
+          placeholder="Your first name"
+          aria-label="Your name"
+          spellCheck={false}
+          autoComplete="off"
+        />
+      )}
 
       <p className="sheet-label">On the page</p>
       <div className="sheet-group">
@@ -48,7 +67,7 @@ export function CustomizePanel({ ntp, onClose, onPreview }) {
         className="link small sheet-reset"
         onClick={() => {
           onPreview(null)
-          chrome.storage.local.set({ ntp: { ...NTP_DEFAULTS } })
+          chrome.storage.local.set({ ntp: { ...NTP_DEFAULTS, name } })
         }}
       >
         Reset to default

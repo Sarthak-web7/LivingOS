@@ -1,7 +1,7 @@
 // The content script's pure rules: when to send a heartbeat, and where the island sits. Run with: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { answerChoice, bottomGap, countsAsInput, INPUT_EVENTS, mediaPlaying, nearestCorner, nextPlayingSince, shouldSend } from './rules.js'
+import { answerChoice, bottomGap, countsAsInput, INPUT_EVENTS, islandShape, mediaPlaying, nearestCorner, nextPlayingSince, NOTE_MS, noteShowing, shouldSend } from './rules.js'
 
 const NOW = 1_000_000_000
 const snap = (f) => ({ visible: true, input: 0, playing: false, url: 'https://a.org/', ...f })
@@ -12,6 +12,11 @@ test('sends at once on a change of visibility, play or page', () => {
   assert.equal(shouldSend(sent({}, NOW - 1000), snap({ visible: false }), NOW), true)
   assert.equal(shouldSend(sent({}, NOW - 1000), snap({ playing: true }), NOW), true)
   assert.equal(shouldSend(sent({}, NOW - 1000), snap({ url: 'https://a.org/2' }), NOW), true)
+})
+
+test('sends at once when the page goes into or out of fullscreen', () => {
+  assert.equal(shouldSend(sent({ full: false }, NOW - 1000), snap({ full: true }), NOW), true)
+  assert.equal(shouldSend(sent({ full: true }, NOW - 1000), snap({ full: false }), NOW), true)
 })
 
 test('repeats every 15 s while visible, never while hidden', () => {
@@ -67,4 +72,22 @@ test('a video waiting for data still plays; paused, ended or empty does not', ()
   assert.equal(mediaPlaying({ paused: true, ended: false, readyState: 4 }), false)
   assert.equal(mediaPlaying({ paused: false, ended: true, readyState: 4 }), false)
   assert.equal(mediaPlaying({ paused: false, ended: false, readyState: 0 }), false)
+})
+
+test('a heads-up shows for 8 s, unless × folded it', () => {
+  const note = { id: 'soon:a:2026-12-22', at: 1000 }
+  assert.equal(NOTE_MS, 8000)
+  assert.equal(noteShowing(note, 1000 + 7999, null), true)
+  assert.equal(noteShowing(note, 1000 + 8000, null), false)
+  assert.equal(noteShowing(note, 1000, note.id), false)
+  assert.equal(noteShowing(null, 1000, null), false)
+})
+
+test('a heads-up shows over an open question for its 8 s; the question comes back after', () => {
+  assert.equal(islandShape({ ask: true, note: true }), 'note', 'a block about to start is not lost behind the drift check')
+  assert.equal(islandShape({ ask: true, note: false }), 'ask')
+  assert.equal(islandShape({ undo: true, ask: true, note: true }), 'undo')
+  assert.equal(islandShape({ note: true, open: true }), 'note')
+  assert.equal(islandShape({ open: true, picking: true }), 'pick')
+  assert.equal(islandShape({}), 'capsule')
 })

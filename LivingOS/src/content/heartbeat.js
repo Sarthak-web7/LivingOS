@@ -1,5 +1,6 @@
 // Heartbeats: each frame tells the background whether it's on screen, when it last had input,
-// and whether a video or audio in it is playing. The background decides what counts.
+// whether a video or audio in it is playing, and whether it's fullscreen (no island there, so notices
+// wait). The background decides what counts.
 import { hideIsland } from './island.js'
 import { countsAsInput, INPUT_EVENTS, mediaPlaying, nextPlayingSince, shouldSend } from './rules.js'
 
@@ -41,7 +42,7 @@ export function startHeartbeat(onView) {
     if (stopped) return
     if (!alive()) return stop()
     const now = Date.now()
-    const next = { visible: document.visibilityState === 'visible', input, playing, url: location.href }
+    const next = { visible: document.visibilityState === 'visible', input, playing, full: Boolean(document.fullscreenElement), url: location.href }
     if (!shouldSend(last, next, now)) return
     last = { ...next, at: now }
     let reply
@@ -83,12 +84,14 @@ export function startHeartbeat(onView) {
     for (const type of INPUT_EVENTS) window.removeEventListener(type, onInput, PASSIVE)
     for (const type of MEDIA_EVENTS) document.removeEventListener(type, onMedia, true)
     document.removeEventListener('visibilitychange', check)
+    document.removeEventListener('fullscreenchange', check)
     hideIsland()
   }
 
   for (const type of INPUT_EVENTS) window.addEventListener(type, onInput, PASSIVE)
   for (const type of MEDIA_EVENTS) document.addEventListener(type, onMedia, true)
   document.addEventListener('visibilitychange', check)
+  document.addEventListener('fullscreenchange', check)
   const timer = setInterval(onTick, 1000)
   onTick()
 }

@@ -3,7 +3,7 @@ import * as calendar from './calendar.js'
 import * as counter from './counter.js'
 import * as gate from './gate.js'
 import { endFocusMode } from './migrate.js'
-import * as nudge from './nudge.js'
+import * as notify from './notify.js'
 import { run } from './queue.js'
 
 const CHECKPOINT = 'checkpoint'
@@ -24,7 +24,6 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === CHECKPOINT) {
     tick()
     run(gate.sweep, 'pass sweep')
-    run(() => nudge.check(), 'nudge')
   } else if (alarm.name === calendar.ALARM) {
     calendar.sync()
   } else if (gate.isPassAlarm(alarm.name)) {
@@ -32,7 +31,8 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   }
 })
 
-chrome.notifications?.onClicked.addListener((id) => run(() => nudge.clicked(id), 'nudge click'))
+// Windows notifications (a block about to start, the review, plan, tally): a click opens what the list would.
+chrome.notifications?.onClicked.addListener((id) => run(() => notify.clicked(id), 'notification click'))
 
 async function ensureCheckpoint() {
   const alarm = await chrome.alarms.get(CHECKPOINT)
@@ -72,6 +72,8 @@ const handlers = {
   // From the pages' content scripts: heartbeats (the reply carries the island's view) and island presses.
   engage: (msg, sender) => counter.beat(msg, sender),
   'island:act': (msg, sender) => counter.act(msg, sender),
+  // From the dashboard's notifications list: the same presses as the island's (note, drift, review), and seen.
+  'notice:act': (msg) => counter.notice(msg),
   'timer:start': ({ taskId }) => counter.timer('start', taskId),
   'timer:pause': () => counter.timer('pause'),
   'timer:resume': () => counter.timer('resume'),

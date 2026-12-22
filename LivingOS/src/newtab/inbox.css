@@ -1,0 +1,214 @@
+/* The bell in the top bar and its list. Solid without a photo; on one, the tiles' glass (wallpaper.css). */
+.inbox-btn {
+  position: relative;
+}
+
+.inbox-badge {
+  position: absolute;
+  top: 2px;
+  right: 1px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+
+.popover.inbox-pop {
+  width: 340px;
+  max-width: calc(100vw - 16px);
+  max-height: min(560px, calc(100vh - 80px));
+  padding: 4px 6px 8px;
+  overflow: auto;
+}
+
+.inbox-h {
+  margin: 10px 10px 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ash);
+}
+
+.inbox-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inbox-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+.inbox-ic {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ash);
+}
+
+.inbox-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.inbox-line {
+  display: flex;
+  gap: 10px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.inbox-main .inbox-line {
+  display: block;
+}
+
+.inbox-line b {
+  font-weight: 600;
+}
+
+.inbox-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--ash);
+}
+
+.inbox-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--daylight);
+}
+
+.inbox-act {
+  flex: none;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--paper);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background var(--fast) var(--ease);
+}
+
+.inbox-act:hover,
+.inbox-act:focus-visible {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.inbox-act.solid {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.inbox-act.solid:hover {
+  background: #fff;
+}
+
+.inbox-act.quiet {
+  background: none;
+  color: var(--ash);
+}
+
+.inbox-act.quiet:hover {
+  color: var(--paper);
+}
+
+.inbox-ask {
+  margin: 0 0 6px;
+  padding: 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.inbox-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 0 24px;
+}
+
+.inbox-empty {
+  margin: 0;
+  padding: 18px 10px;
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.inbox-empty.small {
+  padding: 4px 10px 8px;
+}
+
+/* The evening review dialog: the plan dialog's list, with Done and Tomorrow on each open task. */
+.review-list-open li {
+  gap: 10px;
+  padding: 0 10px 0 16px;
+}
+
+.review-nums {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 4px 0 18px;
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.review-nums b {
+  font-weight: 500;
+  color: var(--paper);
+}
+
+.review-h {
+  margin: 0 0 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ash);
+}
+
+.review-list {
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+
+.review-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  font-size: 14px;
+}
+
+.review-list li + li {
+  border-top: 1px solid var(--line);
+}
+
+.review-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.review-done {
+  margin: 8px 0 18px;
+  font-size: 14px;
+  color: var(--ash);
+}

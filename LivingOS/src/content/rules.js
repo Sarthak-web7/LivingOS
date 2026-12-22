@@ -8,7 +8,7 @@ const QUIET_MS = 60_000 // input after a quiet minute sends at once
 // Whether to send a heartbeat now. `last` is what was sent and when (`at`), or null.
 export function shouldSend(last, next, now) {
   if (!last) return true
-  if (next.visible !== last.visible || next.playing !== last.playing || next.url !== last.url) return true
+  if (next.visible !== last.visible || next.playing !== last.playing || next.url !== last.url || next.full !== last.full) return true
   if (next.visible && now - last.at >= REPEAT_MS) return true
   if (next.input > last.input && (now - last.at >= INPUT_MS || now - last.input >= QUIET_MS)) return true
   return false
@@ -23,6 +23,23 @@ export function nearestCorner(x, y, vw, vh) {
 // (20 px from the edge), so there the island sits 10 px above it.
 export function bottomGap(spot, pillHeight) {
   return spot === 'br' && pillHeight > 0 ? 20 + pillHeight + 10 : 16
+}
+
+export const NOTE_MS = 8000 // a heads-up shows this long, then folds back into the capsule
+
+// Whether a heads-up is still on: within its 8 s, and not folded with ×.
+export function noteShowing(note, now, foldedId) {
+  return Boolean(note) && note.id !== foldedId && now - note.at < NOTE_MS
+}
+
+// Which shape the island draws: Undo after ×, a heads-up (its 8 s go over a question, which waits and
+// comes back as it was), a question, the open card (or its task list), else the capsule.
+export function islandShape({ undo, ask, note, open, picking }) {
+  if (undo) return 'undo'
+  if (note) return 'note'
+  if (ask) return 'ask'
+  if (open) return picking ? 'pick' : 'card'
+  return 'capsule'
 }
 
 // What a question's buttons send: the away question counts or skips, the others say yes or no.

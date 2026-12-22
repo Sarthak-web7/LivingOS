@@ -124,7 +124,7 @@ export function Time({ data }) {
         <a className="link page-back" href="#/">
           <ArrowLeft size={14} strokeWidth={1.5} /> Home
         </a>
-        <TopNav current="time" onCustomize={() => setPanel('customize')} onSettings={() => setPanel('settings')} />
+        <TopNav current="time" data={data} onCustomize={() => setPanel('customize')} onSettings={() => setPanel('settings')} />
       </header>
 
       <main className="tm-main">

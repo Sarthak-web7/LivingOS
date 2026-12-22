@@ -6,6 +6,7 @@ import { LOOK_DEFAULTS } from './wallpaper.js'
 export const NTP_DEFAULTS = {
   bookmarks: true, // the bookmarks bar across the top
   header: 'greeting', // greeting | clock | none
+  name: '', // for the greeting; kept by "Reset to default"
   plan: true, // under the search: today's schedule, top to bottom
   deadlines: true, // beside the schedule: top-priority tallies, then the other deadlines
   sites: true, // beside the search: focused and distracted time
@@ -35,11 +36,4 @@ export async function rememberSearch(query) {
 export async function forgetSearch(query) {
   const { recentSearches = [] } = await chrome.storage.local.get('recentSearches')
   await chrome.storage.local.set({ recentSearches: recentSearches.filter((q) => q !== query) })
-}
-
-export function greeting(now) {
-  const h = new Date(now).getHours()
-  if (h >= 5 && h < 12) return 'Good morning'
-  if (h >= 12 && h < 17) return 'Good afternoon'
-  return 'Good evening'
 }

@@ -127,6 +127,32 @@ export const ISLAND_CSS = `
   .ask .q { font: 500 12.5px/1.3 var(--f); margin-right: 2px; }
   .ask .q b { font-weight: 600; }
 
+  /* A heads-up: the wide capsule with one action and a ×. */
+  .note { padding-right: 6px; }
+  .note .q b { font-weight: 600; }
+  .note .xbtn { width: 24px; height: 24px; }
+
+  /* The drift check and the review's card: the open card's glass, narrower. */
+  .isx.drift { width: 260px; }
+  .isx.review { width: 300px; }
+  .lab b { font-weight: 600; color: var(--paper); }
+  .prompt { font: 600 15px/1.25 var(--f); margin: 12px 0 4px; }
+  .drift .list { margin: 10px 0 0; gap: 6px; }
+  .opt.plain { padding: 11px 12px; border-radius: 12px; background: rgba(255,255,255,.08); }
+  .opt.plain:hover { background: rgba(255,255,255,.14); }
+  .more { margin-top: 6px; display: flex; }
+  .more .btn.quiet { margin-left: 0; }
+  .nums { font: 400 12px/1.3 var(--f); color: var(--ash); margin: 10px 0 2px; }
+  .rows { margin: 6px -8px 12px; }
+  /* A task: its colour, title and minutes, with Done and Tomorrow under the title. */
+  .row { display: grid; grid-template-columns: 8px 1fr auto; column-gap: 10px; row-gap: 8px; align-items: center; padding: 9px 8px; font: 500 13px/1.2 var(--f); }
+  .row + .row { border-top: 1px solid rgba(255,255,255,.07); }
+  .row .sw { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .row .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .row .m { color: var(--ash); font-size: 12px; }
+  .row .btns { grid-column: 2 / 4; display: flex; gap: 6px; }
+  .btn.sm { height: 24px; padding: 0 9px; border-radius: 12px; font: 500 11.5px/24px var(--f); }
+
   .glow { animation: glow 2.4s ease-in-out .6s 1; }
   .full { animation: full 2.4s ease-in-out .3s 1; }
   @keyframes glow {

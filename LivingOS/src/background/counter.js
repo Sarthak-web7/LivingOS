@@ -3,7 +3,7 @@
 //
 // Storage:
 //   local    track (the counting's state), timer, lastWorked, islandSpots (corner per site),
-//            doneAsk (the "Done?" question: plan.js nextAsk)
+//            doneAsk (the "Done?" question: plan.js nextAsk); inbox and driftClock belong to notify.js
 //   session  beats ({ tabId: { frameId: Beat } }, the pages' heartbeats), dismissed ({ tabId: ms })
 import { dayKey } from '../shared/dates.js'
 import { activeElsewhere, beatMatters, pickPage } from '../shared/engage.js'
@@ -15,6 +15,7 @@ import { hostOf } from '../shared/sites.js'
 import { dayStoreKey, normalizeDay } from '../shared/store.js'
 import { getTasks, setDone, updateTasks } from '../shared/tasks.js'
 import { writeSpans } from './day.js'
+import * as notify from './notify.js'
 
 const IDLE_SEC = 120
 
@@ -62,7 +63,12 @@ async function observe(beats, now) {
   }
   const page = pickPage(candidates, idle, now)
   const active = page !== null || activeElsewhere(windows, idle)
-  return { obs: { page, active, idle }, candidates }
+  const front = windows.some((w) => w.focused)
+  // LivingOS's own page in front (the dashboard, the planner): the drift clock holds there.
+  const base = chrome.runtime?.getURL?.('') ?? ''
+  const frontUrl = windows.find((w) => w.focused && w.state !== 'minimized')?.tabs?.find((t) => t.active)?.url ?? ''
+  const own = Boolean(base) && frontUrl.startsWith(base)
+  return { obs: { page, active, idle, own }, candidates, front }
 }
 
 async function today(key) {
@@ -71,8 +77,21 @@ async function today(key) {
   return normalizeDay(got[storeKey])
 }
 
+const NO_NOTICE = { ask: null, note: null }
+
+// A tab's view. The ask shows on every tab; a heads-up only on the page in use.
 const viewFor = (s, day, tabId, url) =>
-  islandView({ tabId, url, track: s.track, timer: s.timer, day, ctx: s.ctx, dismissedAt: s.dismissed[tabId] ?? 0, spots: s.spots, ask: s.doneAsk })
+  islandView({
+    tabId, url, track: s.track, timer: s.timer, day, ctx: s.ctx, dismissedAt: s.dismissed[tabId] ?? 0, spots: s.spots, ask: s.doneAsk,
+    notice: s.notice ? { ask: s.notice.ask, note: tabId === s.notice.tabId ? s.notice.note : null } : NO_NOTICE,
+  })
+
+// Whether a page can show an island at all (a hidden one comes back for a new notice). Not in
+// fullscreen, and not where no script of ours reports (the Web Store, a PDF): notices wait for a page
+// that can draw them.
+const canShow = (s, day, page) =>
+  page.script && !page.full &&
+  islandView({ tabId: page.tabId, url: page.url, track: s.track, timer: s.timer, day, ctx: s.ctx, dismissedAt: 0, spots: s.spots, ask: s.doneAsk }) !== null
 
 // Sends each visible tab its view when it changed. A tab whose script is gone just misses it.
 function pushViews(s, day, candidates) {
@@ -98,7 +117,7 @@ async function finishPlanned(tasks, day, now) {
 export async function tick() {
   const now = Date.now()
   const s = await load(now)
-  const { obs, candidates } = await observe(s.beats, now)
+  const { obs, candidates, front } = await observe(s.beats, now)
   const r = step(s.track, s.timer, obs, s.ctx)
   await writeSpans(r.spans, r.sites)
   await chrome.storage.local.set({ track: r.track, timer: r.timer })
@@ -110,6 +129,13 @@ export async function tick() {
   const ask = nextAsk(s.doneAsk, s.ctx.tasks, timeIn(s.ctx.tasks, day), s.ctx.today, now)
   if (ask !== s.doneAsk) await chrome.storage.local.set({ doneAsk: ask })
   s.doneAsk = ask
+  // Notifications: what's due, the drift check, the review; then what the page in use shows.
+  const inbox = await notify.update({ s, obs, day, front })
+  const when = { now, today: s.ctx.today }
+  const page = obs.page
+  s.notice = page && canShow(s, day, page)
+    ? { ...(await notify.presentNow(inbox, { ...when, playing: Boolean(page.playing) })), tabId: page.tabId }
+    : { ask: notify.shownAsk(inbox, when), note: null, tabId: null }
   pushViews(s, day, candidates)
   return { s, day, candidates }
 }
@@ -127,6 +153,7 @@ export async function beat(msg, sender) {
     input: Number(msg.input) || 0,
     playing: Boolean(msg.playing),
     playingSince: Number(msg.playingSince) || 0,
+    full: Boolean(msg.full),
     url: String(msg.url ?? ''),
     at: Date.now(),
   }
@@ -172,6 +199,17 @@ export function timer(op, taskId) {
   return apply((s) => timerOp(s, op, taskId))
 }
 
+// A press on a notice (note, drift, review, seen): notify.js does it; a Start timer comes back here.
+async function noticeOp(s, msg) {
+  const r = await notify.act(msg, s)
+  return r?.timerStart ? timerOp(s, 'start', r.timerStart) : {}
+}
+
+// The same presses from the dashboard's list.
+export function notice(msg) {
+  return apply((s) => noticeOp(s, msg))
+}
+
 // The answer to "Done with it?": Done marks the task and stops its timer; Not yet closes the question
 // for the day.
 async function answerDone(s, { id, choice }) {
@@ -191,6 +229,7 @@ export function act(msg, sender) {
   const host = hostOf(sender.tab?.url ?? '')
   return apply(async (s) => {
     const { action } = msg
+    if (['note', 'drift', 'review'].includes(action)) return noticeOp(s, msg)
     if (s.timer && ['pause', 'resume', 'stop'].includes(action)) return timerOp(s, action)
     if (action === 'pause') return pause(s.track, s.timer, s.ctx)
     if (action === 'resume') return resume(s.track, s.timer, s.ctx)

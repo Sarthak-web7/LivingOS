@@ -16,6 +16,11 @@ export const DEFAULT_SETTINGS = {
   attempts: 3,
   bossLevel: 'standard',
   island: true, // the island in the corner of web pages (not gated ones, but YouTube), and its questions
+  remindBlocks: true, // a heads-up 5 min before a block, and 10 min into one that started without you
+  driftMin: 45, // "What happened?" after this long off your tasks; 0 = off
+  remindReview: true, // the evening review, 30 min before the day ends
+  remindNotices: true, // budget and deadline notices in the list
+  systemNotify: true, // Windows notifications when Chrome isn't in front
 }
 
 const PASS_OPTIONS = [5, 10, 15, 20, 30, 45, 60]

@@ -1,6 +1,6 @@
 // Engagement: what the pages report (heartbeats), combined into the one page a second belongs to.
-// A heartbeat (Beat) from one frame: { visible, input, playing, playingSince, url, at }, where input and
-// playingSince are ms (0 for none) and `at` is when the background received it.
+// A heartbeat (Beat) from one frame: { visible, input, playing, playingSince, full, url, at }, where input
+// and playingSince are ms (0 for none), `full` is fullscreen and `at` is when the background received it.
 import { GRACE_MS } from './productive.js'
 
 // A frame that hasn't reported for this long is ignored; a visible top frame this quiet falls back.
@@ -25,13 +25,14 @@ export function tabEngagement(frames, now, tabUrl, audible = false) {
       playingSince = Math.max(playingSince, frame.playingSince || 0)
     }
   }
-  return { visible: Boolean(top.visible), input, playing, playingSince }
+  return { visible: Boolean(top.visible), input, playing, playingSince, full: Boolean(top.full) }
 }
 
 // The engaged page this second belongs to, or null. Candidates are the active tab of each window:
 // { tabId, url, focused, audible, frames }. `idle` is chrome.idle's state.
-// Page = { tabId, url, input, playing, playingSince, until }: `until` is when it stops being engaged
-// without a new report (last input + 2 min), or null for "holds until the next step".
+// Page = { tabId, url, input, playing, playingSince, until, script, full }: `until` is when it stops being
+// engaged without a new report (last input + 2 min), or null for "holds until the next step"; `script`
+// whether our script reports from it (it can draw the island), `full` whether it's fullscreen.
 export function pickPage(candidates, idle, now) {
   if (idle === 'locked') return null
   const found = []
@@ -41,7 +42,7 @@ export function pickPage(candidates, idle, now) {
       // Where the content script can't run: today's tracker rule.
       const active = Boolean(c.focused) && idle === 'active'
       if (!active && !c.audible) continue
-      const page = { tabId: c.tabId, url: c.url, input: active ? now : 0, playing: false, playingSince: 0, until: null }
+      const page = { tabId: c.tabId, url: c.url, input: active ? now : 0, playing: false, playingSince: 0, until: null, script: false, full: false }
       found.push({ page, rank: active ? 0 : 1 })
       continue
     }
@@ -55,6 +56,8 @@ export function pickPage(candidates, idle, now) {
       playing: eng.playing,
       playingSince: eng.playingSince,
       until: eng.playing ? null : eng.input + GRACE_MS,
+      script: true,
+      full: eng.full,
     }
     found.push({ page, rank: c.focused && recent ? 0 : eng.playing ? 1 : 2 })
   }

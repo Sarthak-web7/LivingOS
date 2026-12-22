@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { dayKey } from '../shared/dates.js'
+import { emptyInbox } from '../shared/notices.js'
 import { withNtpDefaults } from '../shared/ntp.js'
 import { DEFAULT_SETTINGS, getSettings } from '../shared/settings.js'
 import { dayStoreKey, normalizeDay } from '../shared/store.js'
@@ -15,7 +16,7 @@ export function useNow(ms = 1000) {
   return now
 }
 
-const KEYS = ['settings', 'pending', 'tasks', 'timer', 'passes', 'taskTime', 'ntp', 'recentSearches', 'ritual', 'gcal', 'gcalBusy']
+const KEYS = ['settings', 'pending', 'tasks', 'timer', 'passes', 'taskTime', 'ntp', 'recentSearches', 'ritual', 'gcal', 'gcalBusy', 'inbox', 'doneAsk']
 
 // Everything a page needs from storage, kept live. Null until the first read lands
 // (a few milliseconds; pages render nothing until then rather than a spinner).
@@ -45,6 +46,8 @@ export function useData() {
         ritual: raw.ritual ?? {},
         gcal: raw.gcal ?? { connected: false }, // Google Calendar: { connected, lastSync, error }
         busy: raw.gcal?.connected ? (raw.gcalBusy?.items ?? []) : [], // its busy time, from gcal.js busyItems()
+        inbox: raw.inbox ?? emptyInbox(), // notifications (notices.js), written by the worker
+        doneAsk: raw.doneAsk ?? null, // "Done with it?" (plan.js nextAsk), for the list's Needs you
       })
     }
 

@@ -126,6 +126,67 @@ test('a corner per site', () => {
   assert.equal(keep(view({ spots: { 'coursera.org': 'tl' } })).spot, 'tl')
 })
 
+const soonItem = (taskId, strong) => ({ id: `soon:${taskId}:2026-12-22`, kind: 'soon', day: '2026-12-22', at: T0 - 500, shownAt: T0, before: '', strong, after: ' in 5 min', taskId, seen: true })
+const driftAsk = (taskId) => ({ id: `drift:${T0}`, kind: 'drift', day: '2026-12-22', at: T0, shownAt: T0, open: true, before: '', strong: '45m', after: ' off your tasks', taskId, seen: true, data: { offMin: 45 } })
+const reviewAsk = () => ({ id: 'review:2026-12-22', kind: 'review', day: '2026-12-22', at: T0, shownAt: T0, open: true, before: '', strong: "Day's ending", after: '. 2 open', seen: true })
+
+test('a heads-up rides on the view', () => {
+  const v = keep(view({ notice: { ask: null, note: soonItem('ml', 'Week 3 lecture') } }))
+  assert.equal(v.note.action.key, 'open')
+  assert.equal(v.note.action.label, 'Open')
+  assert.equal(v.note.strong, 'Week 3 lecture')
+  assert.equal(v.note.at, T0, 'when it was first shown')
+  const READ = task('read', { title: 'Read chapter 3' })
+  const r = keep(view({ ctx: ctx({ tasks: [ML, READ] }), notice: { ask: null, note: soonItem('read', 'Read chapter 3') } }))
+  assert.deepEqual(r.note.action, { key: 'timer', label: 'Start timer' })
+  const plan = keep(view({ notice: { ask: null, note: { id: 'plan:2026-12-22', kind: 'plan', at: T0, shownAt: T0, before: '', strong: 'Plan your day', after: '' } } }))
+  assert.deepEqual(plan.note.action, { key: 'plan', label: 'Plan' })
+  assert.equal(view().note, null)
+})
+
+test("the drift card's answers", () => {
+  const v = keep(view({ notice: { ask: driftAsk('ml'), note: null } }))
+  assert.equal(v.question.kind, 'drift')
+  assert.deepEqual([v.question.strong, v.question.after, v.question.prompt], ['45m', ' off your tasks', 'What happened?'])
+  assert.deepEqual(v.question.choices.map((c) => c.label), ['Taking a break', 'Something came up', 'Back to Week 3 lecture'])
+  assert.deepEqual(v.question.choices.map((c) => c.key), ['break', 'came-up', 'back'])
+  assert.deepEqual(v.question.more, { key: 'not-today', label: 'Not today' })
+  const gone = keep(view({ notice: { ask: driftAsk('gone'), note: null } }))
+  assert.equal(gone.question.choices[2].label, 'Back to Week 3 lecture', 'its task went: the one on now')
+  const none = keep(view({ ctx: ctx({ tasks: [{ ...ML, done: true, doneAt: T0 }] }), notice: { ask: driftAsk('gone'), note: null } }))
+  assert.deepEqual(none.question.choices.map((c) => c.key), ['break', 'came-up'], 'no task to go back to')
+})
+
+test("the review lists today's open tasks", () => {
+  const c = ctx({ tasks: [ML, ESSAY, task('done', { done: true, doneAt: T0 })] })
+  const v = keep(view({ ctx: c, notice: { ask: reviewAsk(), note: null } }))
+  assert.equal(v.question.kind, 'review')
+  assert.deepEqual([v.question.before, v.question.strong, v.question.yes, v.question.no], ["Day's ending. ", '2 open', 'Review', 'Later'])
+  assert.equal(v.question.tasks.length, 2)
+  assert.deepEqual(v.question.tasks[0], { id: 'ml', title: 'Week 3 lecture', color: '#71a6f3', minutes: '42m', tomorrow: true })
+  assert.equal(v.question.numbers, '0m productive, 0m distracted')
+})
+
+test("a tab's own question comes first", () => {
+  const helperQ = { id: `helper:${T0}`, kind: 'helper', taskId: 'ml', tabId: 1, host: 'developer.mozilla.org', at: T0 }
+  const t = track({ hop: { taskId: 'ml', start: T0 - 420_000, held: [] }, seen: seenOn(MDN), question: helperQ })
+  assert.equal(keep(view({ url: MDN, track: t, notice: { ask: driftAsk('ml'), note: null } })).question.kind, 'helper')
+})
+
+test('a new heads-up brings back a hidden island', () => {
+  const note = { ...soonItem('ml', 'Week 3 lecture'), shownAt: undefined, at: T0 + 1 }
+  assert.notEqual(view({ dismissedAt: T0, notice: { ask: null, note } }), null)
+  assert.equal(view({ dismissedAt: T0 + 2, notice: { ask: null, note } }), null)
+})
+
+test('the quiet island carries notices too', () => {
+  const quiet = { url: MDN, track: track({ active: null, seen: seenOn(MDN) }) }
+  const v = keep(view({ ...quiet, notice: { ask: driftAsk('ml'), note: soonItem('ml', 'Week 3 lecture') } }))
+  assert.equal(v.mode, 'rest')
+  assert.equal(v.question.kind, 'drift')
+  assert.equal(v.note.action.key, 'open')
+})
+
 test('no middle dot anywhere', () => {
   assert.ok(views.length > 10)
   for (const v of views) assert.ok(!JSON.stringify(v).includes('·'), JSON.stringify(v))

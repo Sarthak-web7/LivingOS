@@ -4,9 +4,10 @@ import { colorHex } from './colors.js'
 import { duration, plural } from './format.js'
 import { plannedSeconds } from './plan.js'
 import { classify, heldSeconds } from './productive.js'
+import { canTomorrow, reviewTasks } from './review.js'
 import { hostOf, matchDomain } from './sites.js'
 import { distractedSeconds, normalizeDay, productiveSeconds } from './store.js'
-import { todayTasks } from './tasks.js'
+import { nowAndNext, todayTasks } from './tasks.js'
 import { matchingTasks } from './tasksites.js'
 
 const STATES = {
@@ -24,6 +25,8 @@ const STATES = {
 // Sites behind the gate have no island, except these: tutorials and lectures live on YouTube.
 const GATED_WITH_ISLAND = ['youtube.com']
 
+const NO_NOTICE = { ask: null, note: null }
+
 // What the page in `tabId` at `url` shows, or null for nothing. Every web page has an island except the
 // sites behind the gate (YouTube keeps it): a task's sites count, and everywhere else a quiet one
 // shows the day so far and today's tasks to start the timer for.
@@ -31,13 +34,16 @@ const GATED_WITH_ISLAND = ['youtube.com']
 //   dismissedAt  when × was pressed in this tab: hidden until a newer arrival, question or timer
 //   spots        the corner chosen per site: { host: 'br'|'bl'|'tr'|'tl' }
 //   ask          the "Done?" question's state (plan.js nextAsk), asked on every tab
-export function islandView({ tabId, url, track, timer, day, ctx, dismissedAt = 0, spots = {}, ask = null }) {
+//   notice       from the inbox (notices.js present): { ask, note }, the review or drift check on every
+//                tab, a heads-up only on the page in use
+export function islandView({ tabId, url, track, timer, day, ctx, dismissedAt = 0, spots = {}, ask = null, notice = NO_NOTICE }) {
   const host = hostOf(url)
   if (!ctx.island || !host) return null
   if (matchDomain(host, ctx.sites) && !matchDomain(host, GATED_WITH_ISLAND)) return null
-  const latest = Math.max(track.arrival?.at ?? 0, track.question?.at ?? 0, timer?.startedAt ?? 0, ask?.open?.at ?? 0)
+  const note = noteView(notice?.note, ctx)
+  const latest = Math.max(track.arrival?.at ?? 0, track.question?.at ?? 0, timer?.startedAt ?? 0, ask?.open?.at ?? 0, notice?.ask?.shownAt ?? 0, note?.at ?? 0)
   if (dismissedAt > latest) return null
-  const question = questionView(track.question, tabId, ctx) ?? doneQuestion(ask, ctx)
+  const question = questionView(track.question, tabId, ctx) ?? doneQuestion(ask, ctx) ?? noticeQuestion(notice?.ask, day, ctx, timer)
 
   let mode = null
   let taskId = null
@@ -61,7 +67,7 @@ export function islandView({ tabId, url, track, timer, day, ctx, dismissedAt = 0
   }
   const task = mode && ctx.tasks.find((t) => t.id === taskId)
   const spot = spots[host] ?? 'br'
-  if (!task) return quietView(kind === 'distract', day, ctx, spot, question)
+  if (!task) return quietView(kind === 'distract', day, ctx, spot, question, note)
 
   let seconds = (day?.tasks?.[taskId] ?? 0) + heldSeconds(track, taskId)
   if (timer?.runningSince) seconds += Math.max(0, (ctx.now - timer.runningSince) / 1000)
@@ -92,6 +98,7 @@ export function islandView({ tabId, url, track, timer, day, ctx, dismissedAt = 0
     label: `${task.title}, ${plural(Math.floor(seconds / 60), 'minute')} today, ${state.toLowerCase()}`,
     arriveAt: track.arrival?.tabId === tabId ? track.arrival.at : 0,
     question,
+    note,
     choices,
     starts: [],
     buttons,
@@ -103,7 +110,7 @@ export function islandView({ tabId, url, track, timer, day, ctx, dismissedAt = 0
 // The island where nothing counts: quiet, with today's productive time, and today's open tasks for its
 // card to start the timer for. None is picked for you: a book has no site, so nothing here can guess.
 // On a distracting site it shows today's distracted time instead.
-function quietView(distract, day, ctx, spot, question) {
+function quietView(distract, day, ctx, spot, question, note) {
   const d = day ?? normalizeDay(null)
   const seconds = distract ? distractedSeconds(d) : productiveSeconds(d)
   const starts = todayTasks(ctx.tasks, ctx.today)
@@ -122,6 +129,7 @@ function quietView(distract, day, ctx, spot, question) {
     label: distract ? `Distracted, ${mins} today` : `Not counting here, ${mins} productive today`,
     arriveAt: 0,
     question,
+    note,
     choices: [],
     starts,
     buttons: starts.length ? ['start'] : [],
@@ -150,4 +158,48 @@ function questionView(q, tabId, ctx) {
     return { id: q.id, kind: q.kind, before: 'Away ', strong: duration((q.to - q.from) / 1000), after: '. Count it?', yes: 'Count it', no: 'Skip' }
   }
   return { id: q.id, kind: q.kind, before: 'Still watching?', strong: '', after: '', yes: 'Yes', no: null }
+}
+
+// A heads-up: the line and its one action. `at` is when it first showed (it folds 8 s later).
+function noteView(item, ctx) {
+  if (!item) return null
+  const task = item.taskId ? ctx.tasks.find((t) => t.id === item.taskId) : null
+  let action = null
+  if (item.kind === 'soon' || item.kind === 'late') {
+    if (task) action = task.sites?.length ? { key: 'open', label: 'Open' } : { key: 'timer', label: 'Start timer' }
+  } else if (item.kind === 'plan') action = { key: 'plan', label: 'Plan' }
+  else if (item.kind === 'tally') action = { key: 'tally', label: 'Open' }
+  return { id: item.id, kind: item.kind, at: item.shownAt ?? item.at, before: item.before, strong: item.strong, after: item.after, action }
+}
+
+// The inbox's asks: "45m off your tasks. What happened?" and "Day's ending. 3 open".
+function noticeQuestion(item, day, ctx, timer) {
+  if (!item) return null
+  if (item.kind === 'drift') {
+    // Back to the task named when it asked, or, if that one went, the one on now.
+    const task = (item.taskId && ctx.tasks.find((t) => t.id === item.taskId && !t.done)) || nowAndNext(ctx.tasks, timer, ctx.today, ctx.nowMin).now
+    const choices = [
+      { key: 'break', label: 'Taking a break' },
+      { key: 'came-up', label: 'Something came up' },
+      ...(task ? [{ key: 'back', label: `Back to ${task.title}` }] : []),
+    ]
+    return { id: item.id, kind: 'drift', before: '', strong: item.strong, after: item.after, prompt: 'What happened?', choices, more: { key: 'not-today', label: 'Not today' } }
+  }
+  if (item.kind === 'review') {
+    const open = reviewTasks(ctx.tasks, ctx.today)
+    if (!open.length) return null
+    const d = day ?? normalizeDay(null)
+    return {
+      id: item.id,
+      kind: 'review',
+      before: "Day's ending. ",
+      strong: `${open.length} open`,
+      after: '',
+      yes: 'Review',
+      no: 'Later',
+      numbers: `${duration(productiveSeconds(d))} productive, ${duration(distractedSeconds(d))} distracted`,
+      tasks: open.map((t) => ({ id: t.id, title: t.title, color: colorHex(t.color), minutes: duration(d.tasks?.[t.id] ?? 0), tomorrow: canTomorrow(t) })),
+    }
+  }
+  return null
 }

@@ -6,6 +6,20 @@ import { DEFAULT_SETTINGS, fromTomorrowText, splitChange } from './settings.js'
 const base = { ...DEFAULT_SETTINGS, setupDone: true }
 const waiting = (patch) => ({ from: '2026-12-22', settings: { ...base, ...patch } })
 
+test('reminder settings default on, check-in at 45 minutes', () => {
+  const { remindBlocks, driftMin, remindReview, remindNotices, systemNotify } = DEFAULT_SETTINGS
+  assert.deepEqual(
+    { remindBlocks, driftMin, remindReview, remindNotices, systemNotify },
+    { remindBlocks: true, driftMin: 45, remindReview: true, remindNotices: true, systemNotify: true },
+  )
+})
+
+test('turning reminders off is not a loosening', () => {
+  const off = { ...base, driftMin: 0, remindBlocks: false, remindReview: false, remindNotices: false, systemNotify: false }
+  assert.deepEqual(splitChange(base, off).loosened, [])
+  assert.equal(splitChange(base, off).now.driftMin, 0)
+})
+
 test('nothing waiting: no line', () => {
   assert.equal(fromTomorrowText(base, null), '')
 })

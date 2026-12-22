@@ -242,7 +242,7 @@ export function Planner({ data }) {
         <a className="link page-back" href="#/">
           <ArrowLeft size={14} strokeWidth={1.5} /> Home
         </a>
-        <TopNav current="plan" onCustomize={() => openPanel('customize')} onSettings={() => openPanel('settings')} />
+        <TopNav current="plan" data={data} onCustomize={() => openPanel('customize')} onSettings={() => openPanel('settings')} />
       </header>
 
       <aside className="pl-side" aria-label="Plan">

@@ -4,7 +4,7 @@
 // page's styles nor its CSP can reach it.
 import { ISLAND_CSS } from './island-css.js'
 import { pillHeight } from './pass.js'
-import { answerChoice, bottomGap, nearestCorner } from './rules.js'
+import { answerChoice, bottomGap, islandShape, nearestCorner, NOTE_MS, noteShowing } from './rules.js'
 
 const NS = 'http://www.w3.org/2000/svg'
 const AMBER = '#e9b44c'
@@ -54,6 +54,14 @@ let closeTimer = 0
 let listening = false
 let hiddenView = null // the view × just hid, while Undo is on offer
 let undoTimer = 0
+let noteNow = null // the heads-up on screen
+let noteGlowed = null // the heads-up that already glowed
+let foldedId = null // the heads-up folded with × or its action
+let noteHover = false // the pointer is on the heads-up: it stays
+let noteTimer = 0
+let noteTimerId = null
+let reviewing = false // the review's card is open
+let settled = new Set() // review rows just answered, hidden until the background's list drops them
 
 function attrs(node, values) {
   for (const [k, v] of Object.entries(values)) node.setAttribute(k, String(v))
@@ -260,8 +268,9 @@ function pickList(v, box) {
   return box
 }
 
-// A question: the wide capsule. It never takes focus from the page.
-function question(v, q) {
+// A question: the wide capsule. It never takes focus from the page. `onYes`/`onNo` replace the usual
+// answer (the review's Review and Later).
+function question(v, q, onYes, onNo) {
   const box = h('div', 'ask')
   box.setAttribute('role', 'group')
   box.setAttribute('aria-label', `${q.before}${q.strong}${q.after}`)
@@ -278,10 +287,134 @@ function question(v, q) {
     box,
     ring(v, 9),
     h('span', 'q', q.before, q.strong ? h('b', 'num', q.strong) : null, q.after),
-    button('btn light', null, () => answer(true), q.yes),
-    q.no ? button('btn', null, () => answer(false), q.no) : null,
+    button('btn light', null, onYes ?? (() => answer(true)), q.yes),
+    q.no ? button('btn', null, onNo ?? (() => answer(false)), q.no) : null,
   )
   return box
+}
+
+// A heads-up: the capsule widens with the line and one action for 8 s, glows once, then folds back.
+// The pointer on it holds it open; × folds it at once.
+function noteCapsule(v, n) {
+  const box = h('div', 'ask note')
+  box.setAttribute('role', 'status')
+  box.setAttribute('aria-label', `${n.before}${n.strong}${n.after}`)
+  if (n.id !== noteGlowed) {
+    noteGlowed = n.id
+    box.classList.add('glow')
+  }
+  box.addEventListener('pointerenter', () => {
+    noteHover = true
+    clearTimeout(closeTimer)
+  })
+  box.addEventListener('pointerleave', () => {
+    clearTimeout(closeTimer)
+    closeTimer = setTimeout(() => {
+      noteHover = false
+      draw()
+    }, LEAVE_MS)
+  })
+  const fold = (op) => {
+    act({ action: 'note', id: n.id, op })
+    foldedId = n.id
+    noteNow = null
+    noteHover = false
+    draw()
+  }
+  const x = button('xbtn', 'note-x', () => fold('x'), icon('x', 10))
+  x.setAttribute('aria-label', 'Dismiss')
+  add(
+    box,
+    ring(v, 9),
+    h('span', 'q', n.before, n.strong ? h('b', null, n.strong) : null, n.after),
+    n.action ? button('btn light', null, () => fold(n.action.key), n.action.label) : null,
+    x,
+  )
+  return box
+}
+
+// The drift check: "45m off your tasks. What happened?" with its answers. × closes it without one.
+function driftCard(v, q) {
+  const box = h('div', 'isx drift')
+  box.setAttribute('role', 'group')
+  box.setAttribute('aria-label', `${q.strong}${q.after}. ${q.prompt}`)
+  if (q.id !== askSeen) {
+    askSeen = q.id
+    box.classList.add('glow')
+  }
+  const answer = (key) => {
+    answeredId = q.id
+    act({ action: 'drift', id: q.id, answer: key })
+    draw()
+  }
+  const x = button('xbtn', 'drift-x', () => answer('dismiss'), icon('x', 10))
+  x.setAttribute('aria-label', 'Close')
+  const list = h('div', 'list')
+  for (const c of q.choices) list.append(button('opt plain', `drift:${c.key}`, () => answer(c.key), h('span', 't', c.label)))
+  add(
+    box,
+    h('div', 'top', h('span', 'lab', ring(v, 7), h('span', null, h('b', 'num', q.strong), q.after)), x),
+    h('div', 'prompt', q.prompt),
+    list,
+    q.more ? h('div', 'more', button('btn quiet', `drift:${q.more.key}`, () => answer(q.more.key), q.more.label)) : null,
+  )
+  return box
+}
+
+// The evening review's card: the day's numbers, then each open task with Done and Tomorrow.
+function reviewCard(v, q) {
+  const box = h('div', 'isx review')
+  box.setAttribute('role', 'group')
+  box.setAttribute('aria-label', "Day's ending")
+  const fold = () => {
+    reviewing = false
+    draw()
+  }
+  const close = (op) => {
+    act({ action: 'review', op })
+    answeredId = q.id
+    reviewing = false
+    draw()
+  }
+  const x = button('xbtn', 'review-x', fold, icon('x', 10))
+  x.setAttribute('aria-label', 'Close')
+  const list = h('div', 'list rows')
+  for (const t of q.tasks.filter((t) => !settled.has(t.id))) {
+    const press = (op) => {
+      settled.add(t.id)
+      act({ action: 'review', op, taskId: t.id })
+      draw()
+    }
+    const row = h(
+      'div', 'row',
+      h('span', 'sw'), h('span', 't', t.title), h('span', 'm num', t.minutes),
+      h(
+        'div', 'btns',
+        button('btn sm', `done:${t.id}`, () => press('done'), 'Done'),
+        t.tomorrow ? button('btn sm', `tmr:${t.id}`, () => press('tomorrow'), 'Tomorrow') : null,
+      ),
+    )
+    list.append(vars(row, { '--c': t.color ?? GREY }))
+  }
+  add(
+    box,
+    h('div', 'top', h('span', 'lab', ring(v, 7), "Day's ending"), x),
+    h('div', 'nums', q.numbers),
+    list,
+    h('div', 'acts', button('btn light', 'review-all', () => close('all'), 'All to tomorrow'), button('btn', 'review-later', () => close('later'), 'Later')),
+  )
+  return box
+}
+
+// Draws again when the heads-up's 8 s are up.
+function foldLater(n) {
+  if (noteTimerId === n.id) return
+  clearTimeout(noteTimer)
+  noteTimerId = n.id
+  noteTimer = setTimeout(() => {
+    noteTimerId = null
+    draw()
+  }, Math.max(0, n.at + NOTE_MS - Date.now()) + 50)
 }
 
 function setOpen(next) {
@@ -300,13 +433,22 @@ function closeSoon(ms) {
 }
 
 function onKey(e) {
+  if (e.key === 'Escape' && reviewing) {
+    reviewing = false
+    return draw()
+  }
   if (e.key !== 'Escape' || !open) return
   setOpen(false)
   spotEl.querySelector('[data-k="isl"]')?.focus()
 }
 
 function onOutside(e) {
-  if (open && !e.composedPath().includes(hostEl)) setOpen(false)
+  if (e.composedPath().includes(hostEl)) return
+  if (reviewing) {
+    reviewing = false
+    draw()
+  }
+  if (open) setOpen(false)
 }
 
 function startDrag(e) {
@@ -390,6 +532,11 @@ function mount() {
 function unmount() {
   clearTimeout(closeTimer)
   clearTimeout(undoTimer)
+  clearTimeout(noteTimer)
+  noteTimerId = null
+  noteNow = null
+  noteHover = false
+  reviewing = false
   hiddenView = null
   open = false
   auto = false
@@ -427,12 +574,23 @@ function draw() {
   const show = hiddenView ? hiddenView : v
   place(show)
   const q = !hiddenView && v.question && v.question.id !== answeredId ? v.question : null
-  const shape = hiddenView ? 'undo' : q ? 'ask' : open ? (picking ? 'pick' : 'card') : 'capsule'
-  const key = JSON.stringify([shape, show, q?.id])
+  // The heads-up: on for its 8 s, or while the pointer holds it. While Undo is on offer there's no view.
+  const n = hiddenView ? null : v.note
+  if (n && noteShowing(n, Date.now(), foldedId)) noteNow = n
+  else if (noteNow && !(noteHover && noteNow.id !== foldedId) && !noteShowing(noteNow, Date.now(), foldedId)) noteNow = null
+  if (noteNow) foldLater(noteNow)
+  if (q?.kind !== 'review') reviewing = false
+  const shape = islandShape({ undo: Boolean(hiddenView), ask: Boolean(q), note: Boolean(noteNow), open, picking })
+  const key = JSON.stringify([shape, show, q?.id, noteNow?.id, reviewing, [...settled]])
   if (key === drawn) return
   drawn = key
   const focused = shadow.activeElement?.dataset?.k ?? null
-  const next = shape === 'undo' ? undoCapsule() : shape === 'ask' ? question(v, q) : shape === 'capsule' ? capsule(v) : card(v)
+  const next =
+    shape === 'undo' ? undoCapsule()
+    : shape === 'ask' ? askShape(v, q)
+    : shape === 'note' ? noteCapsule(v, noteNow)
+    : shape === 'capsule' ? capsule(v)
+    : card(v)
   spotEl.replaceChildren(next)
   // Keeps keyboard focus that was already in the island (from × to Undo, and from Undo back to the
   // island); a question never takes it.
@@ -440,6 +598,23 @@ function draw() {
   if (want && shape !== 'ask') {
     for (const b of spotEl.querySelectorAll('[data-k]')) if (b.dataset.k === want) b.focus()
   }
+}
+
+// The ask's shape by kind: the drift card, the review's capsule (or its card once opened), or the wide capsule.
+function askShape(v, q) {
+  if (q.kind === 'drift') return driftCard(v, q)
+  if (q.kind === 'review') {
+    if (reviewing) return reviewCard(v, q)
+    return question(v, q, () => {
+      reviewing = true
+      draw()
+    }, () => {
+      answeredId = q.id
+      act({ action: 'review', op: 'later' })
+      draw()
+    })
+  }
+  return question(v, q)
 }
 
 // Draws a view from the background, or nothing when `next` is null.
@@ -452,6 +627,8 @@ export function showIsland(next) {
   if (next.mode === 'timer' && lastProgress !== null && lastProgress < 1 && next.progress >= 1) full = true
   lastProgress = timed(next) ? next.progress : null
   if (answeredId && next.question?.id !== answeredId) answeredId = null
+  if (next.question?.kind !== 'review') settled = new Set()
+  else settled = new Set([...settled].filter((id) => next.question.tasks.some((t) => t.id === id)))
   if (spotOverride && next.spot === spotOverride) spotOverride = null
   if (view && view.taskId !== next.taskId) picking = false
   if (next.arriveAt && next.arriveAt !== arriveSeen) {
