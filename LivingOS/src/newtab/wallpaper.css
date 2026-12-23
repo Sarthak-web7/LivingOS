@@ -109,8 +109,8 @@ html.walled body::after {
   }
 }
 
-/* The timer's card: the tiles' glass, not a dark slab. Portalled outside .ntp, it takes the look from <html>. */
-html.walled .popover:is(.timer-pop, .inbox-pop) {
+/* The timer's card and the gate's: the tiles' glass, not a dark slab. Outside .ntp, they take the look from <html>. */
+html.walled :is(.popover:is(.timer-pop, .inbox-pop), .gate-card) {
   --ash: #bebec7;
   background: rgba(16, 16, 20, var(--glass-tint, 0.6));
   backdrop-filter: blur(var(--glass-frost, 24px)) saturate(1.6);

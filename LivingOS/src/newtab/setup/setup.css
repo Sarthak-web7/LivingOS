@@ -625,53 +625,66 @@
   opacity: 0.35;
 }
 
-/* The gate */
+/* The gate: its card, on the photo */
 .su-gate {
   height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.su.walled .su-gate {
+  background:
+    linear-gradient(rgba(0, 0, 0, var(--wall-dim, 0.3)), rgba(0, 0, 0, var(--wall-dim, 0.3))),
+    var(--wall-image) center / cover no-repeat;
+}
+
+.su-gate-card {
+  width: min(320px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 16px 32px;
+  gap: 8px;
+  padding: 22px 22px 24px;
   text-align: center;
-  background: radial-gradient(38% 44% at 50% 36%, rgba(157, 189, 255, 0.1), transparent 70%);
+  border-radius: 22px;
+  background: var(--graphite);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
-.su-gate p {
+.su.walled .su-gate-card {
+  --ash: #bebec7;
+  background: rgba(16, 16, 20, var(--glass-tint, 0.6));
+  backdrop-filter: blur(var(--glass-frost, 24px)) saturate(1.6);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.su-gate-card p {
   margin: 0;
 }
 
-.su-gate-task {
-  max-width: 116px;
-  font-size: 16px;
-  line-height: 1.25;
-  font-weight: 600;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.su-gate .su-gate-q {
-  margin-top: 16px;
-  font-size: 28px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.su-gate .su-gate-lines {
+.su-gate-pic {
   display: flex;
-  flex-direction: column;
-  gap: 5px;
-  min-height: 48px;
-  margin-top: 12px;
-  font-size: 14px;
-  color: var(--ash);
+  align-items: center;
+  height: 72px;
+  gap: 14px;
 }
 
-.su-bright {
-  color: var(--paper);
-  font-weight: 500;
+.su-gate-pic .su-shape {
+  zoom: 2;
+}
+
+.su-gate-q {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.su-gate-line {
+  min-height: 20px;
+  padding-bottom: 6px;
+  font-size: 13px;
+  color: var(--ash);
 }
 
 .su-ghost {
@@ -680,9 +693,8 @@
 }
 
 .su-gate-back {
-  max-width: 300px;
-  margin-top: 18px;
-  padding: 11px 28px;
+  width: 100%;
+  padding: 10px 20px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -693,24 +705,9 @@
   font-weight: 500;
 }
 
-.su-gate-in {
-  margin-top: 12px;
-  font-size: 13px;
-  color: var(--ash);
-}
-
-.su-breathe {
-  animation: su-breathe 10s ease-in-out infinite;
-}
-
-@keyframes su-breathe {
-  0%,
-  100% {
-    transform: scale(0.95);
-  }
-  40% {
-    transform: scale(1);
-  }
+.su-gate-back.quiet {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--paper);
 }
 
 /* A page made of shapes */

@@ -1,10 +1,8 @@
 // The gate's rules, apart from the page that shows them (src/gate/) and the worker that applies them
 // (src/background/gate.js). Listed sites open freely until the day's limit is used; from then on (and
-// during a locked block, limit or not) a listed site shows a card about your current task; "I still want in"
-// leads to a 10-second pause and "What for?"; a task opens a task pass, a break leads to a lucky draw
-// of one of three bosses and a fight. Later breaks in a day cost more thought, not more sitting.
-import { daysUntil, parseKey } from './dates.js'
-import { duration } from './format.js'
+// during a locked block, limit or not) a listed site shows one card: go back, or fight for a break. A fight
+// starts after a 10-second countdown with a lucky draw of one of three bosses; on YouTube a task opens a task
+// pass after the same countdown, with no fight.
 import { blockOf } from './plan.js'
 import { todayTasks } from './tasks.js'
 
@@ -35,8 +33,7 @@ export const BRUTAL_ODDS = [0, 40, 60]
 const TASK_PASS_MIN = 15
 const TASK_PASS_MAX = 60
 const EMERGENCY_MIN = 5
-const NEXT_BLOCK_WITHIN = 180
-const MAX_LINES = 3
+const MAX_CHOICES = 3
 
 // Fights per visit are counted in session storage, { used, at } per site. A visit lasts until
 // 20 minutes without a fight, so reloading the gate doesn't hand out fresh tries.
@@ -50,6 +47,11 @@ export function triesOf(attempts, domain) {
 
 export function triesUsed(entry, now) {
   return entry && now - entry.at < VISIT_MS ? entry.used : 0
+}
+
+// The fights left right now. Work it out when you need it rather than keep it: they come back while you wait.
+export function fightsLeft(entry, allowed, now) {
+  return Math.max(0, allowed - triesUsed(entry, now))
 }
 
 // When spent tries come back: 20 minutes after the last fight.
@@ -104,11 +106,11 @@ export function taskPassMinutes(task, today, nowMin) {
   return Math.min(Math.max(b.end - nowMin, TASK_PASS_MIN), TASK_PASS_MAX)
 }
 
-// The task chips on YouTube: up to 3 of today's open tasks, the current one first.
+// The tasks on offer on YouTube: up to 3 of today's open tasks, the current one first.
 export function taskChoices(tasks, current, today) {
   const open = todayTasks(tasks, today).filter((t) => !t.done)
   const first = current && !current.done ? [current] : []
-  return [...first, ...open.filter((t) => t.id !== current?.id)].slice(0, MAX_LINES)
+  return [...first, ...open.filter((t) => t.id !== current?.id)].slice(0, MAX_CHOICES)
 }
 
 // Seconds left of the day's limit, never below 0.
@@ -135,69 +137,9 @@ export function passFor({ method, minutes, taskId, now, lockStartMs }) {
   return { ok: true, pass }
 }
 
-// 960 -> '4 pm', 990 -> '4:30 pm'
-function clock(min) {
-  const h = Math.floor(min / 60) % 24
-  const m = Math.round(min % 60)
-  const h12 = h % 12 || 12
-  const half = h < 12 ? 'am' : 'pm'
-  return m ? `${h12}:${String(m).padStart(2, '0')} ${half}` : `${h12} ${half}`
-}
-
-// 1 -> '1st', 12 -> '12th', 22 -> '22nd'
-function ordinal(n) {
-  const teen = n % 100 >= 11 && n % 100 <= 13
-  const suffix = teen ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] ?? 'th')
-  return `${n}${suffix}`
-}
-
-function deadlineLine(task, today) {
-  if (!task?.due) return null
-  const d = daysUntil(task.due, today)
-  if (d < 0) return `${task.title} is overdue`
-  if (d === 0) return `${task.title} is due today`
-  if (d === 1) return `${task.title} is due tomorrow`
-  if (d < 7) return `${task.title} is due ${parseKey(task.due).toLocaleDateString('en-GB', { weekday: 'long' })}`
-  return `${task.title} is due in ${d} days`
-}
-
-function nextBlockLine(task, tasks, today, nowMin) {
-  const starts = tasks
-    .filter((t) => !t.done && t.day === today && t.id !== task?.id)
-    .map((t) => blockOf(t)?.start)
-    .filter((s) => s != null && s > nowMin && s - nowMin <= NEXT_BLOCK_WITHIN)
-  if (!starts.length) return null
-  const start = Math.min(...starts)
-  const away = start - nowMin
-  return `Your ${clock(start)} block starts in ${away < 60 ? `${away} min` : duration(away * 60)}`
-}
-
-// The card's lines under the task, at most three. Your goal (goal.js goalText) is always the first when
-// there is one. The rest, in order: the next step you typed, the deadline, the next block, your visits
-// past the limit, your verdicts. With more than fit, a window moves along them from visit to visit, so
-// the same ones don't always show.
-export function cardLines({ goal = '', task, nextStep, tasks, today, nowMin, visitNo, usedMin, worthLine }) {
-  const lead = goal ? [`Your goal: ${goal}`] : []
-  const room = MAX_LINES - lead.length
-  const all = [
-    nextStep ? `Next: ${nextStep}` : null,
-    deadlineLine(task, today),
-    nextBlockLine(task, tasks, today, nowMin),
-    `${ordinal(visitNo)} visit past your limit, ${duration(usedMin * 60)} used today`,
-    worthLine,
-  ].filter(Boolean)
-  if (all.length <= room) return [...lead, ...all]
-  const from = (visitNo - 1) % all.length
-  const picked = new Set(Array.from({ length: room }, (_, i) => (from + i) % all.length))
-  return [...lead, ...all.filter((_, i) => picked.has(i))]
-}
-
-// Next steps typed at the gate, for today only. `store` = { day, byTask: { taskId: text } }.
-export function setNextStep(store, today, taskId, text) {
-  const byTask = store?.day === today ? store.byTask : {}
-  return { day: today, byTask: { ...byTask, [taskId]: text } }
-}
-
-export function nextStepFor(store, today, taskId) {
-  return (store?.day === today && store.byTask?.[taskId]) || null
+// The countdown's one line, in your own words: your goal (goal.js goalText), what you'd do instead, or how the
+// last breaks here felt (worth.js worthLine). They take turns from visit to visit; '' when there are none.
+export function fightLine({ goal, instead, worthLine, visitNo }) {
+  const own = [goal, instead?.trim() && `Instead: ${instead.trim()}`, worthLine].filter(Boolean)
+  return own.length ? own[Math.max(visitNo - 1, 0) % own.length] : ''
 }

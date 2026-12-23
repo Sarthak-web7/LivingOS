@@ -57,13 +57,6 @@ test('a task that is gone, or a video with no title yet, is unknown without aski
   assert.equal((await checkVideo({ ...video, title: '' }, { ask: never })).verdict, 'unknown')
 })
 
-test('the next step typed at the gate goes with the task', async () => {
-  await chrome.storage.local.set({ tasks: [lab], nextSteps: { day: TODAY, byTask: { lab: 'the methods section' } } })
-  let asked
-  await checkVideo(video, { ask: async (body) => ((asked = body), answer(true, 'Fits')()) })
-  assert.ok(JSON.stringify(asked).includes('the methods section'))
-})
-
 test('"It\'s for Lab 3" marks the video related for this task with your reason, and counts it', async () => {
   await chrome.storage.local.set({ tasks: [lab], videoChecks: [{ taskId: 'lab', videoId: 'abc', related: false, reason: 'A music stream', at: T0 - 1000 }] })
   await overrideVideo({ taskId: 'lab', videoId: 'abc', why: 'the lab plays this during titration' })

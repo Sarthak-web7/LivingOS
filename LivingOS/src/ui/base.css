@@ -279,39 +279,6 @@ a {
   box-shadow: 0 0 0 3px var(--ink);
 }
 
-/* ---------- Ring ---------- */
-.ring {
-  position: relative;
-  flex: none;
-}
-
-.ring svg {
-  display: block;
-}
-
-.ring-tick {
-  stroke: rgba(255, 255, 255, 0.14);
-}
-
-.ring-tick.on {
-  stroke: currentColor;
-}
-
-.ring-tick.lead {
-  filter: drop-shadow(0 0 6px currentColor);
-}
-
-.ring-center {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  color: var(--paper);
-}
-
 /* ---------- Hold button ---------- */
 .hold {
   position: relative;

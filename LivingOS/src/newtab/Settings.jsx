@@ -111,9 +111,6 @@ export function SettingsPanel({ data, onClose }) {
             ))}
           </div>
         </Row>
-        <Row title="Hold to draw">
-          <Stepper value={draft.holdSec} onChange={(holdSec) => set({ holdSec })} min={2} max={15} unit="s" label="hold" />
-        </Row>
         <Row title="Fights per visit">
           <Stepper value={draft.attempts} onChange={(attempts) => set({ attempts })} min={1} max={5} label="fights" />
         </Row>
@@ -162,7 +159,7 @@ export function SettingsPanel({ data, onClose }) {
 
       <p className="sheet-label">Your goal</p>
       <div className="sheet-group">
-        <Row title="Working toward" note="Shown past your limit, and in the morning plan" stack>
+        <Row title="Working toward" note="Shown before a fight, and in the morning plan" stack>
           <input className="field" value={draft.goal} onChange={(e) => set({ goal: e.target.value })} maxLength={GOAL_MAX} placeholder="Pass physics with an A" aria-label="Working toward" autoComplete="off" />
         </Row>
         {draft.goal.trim() && (
@@ -170,7 +167,7 @@ export function SettingsPanel({ data, onClose }) {
             <DateButton value={draft.goalDue} onChange={(goalDue) => set({ goalDue })} today={data.today} min={data.today} clearable />
           </Row>
         )}
-        <Row title="Instead of scrolling, I'll" note="Shown during the 10-second pause" stack>
+        <Row title="Instead of scrolling, I'll" note="Shown before a fight" stack>
           <input className="field" value={draft.instead} onChange={(e) => set({ instead: e.target.value })} maxLength={GOAL_MAX} placeholder={INSTEAD_IDEAS[0]} aria-label="Instead of scrolling, I'll" autoComplete="off" />
         </Row>
       </div>

@@ -3,8 +3,6 @@
 // asks you instead.
 //
 // Storage: local videoChecks (verdicts per task and video: shared/videoCheck.js)
-import { dayKey } from '../shared/dates.js'
-import { nextStepFor } from '../shared/gateFlow.js'
 import { getTasks } from '../shared/tasks.js'
 import { cacheAdd, cacheFind, readVerdict, videoRequest } from '../shared/videoCheck.js'
 import { logGate } from './gate.js'
@@ -52,12 +50,11 @@ const asVerdict = (e) => ({ verdict: e.related ? 'related' : 'unrelated', reason
 // worker's queue so a slow answer doesn't hold up the ticks; only its writes go through the queue.
 export async function checkVideo({ taskId, videoId, title, channel }, { ask = generate } = {}) {
   const now = Date.now()
-  const got = await chrome.storage.local.get(['videoChecks', 'nextSteps'])
+  const got = await chrome.storage.local.get('videoChecks')
   const cached = cacheFind(got.videoChecks, taskId, videoId, now)
   if (cached) return asVerdict(cached)
   const task = (await getTasks()).find((t) => t.id === taskId)
-  const nextStep = nextStepFor(got.nextSteps, dayKey(now), taskId)
-  const verdict = task && title ? readVerdict(await ask(videoRequest({ task, nextStep, title, channel }))) : null
+  const verdict = task && title ? readVerdict(await ask(videoRequest({ task, title, channel }))) : null
   return run(async () => {
     if (!verdict) {
       await logGate('askedYou') // the page asks "Is this for <task>?"

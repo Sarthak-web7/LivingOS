@@ -42,7 +42,7 @@ test('a removed site and a bigger limit read as one line, joined with a comma', 
 test('every rule loosened at once still has no middle dot', () => {
   const text = fromTomorrowText(
     { ...base, bossLevel: 'hard' },
-    waiting({ sites: [], budgetMin: 120, passLengths: [5, 10, 15, 30, 60], breakMin: 30, holdSec: 2, attempts: 5, bossLevel: 'standard' }),
+    waiting({ sites: [], budgetMin: 120, passLengths: [5, 10, 15, 30, 60], breakMin: 30, attempts: 5, bossLevel: 'standard' }),
   )
   assert.match(text, /^From tomorrow: /)
   assert.ok(!text.includes('·'), text)

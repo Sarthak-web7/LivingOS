@@ -3,7 +3,7 @@
 import { addDays, dayKey } from './dates.js'
 
 export const BOSS_LEVELS = ['standard', 'hard', 'brutal']
-export const GOAL_MAX = 60 // characters of the goal and of what to do instead: one line on the gate
+export const GOAL_MAX = 60 // characters of the goal and of what to do instead: one line on the countdown before a fight
 
 export const DEFAULT_SETTINGS = {
   setupDone: false,
@@ -13,7 +13,6 @@ export const DEFAULT_SETTINGS = {
   sites: ['youtube.com', 'instagram.com'],
   passLengths: [5, 10, 15, 30],
   breakMin: 10, // the longest break a win gives; one of passLengths
-  holdSec: 5,
   attempts: 3,
   bossLevel: 'standard',
   island: true, // the island in the corner of web pages and its questions
@@ -22,9 +21,9 @@ export const DEFAULT_SETTINGS = {
   remindReview: true, // the evening review, 30 min before the day ends
   remindNotices: true, // limit warnings, and deadline notices in the list
   systemNotify: true, // Windows notifications when Chrome isn't in front
-  goal: '', // the one thing you're working toward: first line on the gate, and in the morning plan (goal.js)
+  goal: '', // the one thing you're working toward: on the countdown before a fight, and in the morning plan (goal.js)
   goalDue: null, // its date, a day key
-  instead: '', // "Instead of scrolling, I'll…": shown on the gate's pause
+  instead: '', // "Instead of scrolling, I'll…": on the countdown before a fight
   baselineMin: null, // your guess, from setup, of a day on the listed sites before LivingOS: the Time page compares
 }
 
@@ -60,7 +59,6 @@ export function splitChange(cur, next) {
     budgetMin: Math.min(cur.budgetMin, next.budgetMin),
     passLengths: keptLengths.length ? keptLengths : cur.passLengths,
     breakMin: Math.min(cur.breakMin, next.breakMin),
-    holdSec: Math.max(cur.holdSec, next.holdSec),
     attempts: Math.min(cur.attempts, next.attempts),
     bossLevel: BOSS_LEVELS[Math.max(level(cur), level(next))],
   }
@@ -70,7 +68,6 @@ export function splitChange(cur, next) {
   if (next.budgetMin > cur.budgetMin) loosened.push(`limit ${next.budgetMin} min`)
   if (addedLengths.length) loosened.push(`${addedLengths.join(', ')} min passes`)
   if (next.breakMin > cur.breakMin) loosened.push(`break ${next.breakMin} min`)
-  if (next.holdSec < cur.holdSec) loosened.push(`hold ${next.holdSec} s`)
   if (next.attempts > cur.attempts) loosened.push(`${next.attempts} attempts`)
   if (level(next) < level(cur)) loosened.push(`${next.bossLevel} bosses`)
 

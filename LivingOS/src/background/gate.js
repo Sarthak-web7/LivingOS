@@ -165,7 +165,7 @@ export async function sweepLocks() {
 
 const WORTH_FIELD = { yes: 'worthYes', meh: 'worthMeh', no: 'worthNo' }
 
-// A "Worth it?" answer when a break ended: kept in `worth` (the card reads it back) and counted.
+// A "Worth it?" answer when a break ended: kept in `worth` (the countdown reads it back) and counted.
 export async function logWorth(domain, answer) {
   if (!WORTH_FIELD[answer]) return { ok: false, reason: 'answer' }
   const { worth = [] } = await chrome.storage.local.get('worth')

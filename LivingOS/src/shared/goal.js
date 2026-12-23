@@ -1,5 +1,5 @@
-// The one thing you said you're working toward (settings.goal, goalDue): the gate's first line and the
-// morning plan show it.
+// The one thing you said you're working toward (settings.goal, goalDue): the countdown before a
+// fight and the morning plan show it.
 import { daysLeft, leftText } from './tally.js'
 
 // 'Finish CS50, 12 days left'; the goal alone without a date or once it has passed; '' for no goal.

@@ -13,12 +13,11 @@ const SYSTEM = [
   'Give the reason in at most 12 plain words.',
 ].join(' ')
 
-// The generateContent body: the task (title, the start of its notes, the next step) and the video.
-export function videoRequest({ task, nextStep, title, channel }) {
+// The generateContent body: the task (title, the start of its notes) and the video.
+export function videoRequest({ task, title, channel }) {
   const lines = [
     `Task: ${task.title}`,
     task.notes ? `Notes: ${String(task.notes).slice(0, NOTES_MAX)}` : null,
-    nextStep ? `Next step: ${nextStep}` : null,
     `Video title: ${title}`,
     channel ? `Channel: ${channel}` : null,
   ].filter(Boolean)

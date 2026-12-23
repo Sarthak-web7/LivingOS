@@ -4,7 +4,7 @@ import { Check, ChevronRight, Swords, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { colorHex } from '../../shared/colors.js'
 import { duration, estimate, plural } from '../../shared/format.js'
-import { BOSS_KEYS, oddsFor, PAUSE_SEC } from '../../shared/gateFlow.js'
+import { BOSS_KEYS, oddsFor } from '../../shared/gateFlow.js'
 import { goalText } from '../../shared/goal.js'
 import { opensText, siteTiles, workSites } from '../../shared/habits.js'
 import { saveNtp } from '../../shared/ntp.js'
@@ -99,7 +99,7 @@ export function LookStep({ data, heading }) {
 export function GoalStep({ data, s, set, heading, onNext }) {
   return (
     <>
-      <Title heading={heading} sub="Just one thing. You'll see it in the morning when you plan, and first of all when you go past your limit.">
+      <Title heading={heading} sub="Just one thing. You'll see it in the morning when you plan, and again before a boss fight.">
         What are you working toward?
       </Title>
       <label className="su-field">
@@ -215,7 +215,7 @@ export function PastStep({ s, set, heading, onNext, onPractice }) {
   const odds = oddsFor(1, s.bossLevel)
   return (
     <>
-      <Title heading={heading} sub={`Your sites close. A break takes a ${PAUSE_SEC}-second pause and a boss fight, and a win opens one for up to ${s.breakMin} minutes.`}>
+      <Title heading={heading} sub={`Your sites close. Beat a boss and one opens for up to ${s.breakMin} minutes.`}>
         When the limit is up
       </Title>
       <div className="su-field">
@@ -247,7 +247,7 @@ export function PastStep({ s, set, heading, onNext, onPractice }) {
         <label className="label" htmlFor="su-instead">
           Instead of scrolling, I'll
         </label>
-        <input id="su-instead" className="field su-input" value={s.instead} maxLength={GOAL_MAX} autoComplete="off" placeholder="Something small, shown during the pause" onChange={(e) => set({ instead: e.target.value })} onKeyDown={onEnter(onNext)} />
+        <input id="su-instead" className="field su-input" value={s.instead} maxLength={GOAL_MAX} autoComplete="off" placeholder="Something small, shown before a fight" onChange={(e) => set({ instead: e.target.value })} onKeyDown={onEnter(onNext)} />
         <div className="chips su-chips">
           {INSTEAD_IDEAS.map((idea) => (
             <button key={idea} className="chip" aria-pressed={s.instead === idea} onClick={() => set({ instead: s.instead === idea ? '' : idea })}>

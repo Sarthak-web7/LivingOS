@@ -21,9 +21,9 @@ test('the reason is cut to 100 characters', () => {
 })
 
 test('the request carries the task and the video', () => {
-  const body = videoRequest({ task: { title: 'Lab 3', notes: 'x'.repeat(400) }, nextStep: 'methods', title: 'Titration basics', channel: 'ChemLab' })
+  const body = videoRequest({ task: { title: 'Lab 3', notes: 'x'.repeat(400) }, title: 'Titration basics', channel: 'ChemLab' })
   const text = JSON.stringify(body)
-  for (const s of ['Lab 3', 'methods', 'Titration basics', 'ChemLab']) assert.ok(text.includes(s))
+  for (const s of ['Lab 3', 'Titration basics', 'ChemLab']) assert.ok(text.includes(s))
   assert.ok(!text.includes('x'.repeat(301)))
   assert.equal(body.generationConfig.responseMimeType, 'application/json')
   assert.deepEqual(body.generationConfig.responseSchema.required, ['related', 'reason'])

@@ -1,5 +1,5 @@
-// "Worth it?": asked when a break ends. The answers (local key `worth`) come back on the next card
-// for that site, in your own words: "Last 4 breaks here: 3 not worth it".
+// "Worth it?": asked when a break ends. The answers (local key `worth`) come back on the countdown
+// before a later fight for that site: "Last 4 breaks here: 3 not worth it".
 
 const KEEP = 50
 const RECENT = 5
@@ -10,7 +10,7 @@ export function addWorth(list, entry) {
   return [...(list ?? []), entry].slice(-KEEP)
 }
 
-// The card's verdict line for `domain`, from its last up to 5 answers; null with fewer than 3 or no "no".
+// The verdict line for `domain`, from its last up to 5 answers; null with fewer than 3 or no "no".
 export function worthLine(list, domain) {
   const recent = (list ?? []).filter((e) => e.domain === domain).slice(-RECENT)
   const no = recent.filter((e) => e.answer === 'no').length

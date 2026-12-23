@@ -1,19 +1,18 @@
-// The gate's rules: which screen, the odds and the draw, break lengths, passes and the card's lines.
+// The gate's rules: which screen, the odds and the draw, break lengths, passes, tries and the countdown's line.
 // Run with: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   breakLengths,
   breakNo,
-  cardLines,
   defaultLength,
   drawBoss,
+  fightLine,
+  fightsLeft,
   sitesShut,
-  nextStepFor,
   oddsFor,
   passFor,
   revealSteps,
-  setNextStep,
   taskChoices,
   taskPassMinutes,
   triesBackAt,
@@ -96,53 +95,6 @@ test("task chips: today's open tasks, the current one first, three at most", () 
   assert.deepEqual(taskChoices(tasks, null, '2026-12-22').map((x) => x.id), ['a', 'b', 'c'])
 })
 
-test('card lines: next step, deadline, next block, visits, verdicts; three at most, rotated', () => {
-  const task = { id: 'a', title: 'Lab 3', due: '2026-12-24' } // a Thursday, two days after 2026-12-22
-  const next = { id: 'b', title: 'Gym', day: '2026-12-22', start: '16:00', estimate: 60 }
-  const all = cardLines({ task, nextStep: 'the methods paragraph', tasks: [task, next], today: '2026-12-22', nowMin: 15 * 60 + 35, visitNo: 1, usedMin: 42, worthLine: 'Last 4 breaks here: 3 not worth it' })
-  assert.deepEqual(all, ['Next: the methods paragraph', 'Lab 3 is due Thursday', 'Your 4 pm block starts in 25 min'])
-  const second = cardLines({ task, nextStep: 'the methods paragraph', tasks: [task, next], today: '2026-12-22', nowMin: 15 * 60 + 35, visitNo: 4, usedMin: 42, worthLine: 'Last 4 breaks here: 3 not worth it' })
-  assert.deepEqual(second, ['Next: the methods paragraph', '4th visit past your limit, 42m used today', 'Last 4 breaks here: 3 not worth it'])
-})
-
-test('your goal comes first on every visit, and the other lines take turns under it', () => {
-  const task = { id: 'a', title: 'Lab 3', due: '2026-12-24' }
-  const at = (visitNo) => cardLines({ goal: 'Finish CS50, 12 days left', task, nextStep: 'the methods paragraph', tasks: [task], today: '2026-12-22', nowMin: 600, visitNo, usedMin: 42, worthLine: null })
-  assert.deepEqual(at(1), ['Your goal: Finish CS50, 12 days left', 'Next: the methods paragraph', 'Lab 3 is due Thursday'])
-  assert.deepEqual(at(2), ['Your goal: Finish CS50, 12 days left', 'Lab 3 is due Thursday', '2nd visit past your limit, 42m used today'])
-})
-
-test('next block wording: half hours, an hour or more away, and not past three hours', () => {
-  const line = (start, nowMin) => cardLines({ task: null, nextStep: null, tasks: [{ id: 'b', title: 'Gym', day: '2026-12-22', start, estimate: 60 }], today: '2026-12-22', nowMin, visitNo: 1, usedMin: 0, worthLine: null })
-  assert.deepEqual(line('16:30', 15 * 60), ['Your 4:30 pm block starts in 1h 30m', '1st visit past your limit, 0m used today'])
-  assert.deepEqual(line('09:00', 8 * 60 + 50), ['Your 9 am block starts in 10 min', '1st visit past your limit, 0m used today'])
-  assert.deepEqual(line('20:00', 15 * 60), ['1st visit past your limit, 0m used today'])
-})
-
-test('visit numbers read as ordinals', () => {
-  const visit = (visitNo) => cardLines({ task: null, nextStep: null, tasks: [], today: '2026-12-22', nowMin: 600, visitNo, usedMin: 5, worthLine: null })[0]
-  assert.equal(visit(2), '2nd visit past your limit, 5m used today')
-  assert.equal(visit(3), '3rd visit past your limit, 5m used today')
-  assert.equal(visit(11), '11th visit past your limit, 5m used today')
-  assert.equal(visit(22), '22nd visit past your limit, 5m used today')
-})
-
-test('deadline wording', () => {
-  const dl = (due) => cardLines({ task: { id: 'a', title: 'Lab 3', due }, nextStep: null, tasks: [], today: '2026-12-22', nowMin: 600, visitNo: 1, usedMin: 0, worthLine: null })[0]
-  assert.equal(dl('2026-12-22'), 'Lab 3 is due today')
-  assert.equal(dl('2026-12-23'), 'Lab 3 is due tomorrow')
-  assert.equal(dl('2026-12-24'), 'Lab 3 is due Thursday')
-  assert.equal(dl('2026-12-31'), 'Lab 3 is due in 9 days')
-  assert.equal(dl('2026-12-20'), 'Lab 3 is overdue')
-})
-
-test('next steps belong to today', () => {
-  const s = setNextStep({ day: '2026-12-21', byTask: { a: 'old' } }, '2026-12-22', 'a', 'intro')
-  assert.equal(nextStepFor(s, '2026-12-22', 'a'), 'intro')
-  assert.equal(nextStepFor(s, '2026-12-23', 'a'), null)
-  assert.equal(nextStepFor(setNextStep(null, '2026-12-22', 'b', 'x'), '2026-12-22', 'a'), null)
-})
-
 test('the reveal steps across the three shapes, slows, and stops on the drawn one in about 1.5 s', () => {
   for (const drawn of ['easy', 'medium', 'hard']) {
     const steps = revealSteps(drawn)
@@ -160,6 +112,23 @@ test('tries are counted per visit: 20 minutes without a fight starts a new one',
   assert.equal(triesUsed(entry, 1_000_000 + VISIT_MS), 0)
   assert.equal(triesUsed(undefined, 5), 0)
   assert.equal(triesBackAt(entry), 1_000_000 + 20 * 60_000)
+})
+
+test('spent fights come back by themselves 20 minutes after the last one, all of them', () => {
+  const entry = { used: 3, at: 1_000_000 }
+  assert.equal(fightsLeft(entry, 3, 1_000_000 + VISIT_MS - 1), 0)
+  assert.equal(fightsLeft(entry, 3, 1_000_000 + VISIT_MS), 3)
+  assert.equal(fightsLeft({ used: 1, at: 1_000_000 }, 3, 1_000_001), 2)
+  assert.equal(fightsLeft({ used: 3, at: 1_000_000 }, 2, 1_000_001), 0, 'never below none, when the setting came down')
+})
+
+test('the countdown shows one line of yours at a time, taking turns from visit to visit', () => {
+  const all = { goal: 'Finish CS50, 12 days left', instead: ' Drink some water ', worthLine: 'Last 4 breaks here: 3 not worth it' }
+  const at = (visitNo) => fightLine({ ...all, visitNo })
+  assert.deepEqual([1, 2, 3, 4].map(at), ['Finish CS50, 12 days left', 'Instead: Drink some water', 'Last 4 breaks here: 3 not worth it', 'Finish CS50, 12 days left'])
+  assert.equal(fightLine({ goal: '', instead: 'Read', worthLine: null, visitNo: 7 }), 'Instead: Read')
+  assert.equal(fightLine({ goal: '', instead: '  ', worthLine: null, visitNo: 1 }), '')
+  assert.equal(fightLine({ goal: 'A', instead: '', worthLine: null, visitNo: 0 }), 'A')
 })
 
 test('a site with no tries spent yet has a real entry, so the break steps show', () => {

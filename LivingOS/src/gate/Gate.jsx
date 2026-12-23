@@ -1,30 +1,53 @@
-// The page a listed site is swapped for once the day's limit is used, or during a locked block. It picks
-// the screen: the locked wall, or the card about your current task; then the pause, the draw and the fight. A pass that ends brings the tab back with ?state=expired|ended.
+// The page a listed site is swapped for once the day's limit is used, or during a locked block: one card on your
+// wallpaper. It picks what the card is: go back or fight (Ask), the fight, the countdown to a task's visit, the
+// locked wall, the emergency exit. A pass that ends brings the tab back with ?state=expired|ended.
 import { useEffect, useState } from 'react'
+import { useWallpaper } from '../newtab/Wallpaper.jsx'
 import { lockedNow } from '../shared/lock.js'
 import { hostOf, matchDomain, siteName } from '../shared/sites.js'
-import { distractedSeconds } from '../shared/store.js'
+import { send } from '../shared/store.js'
 import { nowAndNext } from '../shared/tasks.js'
 import { useData, useNow } from '../ui/hooks.js'
-import { Card } from './Card.jsx'
-import { Draw } from './Draw.jsx'
+import { Ask } from './Ask.jsx'
 import { Emergency } from './Emergency.jsx'
-import { Over } from './Over.jsx'
-import { Frame, home, target, urlMethod, urlState } from './parts.jsx'
-import { Pause } from './Pause.jsx'
-import { Locked } from './Walls.jsx'
-
-const firstStep = urlState === 'expired' || urlState === 'ended' ? 'over' : urlState === 'break' ? 'pause' : 'card'
+import { Fight } from './Fight.jsx'
+import { Locked } from './Locked.jsx'
+import { Back, Card, target, urlState } from './parts.jsx'
+import { TaskWait } from './TaskWait.jsx'
+import { useTries } from './tries.js'
 
 export function Gate() {
   const data = useData()
-  const now = useNow(1000)
-  const [step, setStep] = useState(firstStep) // card | pause | draw | over | emergency
-  const [minutes, setMinutes] = useState(null) // the break length chosen on the pause
+  return (
+    data && (
+      <>
+        <Wall ntp={data.ntp} />
+        <Screen data={data} />
+      </>
+    )
+  )
+}
 
-  const domain = data ? matchDomain(hostOf(target), data.settings.sites) : null
+// The new tab's photo and look, behind every screen.
+function Wall({ ntp }) {
+  useWallpaper(ntp, null)
+  return null
+}
+
+function Screen({ data }) {
+  const now = useNow(1000)
+  const [step, setStep] = useState('ask') // ask | fight | task | emergency
+  const [over, setOver] = useState(urlState === 'expired' || urlState === 'ended') // a pass just ended
+  const [lost, setLost] = useState(false)
+  const [fight, setFight] = useState(null) // { minutes, again }: the break being fought for, and whether it's straight after a loss
+  const [chosen, setChosen] = useState(null) // the task a visit is for
+  const [error, setError] = useState('')
+
+  const domain = matchDomain(hostOf(target), data.settings.sites)
+  const tries = useTries(domain)
   const pass = domain ? data.passes[domain] : null
   const open = Boolean(domain) && !data.gated.includes(domain) // not shut (any more): before the limit, or a new day
+  const live = Boolean(pass) && pass.end > Date.now()
 
   useEffect(() => {
     document.title = domain ? `${siteName(domain)} - LivingOS` : 'LivingOS gate'
@@ -32,53 +55,76 @@ export function Gate() {
 
   // A pass started in another tab, the site isn't shut any more, or it came off the list: just go.
   useEffect(() => {
-    if (!data || !target || step === 'over') return
-    if (!domain || open || (pass && pass.end > Date.now())) location.replace(target)
-  }, [data, domain, open, pass, step])
+    if (target && !over && (!domain || open || live)) location.replace(target)
+  }, [domain, open, live, over])
 
-  if (!data) return null
   if (!target) {
     return (
-      <Frame>
-        <h1 className="gate-q">Nothing to open.</h1>
-        <div className="gate-actions">
-          <a className="pill wide" href={home()}>
-            Back to LivingOS
-          </a>
-        </div>
-      </Frame>
+      <Card title="Nothing to open">
+        <Back />
+      </Card>
     )
   }
   // No site to gate, one that's open, or a live pass: the effect above forwards you. Render nothing meanwhile,
   // so a gate that loads during the instant a pass is starting doesn't count as a visit.
-  if (!domain || (step !== 'over' && (open || (pass && pass.end > Date.now())))) return null
+  if (!domain || !tries || (!over && (open || live))) return null
 
-  const { settings, day, tasks, timer, today } = data
+  const { tasks, timer, today } = data
   const nowMin = Math.floor((now - new Date(now).setHours(0, 0, 0, 0)) / 60000)
-  const usedMin = Math.floor(distractedSeconds(day) / 60)
-  const used = settings.budgetMin > 0 ? Math.min(usedMin / settings.budgetMin, 1) : 1
-  const youtube = domain === 'youtube.com'
-  const { now: task } = nowAndNext(tasks, timer, today, nowMin)
   const lock = lockedNow(tasks, today, nowMin)
-  const common = { domain, data, task, nowMin, usedMin, used, youtube }
-  const toEmergency = () => setStep('emergency')
+  const common = { domain, data, nowMin, lock, youtube: domain === 'youtube.com', task: nowAndNext(tasks, timer, today, nowMin).now, onEmergency: () => setStep('emergency') }
 
   if (step === 'emergency') return <Emergency {...common} />
-  if (step === 'over') return <Over {...common} open={open} ended={urlState === 'ended'} method={urlMethod} onAgain={() => setStep('card')} />
-  if (lock) return <Locked {...common} lock={lock} onEmergency={toEmergency} />
-  if (step === 'draw') return <Draw {...common} minutes={minutes} onEmergency={toEmergency} />
-  if (step === 'pause') {
+  if (lock && !over) return <Locked {...common} />
+  if (step === 'fight') {
     return (
-      <Pause
+      <Fight
         {...common}
-        initialBreak={urlState === 'break'}
-        onEmergency={toEmergency}
-        onDraw={(m) => {
-          setMinutes(m)
-          setStep('draw')
+        {...fight}
+        onLeave={(didLose) => {
+          setLost(didLose)
+          setStep('ask')
         }}
       />
     )
   }
-  return <Card {...common} onIn={() => setStep('pause')} />
+  if (step === 'task') {
+    return (
+      <TaskWait
+        {...common}
+        chosen={chosen}
+        onFail={() => {
+          setError(`${siteName(domain)} didn't open. Try again.`)
+          setStep('ask')
+        }}
+      />
+    )
+  }
+
+  // On from the card. After a pass that ended, wanting back in is a new visit.
+  function go(next) {
+    if (over) send('gate:log', { field: 'visits' })
+    setOver(false)
+    setError('')
+    setStep(next)
+  }
+  return (
+    <Ask
+      {...common}
+      tries={tries}
+      open={open}
+      over={over}
+      lost={lost}
+      minutes={fight?.minutes}
+      error={error}
+      onFight={(minutes, again) => {
+        setFight({ minutes, again })
+        go('fight')
+      }}
+      onTask={(t) => {
+        setChosen(t)
+        go('task')
+      }}
+    />
+  )
 }

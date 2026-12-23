@@ -1,20 +1,19 @@
 // The browser window beside setup's questions. It shows what an answer changes, with the app's own parts:
-// the new tab is the real greeting, stats, schedule and deadlines; the gate's lines and the overlay's
-// numbers come from the functions the real ones use. Nothing in it can be clicked.
+// the new tab is the real greeting, stats, schedule and deadlines; the overlay's numbers
+// come from the functions the real ones use. Nothing in it can be clicked.
 import { ArrowLeft, ArrowRight, Pin, Puzzle, RotateCw, Search as SearchIcon } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { hmToMin, longDate, parseKey } from '../../shared/dates.js'
-import { duration } from '../../shared/format.js'
-import { cardLines } from '../../shared/gateFlow.js'
+import { BOSS_KEYS } from '../../shared/gateFlow.js'
 import { goalText } from '../../shared/goal.js'
 import { fillGreeting, greetingPool } from '../../shared/greeting.js'
 import { minuteOf } from '../../shared/ritual.js'
 import { dayMoments } from '../../shared/setup.js'
+import { siteName } from '../../shared/sites.js'
 import { emptyDay } from '../../shared/store.js'
 import { nowAndNext, withTaskDefaults } from '../../shared/tasks.js'
 import { siteDomain } from '../../shared/tasksites.js'
 import { Favicon } from '../../ui/Favicon.jsx'
-import { Ring } from '../../ui/Ring.jsx'
 import { DayStats } from '../DayStats.jsx'
 import { DeadlineList, TopPriority } from '../Deadlines.jsx'
 import { Schedule } from '../Schedule.jsx'
@@ -48,7 +47,7 @@ export function Stage({ step, data, s, now, day, walled }) {
         </div>
         <div className="su-screen" key={view}>
           {view === 'tab' && <TabView data={data} s={s} now={now} day={step === 'today' || step === 'ready' ? day : data.today} walled={walled} named={step === 'name'} />}
-          {view === 'gate' && <GateView data={data} s={s} now={now} task={planned[0]} pausing={step === 'past' && Boolean(s.instead.trim())} asking={step === 'goal'} />}
+          {view === 'gate' && <GateView s={s} today={data.today} task={planned[0]} site={site} step={step} />}
           {view === 'page' && <PageView overlay={<OverlayCard v={sampleOverlays({ data, s, planned, now }).limit} />} kind="video" />}
           {view === 'work' && <PageView overlay={s.island && <Overlay v={sampleOverlays({ data, s, planned, now }).counting} />} kind="doc" />}
           {view === 'day' && <DayView s={s} />}
@@ -131,37 +130,21 @@ function TabView({ data, s, now, day, walled, named }) {
   )
 }
 
-// The gate's card, or its pause once there's something to do instead.
-function GateView({ data, s, now, task, pausing, asking }) {
-  const goal = goalText(s, data.today)
+// The gate's card, or the countdown before a fight once there's a line of yours for it to show.
+function GateView({ s, today, task, site, step }) {
   const title = task?.title ?? 'Essay'
-  const lines = cardLines({ goal, task: task ?? { title }, nextStep: null, tasks: [], today: data.today, nowMin: minuteOf(now), visitNo: 1, usedMin: s.budgetMin, worthLine: null })
+  const goal = step === 'goal'
+  const line = goal ? goalText(s, today) : s.instead.trim() && `Instead: ${s.instead.trim()}`
+  const counting = goal || Boolean(line)
   return (
     <div className="su-gate">
-      <div className={pausing ? 'su-breathe' : ''}>
-        <Ring size={168} ticks={96} value={pausing ? 0.4 : 1} color={pausing ? 'var(--daylight)' : 'var(--rose)'}>
-          <span className="su-gate-task">{title}</span>
-        </Ring>
+      <div className="su-gate-card">
+        <div className="su-gate-pic">{counting ? BOSS_KEYS.map((k) => <i key={k} className={`su-shape ${k}`} />) : <Favicon domain={site} size={40} />}</div>
+        <p className="su-gate-q">{counting ? 'Fight starts in 8' : `${siteName(site)} is done for today`}</p>
+        <p className="su-gate-line">{line || (goal && <span className="su-ghost">Your goal goes here</span>)}</p>
+        <span className="su-gate-back">Back to {title}</span>
+        {!counting && <span className="su-gate-back quiet">Fight for {s.breakMin} min</span>}
       </div>
-      {pausing ? (
-        <p className="su-gate-lines">
-          <span className="su-bright">Instead: {s.instead.trim()}</span>
-        </p>
-      ) : (
-        <>
-          <p className="su-gate-q">{s.budgetMin ? `Your ${duration(s.budgetMin * 60)} is up.` : 'No scrolling today.'}</p>
-          <p className="su-gate-lines">
-            {asking && !goal && <span className="su-ghost">Your goal goes here</span>}
-            {lines.map((l, i) => (
-              <span key={l} className={goal && i === 0 ? 'su-bright' : ''}>
-                {l}
-              </span>
-            ))}
-          </p>
-        </>
-      )}
-      <span className="su-gate-back">Back to {title}</span>
-      {!pausing && <span className="su-gate-in">I still want in</span>}
     </div>
   )
 }

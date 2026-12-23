@@ -22,9 +22,9 @@ Setup opens on install: your name, a photo, a goal, the sites that pull you away
 | New tab | Home: the Day Line, **Now** (with Start focus), **Next**, **Today**. Press **A** to add a task. Drag tasks to reorder; double-click to rename. |
 | `#/focus` | The focus timer for one task. Pause, end, or mark done. |
 | `#/time` | Focused vs distracted time by hour or by day, sites, time per task. |
-| `#/settings` | Daily limit, sites that count toward it, pass and break lengths, hold, attempts, boss difficulty, day hours, your goal. Loosening a rule takes effect tomorrow and needs a hold to commit; tightening applies now. |
+| `#/settings` | Daily limit, sites that count toward it, pass and break lengths, attempts, boss difficulty, day hours, your goal. Loosening a rule takes effect tomorrow and needs a hold to commit; tightening applies now. |
 | Toolbar popup (**Ctrl+Shift+K**) | Reminders of today's next three tasks (each with a small timer button), this page (count it for a task, or call it distracting), today's productive time and what's left of the daily limit, quick add, and Show overlay when the island was hidden on the tab. Opens over the page in the island's glass; where Chrome runs no extensions, as an ordinary popup. |
-| The gate | Once the daily limit is used, or during a locked block, replaces any listed site before it loads. A 10-second pause, then beat a boss for a break. |
+| The gate | Once the daily limit is used, or during a locked block, replaces any listed site before it loads. One card on your wallpaper: go back, or fight a boss for a break after a 10-second countdown. |
 
 Quick add takes the task, a comma, then any of these in any order: `Essay, 3pm, 45m, tomorrow`. It understands `3pm`, `3-4pm`, `15:00`, `45m`, `1h30m`, `today`, `tomorrow`, a weekday, `due fri`, `by fri` (after a comma), `p1` and `#tag`; in the popup also a site (`coursera.org`).
 

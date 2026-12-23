@@ -1,303 +1,199 @@
-/* The gate: one ring, a few lines, one obvious next step. No entrance animation. */
+/* The gate: one card in the middle of your wallpaper. The glass is the dashboard's (newtab/wallpaper.css);
+   with no wallpaper the card is plain graphite. */
 .gate {
-  position: relative;
   min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  /* The top is what's fixed, not the middle: cards differ in height, and "Back" mustn't move between them. */
+  padding: max(24px, calc(50vh - 200px)) 24px 24px;
+}
+
+/* A step darker than the dashboard, so the card is the one thing to look at. */
+html.walled .gate {
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.gate-card {
+  width: min(440px, 100%);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 56px 24px;
+  padding: 28px 32px 32px;
+  border-radius: 28px;
   text-align: center;
-  isolation: isolate;
+  background: var(--graphite);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
-/* One soft glow behind the ring: Daylight while you're still on your work, Rose on the way in. */
-.gate::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: radial-gradient(34% 40% at 50% 36%, var(--glow), transparent 70%);
+.gate-pic {
+  height: 112px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.gate.tone-day {
-  --glow: rgba(157, 189, 255, 0.1);
-}
-
-.gate.tone-rose {
-  --glow: rgba(255, 107, 138, 0.1);
-}
-
-/* The current task inside the ring. */
-.ring-task {
-  max-width: 164px;
-  font-size: 20px;
-  line-height: 1.25;
+.gate-title {
+  margin: 12px 0 0;
+  font-size: 26px;
+  line-height: 1.2;
   font-weight: 600;
-  letter-spacing: -0.01em;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
   overflow-wrap: anywhere;
 }
 
-.ring-none {
-  max-width: 150px;
-  font-size: 15px;
-  line-height: 1.35;
-  color: var(--ash);
-}
-
-/* The same height on the card (its lines) and the pause (What for?), so Back stays in one place. */
-.gate-slot {
-  min-height: 112px;
-  margin: 24px 0 0;
-  padding: 0;
+.gate-line {
+  min-height: 28px;
+  margin-top: 8px;
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 8px;
-}
-
-.gate-lines {
-  list-style: none;
-  font-size: 15px;
-  line-height: 1.4;
-  color: var(--ash);
-}
-
-.gate-lines li {
-  max-width: 520px;
-}
-
-/* Your own reason, and what you'd rather do: a step brighter than the lines about today. */
-.gate-goal,
-.pause-instead {
-  color: var(--paper);
-}
-
-.gate-q {
-  margin: 20px 0 0;
-  font-size: 40px;
-  line-height: 1.15;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-  max-width: 760px;
-}
-
-.gate-sub {
-  margin: 14px 0 0;
   font-size: 15px;
   color: var(--ash);
-  max-width: 640px;
 }
 
-.gate-actions {
-  margin-top: 20px;
+.gate-acts,
+.gate-stack {
   width: 100%;
-  min-height: 52px;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
 }
 
-.gate-actions .pill.wide {
+.gate-acts {
+  margin-top: 20px;
+}
+
+.gate-acts .link {
+  margin: 8px 0 -6px;
+}
+
+/* ---------- Buttons ---------- */
+.gate-btn {
+  width: 100%;
   height: 52px;
-  max-width: 420px;
   font-size: 16px;
 }
 
-.gate-ack {
-  margin: 0;
-  height: 52px;
-  display: grid;
-  place-items: center;
-  font-size: 16px;
-  font-weight: 500;
-  color: var(--daylight);
-}
-
-.gate-in {
-  margin-top: 6px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.gate-in p {
-  margin: 0;
-}
-
-/* ---------- The pause ---------- */
-/* A slow breath: in over 4 s, out over 6 s. Still under reduced motion. */
-.breathe {
-  animation: breathe 10s ease-in-out infinite;
-}
-
-.breathe.done {
-  animation-play-state: paused;
-}
-
-@keyframes breathe {
-  0% {
-    transform: scale(0.95);
-  }
-  40% {
-    transform: scale(1);
-  }
-  100% {
-    transform: scale(0.95);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .breathe {
-    animation: none;
-  }
-}
-
-.pause-note,
-.pause-instead {
-  margin: 0;
-}
-
-.pause-instead {
-  max-width: 520px;
-  font-size: 16px;
-  font-weight: 500;
-}
-
-.gate-for {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--ash);
-}
-
-/* Choices as pills in one group, like the break lengths. */
-.gate-chips,
-.gate-lengths {
-  display: inline-flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 4px;
-  padding: 4px;
-  max-width: 560px;
-  border-radius: 22px;
-  background: rgba(255, 255, 255, 0.04);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07);
-}
-
-.gate-chips button,
-.gate-lengths button {
-  height: 32px;
-  max-width: 220px;
-  padding: 0 16px;
-  border-radius: 999px;
-  font-size: 14px;
-  color: var(--ash);
+.gate-btn > span {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+.gate-btn.quiet {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+  transition: background var(--fast) var(--ease);
+}
+
+.gate-btn.quiet:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+/* What can't happen yet, and when it can: readable, but plainly not a button. */
+.gate-btn.quiet:disabled {
+  background: none;
+  color: var(--ash);
+}
+
+.gate-fight {
+  position: relative;
+  width: 100%;
+}
+
+.gate-more {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--ash);
   transition: color var(--fast) var(--ease), background var(--fast) var(--ease);
 }
 
-.gate-chips button:hover:not(:disabled),
-.gate-lengths button:hover:not(:disabled) {
+.gate-more:hover,
+.gate-more[aria-expanded='true'] {
   color: var(--paper);
+  background: rgba(255, 255, 255, 0.1);
 }
 
-.gate-chips button[aria-checked='true'],
-.gate-lengths button[aria-checked='true'] {
+.gate-menu {
+  position: fixed;
+  translate: calc(40px - 100%); /* its right edge under the arrow, inside the card */
+  z-index: 50;
+  min-width: 112px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  background: #1b1b1f;
+  box-shadow: inset 0 0 0 1px #2e2e34, 0 18px 48px rgba(0, 0, 0, 0.55);
+}
+
+.gate-menu button {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  text-align: left;
+}
+
+.gate-menu button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.gate-menu button[aria-pressed='true'] {
+  color: var(--daylight);
+}
+
+/* ---------- Worth it? ---------- */
+.gate-worth {
+  display: flex;
+  gap: 8px;
+}
+
+.gate-worth .chip {
+  color: var(--paper);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+.gate-worth .chip:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.gate-worth .chip[aria-checked='true'] {
   background: var(--paper);
   color: var(--ink);
 }
 
-.gate-chips button:disabled,
-.gate-lengths button:disabled {
-  opacity: 0.35;
-  cursor: default;
-}
-
-/* A break's steps sit under Back: the typed line, the length, Hold to draw. */
-.break-steps {
-  margin-top: 28px;
-  width: 100%;
-  min-height: 76px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 14px;
-}
-
-.gate-line {
-  width: min(420px, 100%);
-  height: 44px;
-  font-size: 15px;
-  text-align: center;
-}
-
-.gate-worth {
-  margin-top: 24px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.gate-error {
-  margin: 12px 0 0;
-}
-
-.gate-sentence {
-  margin: 24px 0 0;
-  max-width: 560px;
-  font-size: 14px;
-  user-select: none;
-}
-
-.gate-type {
-  margin-top: 16px;
-  width: min(560px, 100%);
-  height: 88px;
-  padding: 12px;
-  resize: none;
-  font-size: 14px;
-  line-height: 1.5;
-}
-
-/* ---------- The draw: three plain shapes, a highlight stepping across them ---------- */
-.draw-shapes {
-  height: 120px;
-  display: flex;
+/* ---------- The bosses ---------- */
+.gate-pic:has(.gate-boss) {
   align-items: flex-end;
-  justify-content: center;
-  gap: 48px;
+  gap: 40px;
+  padding-bottom: 14px;
 }
 
-.draw-shape {
-  display: block;
+.gate-boss {
   box-shadow: inset 0 0 0 2px var(--ash);
-  transition: background 60ms linear, opacity var(--fast) var(--ease);
+  transition: background 60ms linear;
 }
 
-.draw-shape.shape-easy {
+.gate-boss.shape-easy {
   width: 46px;
   height: 46px;
   border-radius: 4px;
 }
 
-.draw-shape.shape-medium {
+.gate-boss.shape-medium {
   width: 28px;
   height: 75px;
   border-radius: 4px;
 }
 
-.draw-shape.shape-hard {
+.gate-boss.shape-hard {
   width: 40px;
   height: 40px;
   margin: 0 6px 6px;
@@ -305,51 +201,27 @@
   transform: rotate(45deg);
 }
 
-.draw-shape.lit {
+.gate-boss.lit {
   background: var(--paper);
   box-shadow: none;
 }
 
-.draw-shape.out {
-  opacity: 0.25;
+/* ---------- The emergency exit ---------- */
+.gate-sentence {
+  font-size: 14px;
+  color: var(--paper);
+  user-select: none;
 }
 
-/* The way in: big, and plainly a button. */
-.hold.boss-hold {
-  max-width: 320px;
-  height: 56px;
-  font-size: 16px;
-  background: rgba(255, 255, 255, 0.05);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+.gate-type {
+  width: 100%;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(0, 0, 0, 0.3);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
-.hold.boss-hold:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.boss-none {
-  margin: 4px 0 0;
-}
-
-.boss-attempts {
-  display: flex;
-  gap: 6px;
-  margin: 0;
-}
-
-.boss-attempts span {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  box-shadow: inset 0 0 0 1px var(--ash);
-}
-
-.boss-attempts span.on {
-  background: var(--paper);
-  box-shadow: none;
-}
-
-/* ---------- The fight and its result ---------- */
+/* ---------- The fight ---------- */
 .boss-stage {
   position: fixed;
   inset: 0;
@@ -364,24 +236,4 @@
   display: block;
   outline: none;
   cursor: crosshair;
-}
-
-.boss-verdict {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-  text-align: center;
-}
-
-.verdict-title {
-  margin: 0;
-  font-size: 48px;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
-
-.boss-verdict p {
-  margin: 0;
 }
