@@ -13,7 +13,7 @@ import '../ui/events.css'
 import './tasks.css'
 
 // Morning: once a day, a nudge to look over the day before it gets away, and to give a time to
-// what's waiting for one (a block missed on an earlier day: every task has a time).
+// what's waiting for one (a block missed on an earlier day).
 export function PlanNudge({ data, onPlan, onClose }) {
   const { tasks, today } = data
   useEffect(() => {

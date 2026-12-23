@@ -1,7 +1,7 @@
 // The evening review: 30 minutes before the day ends, the tasks planned today that are still open,
 // each settled with Done or Tomorrow, and what the day held. Pure; the background and the pages share it.
 import { addDays, hmToMin, minToHm } from './dates.js'
-import { DEFAULT_BLOCK, blockOf, firstFree, suggestStart } from './plan.js'
+import { DEFAULT_BLOCK, blockOf, countsOn, firstFree, suggestStart } from './plan.js'
 import { minuteOf } from './ritual.js'
 import { distractedSeconds, productiveSeconds } from './store.js'
 import { todayTasks } from './tasks.js'
@@ -21,8 +21,9 @@ export function reviewOpen(settings, now) {
 }
 
 // The tasks the review asks about: planned today and not done (one that marked itself done isn't asked about).
+// Not untimed ones: they stay on the list by themselves.
 export function reviewTasks(tasks, today) {
-  return todayTasks(tasks, today).filter((t) => !t.done && t.day === today)
+  return todayTasks(tasks, today).filter((t) => !t.done && t.start && t.day === today)
 }
 
 // A repeated task's session has no Tomorrow: its next session is already planned.
@@ -50,7 +51,7 @@ export function tomorrowSlot(task, tasks, today, settings) {
 
 // What the day held, for the review's numbers and its "What you did".
 export function daySummary({ day, tasks, settings, today, items = [] }) {
-  const planned = tasks.filter((t) => t.day === today)
+  const planned = tasks.filter((t) => countsOn(t) === today)
   const byId = new Map(tasks.map((t) => [t.id, t]))
   const top = Object.entries(day?.tasks ?? {})
     .filter(([id, sec]) => byId.has(id) && sec > 0)

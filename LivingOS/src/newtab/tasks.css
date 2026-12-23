@@ -925,7 +925,7 @@
   flex: none;
 }
 
-/* Google Calendar's all-day events, like a calendar's all-day row: every task has a time. */
+/* Rows above the hours: your untimed tasks, and Google Calendar's all-day events, as in a calendar's all-day row. */
 .anytime {
   display: flex;
   align-items: flex-start;
@@ -988,6 +988,32 @@
   background: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.045) 0 5px, transparent 5px 10px), rgba(17, 17, 20, 0.6);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   color: color-mix(in srgb, var(--paper) 78%, transparent);
+}
+
+/* An untimed task: a block (events.css) as wide as its title, with its tick (.evt-slot below). */
+.evt-slot.any-task {
+  position: relative;
+  max-width: 100%;
+  height: 30px;
+}
+
+.evt-slot.any-task > .evt {
+  position: relative;
+  max-width: 100%;
+  height: 100%;
+}
+
+.any-more {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ash);
+}
+
+.any-more:hover {
+  color: var(--paper);
+  background: rgba(255, 255, 255, 0.06);
 }
 
 /* The round tick that marks a task done, on its block. */
@@ -1168,13 +1194,15 @@
   box-shadow: inset 0 0 0 1.5px #fff;
 }
 
-.evt-slot > .evt-check.on {
+.evt-slot > .evt-check.on,
+.plan-item > .evt-check.on {
   background: oklch(from var(--c, #8a8a93) calc(l * 0.85) calc(c * 0.8) h);
   box-shadow: none;
 }
 
 @supports not (color: oklch(from red l c h)) {
-  .evt-slot > .evt-check.on {
+  .evt-slot > .evt-check.on,
+  .plan-item > .evt-check.on {
     background: var(--c, #8a8a93);
   }
 }

@@ -1,7 +1,7 @@
 // The content script's pure rules: when to send a heartbeat, and where the island sits. Run with: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { answerChoice, bottomGap, countsAsInput, INPUT_EVENTS, islandShape, mediaPlaying, nearestCorner, nextPlayingSince, NOTE_MS, noteShowing, shouldSend } from './rules.js'
+import { answerChoice, bottomGap, countsAsInput, INPUT_EVENTS, chatKey, islandShape, mediaPlaying, nearestCorner, nextPlayingSince, NOTE_MS, noteShowing, shouldSend } from './rules.js'
 
 const NOW = 1_000_000_000
 const snap = (f) => ({ visible: true, input: 0, playing: false, url: 'https://a.org/', ...f })
@@ -90,4 +90,16 @@ test('a heads-up shows over an open question for its 8 s; the question comes bac
   assert.equal(islandShape({ note: true, open: true }), 'note')
   assert.equal(islandShape({ open: true, picking: true }), 'pick')
   assert.equal(islandShape({}), 'capsule')
+})
+
+test('nothing takes the chat away while you type', () => {
+  assert.equal(islandShape({ chat: true, ask: true, note: true, open: true }), 'chat')
+})
+
+test('in the chat, Enter sends, Shift+Enter is a new line, Escape closes, and an input method keeps its keys', () => {
+  assert.equal(chatKey({ key: 'Enter' }), 'send')
+  assert.equal(chatKey({ key: 'Enter', shiftKey: true }), null)
+  assert.equal(chatKey({ key: 'Enter', isComposing: true }), null)
+  assert.equal(chatKey({ key: 'Escape' }), 'close')
+  assert.equal(chatKey({ key: 'k' }), null)
 })

@@ -1,4 +1,5 @@
-// Gemini, for one job: whether a video opened on a task pass is part of that task. The key comes from
+// Gemini: the call itself (the overlay's chat uses it too: chat.js), and whether a video opened on a task
+// pass is part of that task. The key comes from
 // .env.local (VITE_GEMINI_KEY) and is put in at build; with no key every check is 'unknown' and the page
 // asks you instead.
 //
@@ -21,6 +22,8 @@ function apiKey() {
     return ''
   }
 }
+
+export const hasKey = () => Boolean(apiKey())
 
 // One generateContent call. null for no key, a network error, a non-2xx answer or the timeout.
 export async function generate(body, { timeoutMs = 4000, key = apiKey() } = {}) {

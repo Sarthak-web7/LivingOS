@@ -234,7 +234,7 @@ test('busy time and your blocks share the width where they overlap', () => {
   assert.notEqual(laid.blocks[0].col, laid.busy[0].col)
 })
 
-test('all-day events stay calendar entries, since a task always has a time', () => {
+test("all-day events stay calendar entries, unless it's an untimed task's own", () => {
   assert.equal(isTaskEvent(event({ start: { date: '2026-12-24' }, end: { date: '2026-12-25' } })), false)
   const open = linked({})
   const allDay = (id) => event({ id, start: { date: TODAY }, end: { date: '2026-12-21' } })
@@ -257,4 +257,19 @@ test('a locked block deleted in Google stays while it runs', () => {
   const mid = new Date(2026, 11, 21, 9, 30).getTime()
   assert.deepEqual(applyLookup([t], t.id, null, {}, mid), [t])
   assert.deepEqual(applyLookup([t], t.id, null, {}, new Date(2026, 11, 21, 10, 30).getTime()), [])
+})
+
+test('a linked task made untimed survives the next sync, and gets its time back from Google', () => {
+  const t = linked({ start: '15:00', estimate: 90 })
+  const untimed = { ...t, start: null }
+  assert.equal(needsPush(untimed, TODAY), true)
+  const body = taskToEvent(untimed, 'UTC')
+  const up = event({ id: t.gcal.id, etag: '"2"', start: { date: body.start.date }, end: { date: body.end.date }, extendedProperties: body.extendedProperties, creator: { email: 'x' } })
+  assert.equal(isTaskEvent(up), true, 'so it is not drawn again as an all-day entry')
+  const sent = { ...untimed, gcal: { id: up.id, etag: '"1"', sig: sigOf(untimed) } }
+  const pulled = planPull({ tasks: [sent], events: [up], from: TODAY, to: TO })
+  assert.deepEqual([pulled.tasks.length, pulled.tasks[0].start, pulled.tasks[0].estimate, pulled.missing], [1, null, 90, []])
+  assert.equal(applyLookup([sent], sent.id, up)[0].start, null)
+  const timed = { ...up, etag: '"3"', start: { dateTime: `${TODAY}T18:00:00` }, end: { dateTime: `${TODAY}T19:00:00` } }
+  assert.equal(planPull({ tasks: pulled.tasks, events: [timed], from: TODAY, to: TO }).tasks[0].start, '18:00')
 })

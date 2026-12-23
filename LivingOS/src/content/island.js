@@ -8,7 +8,7 @@
 import { ISLAND_CSS } from './island-css.js'
 import { glideFrom, islandForm, rollPlan, spring } from './motion.js'
 import { pillHeight } from './pass.js'
-import { answerChoice, bottomGap, islandShape, nearestCorner, NOTE_MS, noteShowing } from './rules.js'
+import { answerChoice, bottomGap, chatKey, islandShape, nearestCorner, NOTE_MS, noteShowing, TYPING_EVENTS } from './rules.js'
 
 const NS = 'http://www.w3.org/2000/svg'
 const AMBER = '#e9b44c'
@@ -47,6 +47,7 @@ const ICONS = {
   check: [stroke(3), ['path', { d: 'M5 12.5l4.5 4.5L19 7.5' }]],
   x: [stroke(2.6), ['path', { d: 'M6 6l12 12M18 6L6 18' }]],
   link: [stroke(2.8), ['path', { d: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1' }], ['path', { d: 'M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1' }]],
+  up: [stroke(2.6), ['path', { d: 'M12 19V5M6 11l6-6 6 6' }]],
   watch: [stroke(2.8), ['circle', { cx: 12, cy: 13, r: 8 }], ['path', { d: 'M12 9v4l2 2M10 2h4' }]],
 }
 // No Done here: a task marks itself done once its planned time is in, and the schedule's tick does the rest.
@@ -82,6 +83,10 @@ let noteHover = false // the pointer is on the heads-up: it stays
 let noteTimer = 0
 let noteTimerId = null
 let reviewing = false // the review's card is open
+let chatting = false // the chat is open, over the card
+let talk = { turns: [], busy: false } // what was said, and whether an answer is on its way
+let draft = '' // what was typed and not sent, kept while the chat is closed
+let chatEl = null // the open chat's { list, input }: it isn't rebuilt under your typing
 let settled = new Set() // review rows just answered, hidden until the background's list drops them
 let shellEl = null // the glass, which stays while the island is on the page
 let faceEl = null // what the glass shows now
@@ -231,8 +236,111 @@ function card(v) {
     v.planned && !quiet(v) ? h('div', 'prog', h('span')) : null,
     v.buttons.includes('start') ? startList(v) : null,
     acts.length ? h('div', 'acts', ...acts.map((name) => actionButton(v, name))) : null,
+    button('tell', 'tell', openChat, 'Tell LivingOS'),
   )
   return box
+}
+
+// The chat: say what changed ("too sleepy, I'll do this later") and the background changes the plan
+// (background/chat.js), says what it did and offers Undo.
+function askApp(msg) {
+  try {
+    return chrome.runtime.sendMessage(msg).catch(() => null)
+  } catch {
+    return Promise.resolve(null)
+  }
+}
+
+function openChat() {
+  auto = false
+  picking = false
+  clearTimeout(closeTimer)
+  chatting = true
+  draw()
+  chatEl?.input.focus()
+  askApp({ type: 'chat:turns' }).then((r) => {
+    if (r?.turns && !talk.busy) showTalk({ turns: r.turns, busy: false })
+  })
+}
+
+async function sendChat() {
+  const text = chatEl?.input.value.trim()
+  if (!text || talk.busy) return
+  chatEl.input.value = ''
+  showTalk({ turns: [...talk.turns.map((t) => ({ ...t, undo: false })), { who: 'me', text }], busy: true })
+  const r = await askApp({ type: 'chat:say', text })
+  showTalk({ turns: r?.turns ?? [...talk.turns, { who: 'it', text: "That didn't go through. Try again." }], busy: false })
+}
+
+async function undoChat(id) {
+  const r = await askApp({ type: 'chat:undo', id })
+  if (r?.turns) showTalk({ turns: r.turns, busy: false })
+  chatEl?.input.focus()
+}
+
+// Puts the turns in the open chat. Only what's new fades in; the glass follows the new height (fit).
+function showTalk(next) {
+  const had = talk.turns.length
+  talk = next
+  if (!chatEl) return
+  const rows = talk.turns.map((t) =>
+    t.who === 'me'
+      ? h('div', 'me', t.text)
+      : h('div', 'it', t.text, t.undo ? button('btn sm', 'chat-undo', () => undoChat(t.id), 'Undo') : null, t.undone ? h('span', 'undone', 'Undone') : null),
+  )
+  if (talk.busy) {
+    const dots = h('div', 'it dots', h('i'), h('i'), h('i'))
+    dots.setAttribute('aria-label', 'Thinking')
+    rows.push(dots)
+  }
+  chatEl.list.replaceChildren(...rows)
+  chatEl.list.scrollTop = chatEl.list.scrollHeight
+  if (!reduced()) {
+    for (const row of rows.slice(had)) row.animate([{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: 240, easing: TEXT_EASE })
+  }
+}
+
+function chatCard() {
+  const box = h('div', 'isx chat')
+  box.setAttribute('role', 'group')
+  box.setAttribute('aria-label', 'Tell LivingOS')
+  const x = button('xbtn', 'chat-x', () => setOpen(false), icon('x', 10))
+  x.setAttribute('aria-label', 'Close')
+  const list = h('div', 'talk')
+  list.setAttribute('role', 'log')
+  const input = attrs(h('textarea', 'say'), { rows: 1, maxlength: 500, placeholder: "Too tired, I'll do this later", 'aria-label': 'Message' })
+  input.dataset.k = 'say'
+  input.value = draft
+  const send = button('send', 'send', sendChat, icon('up', 14))
+  send.setAttribute('aria-label', 'Send')
+  chatEl = { list, input }
+  showTalk(talk)
+  return add(box, h('div', 'top', h('span', 'lab', 'Tell LivingOS'), x), list, h('div', 'field', input, send))
+}
+
+function closeChat() {
+  if (!chatting) return
+  chatting = false
+  draft = chatEl?.input.value ?? ''
+  chatEl = null
+}
+
+// While the focus is in the chat (its box or its buttons) keys go no further than the window: the page
+// never hears them, and can't swallow the ones a button needs.
+function onTyping(e) {
+  if (!chatEl || e.target !== hostEl || !shadow.activeElement) return
+  e.stopImmediatePropagation()
+  const does = e.type === 'keydown' ? chatKey(e) : null
+  if (!does || (does === 'send' && shadow.activeElement !== chatEl.input)) return // Enter on a button presses it
+  e.preventDefault()
+  if (does === 'send') return void sendChat()
+  setOpen(false)
+  faceEl?.querySelector('[data-k="isl"]')?.focus()
+}
+
+// Called as the page starts, so it's ahead of the page's own listeners.
+export function guardTyping() {
+  for (const type of TYPING_EVENTS) window.addEventListener(type, onTyping, true)
 }
 
 // The quiet card's way into the timer (on YouTube, into a visit for a task): today's open tasks, and you pick. None is picked for you.
@@ -461,6 +569,7 @@ function setOpen(next) {
   if (!next) {
     picking = false
     auto = false
+    closeChat()
     clearTimeout(closeTimer)
   }
   draw()
@@ -487,7 +596,7 @@ function onOutside(e) {
     reviewing = false
     draw()
   }
-  if (open) setOpen(false)
+  if (open && !talk.busy) setOpen(false) // an answer on its way is worth seeing
 }
 
 function startDrag(e) {
@@ -590,6 +699,7 @@ function reset() {
   noteHover = false
   reviewing = false
   hiddenView = null
+  closeChat()
   open = false
   auto = false
   picking = false
@@ -861,19 +971,21 @@ function draw() {
   else if (noteNow && !(noteHover && noteNow.id !== foldedId) && !noteShowing(noteNow, Date.now(), foldedId)) noteNow = null
   if (noteNow) foldLater(noteNow)
   if (q?.kind !== 'review') reviewing = false
-  const shape = islandShape({ undo: Boolean(hiddenView), ask: Boolean(q), note: Boolean(noteNow), open, picking })
-  const key = JSON.stringify([shape, show, q?.id, noteNow?.id, reviewing, [...settled]])
+  const shape = islandShape({ undo: Boolean(hiddenView), chat: chatting, ask: Boolean(q), note: Boolean(noteNow), open, picking })
+  // The open chat is one drawing however the numbers move: its turns are put in by showTalk.
+  const key = shape === 'chat' ? shape : JSON.stringify([shape, show, q?.id, noteNow?.id, reviewing, [...settled]])
   if (key !== drawn) {
     drawn = key
     const focused = shadow.activeElement?.dataset?.k ?? null
     pulse = null
     const next =
       shape === 'undo' ? undoCapsule()
+      : shape === 'chat' ? chatCard()
       : shape === 'ask' ? askShape(v, q)
       : shape === 'note' ? noteCapsule(v, noteNow)
       : shape === 'capsule' ? capsule(v)
       : card(v)
-    const nextForm = islandForm({ shape, view: show, ask: shape === 'ask' ? q : null, note: shape === 'note' ? noteNow : null, reviewing })
+    const nextForm = shape === 'chat' ? shape : islandForm({ shape, view: show, ask: shape === 'ask' ? q : null, note: shape === 'note' ? noteNow : null, reviewing })
     swap(next, entering ? 'enter' : nextForm === form ? 'update' : 'morph')
     form = nextForm
     if (pulse) flash(pulse)
@@ -928,7 +1040,7 @@ export function showIsland(next) {
   if (view && view.taskId !== next.taskId) picking = false
   if (next.arriveAt && next.arriveAt !== arriveSeen) {
     arriveSeen = next.arriveAt
-    if (Date.now() - next.arriveAt < ARRIVE_FRESH_MS && !next.question) {
+    if (Date.now() - next.arriveAt < ARRIVE_FRESH_MS && !next.question && !chatting) {
       open = true
       auto = true
       picking = false
@@ -943,5 +1055,6 @@ export function showIsland(next) {
 export function hideIsland() {
   gone = true
   view = null
+  for (const type of TYPING_EVENTS) window.removeEventListener(type, onTyping, true)
   unmount()
 }

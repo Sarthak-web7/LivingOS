@@ -28,6 +28,10 @@ Text you type in the new tab's search box is sent to Google to fetch search sugg
 
 When a task visit to YouTube is running, LivingOS sends the title and channel of each video you open, with that task's title, notes and next step, to Google's Gemini API to check whether the video belongs to the task. Nothing else is sent, and answers are kept on your computer for 7 days.
 
+## Telling LivingOS in the overlay
+
+When you type a message in the overlay's "Tell LivingOS" box, LivingOS sends that message, the last few messages before it, and the titles and times of your tasks for today and the next two weeks to Google's Gemini API, to work out what to change. Notes, sites and the page you're on are not sent. The conversation is kept in your browser until you close it. Nothing is sent unless you send a message.
+
 ## Removing your data
 
 - To disconnect Google Calendar, remove LivingOS at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).

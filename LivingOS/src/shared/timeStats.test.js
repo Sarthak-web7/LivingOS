@@ -78,9 +78,9 @@ test('kinds add up inside a window', () => {
 
 test('a day is on track within budget with every planned task done; no data is neither', () => {
   const tasks = [
-    { id: 'a', day: '2026-12-22', done: true, estimate: 60, priority: 1 },
-    { id: 'b', day: '2026-12-22', done: false, estimate: 30, priority: 3 },
-    { id: 'c', day: '2026-12-23', done: false },
+    { id: 'a', day: '2026-12-22', start: '09:00', done: true, estimate: 60, priority: 1 },
+    { id: 'b', day: '2026-12-22', start: '10:00', done: false, estimate: 30, priority: 3 },
+    { id: 'c', day: '2026-12-23', start: '09:00', done: false },
   ]
   const plan = dayPlan(tasks, '2026-12-22')
   assert.deepEqual(plan, { count: 2, done: 1, top: 1, topDone: 1, planned: 90 * M })
@@ -121,7 +121,7 @@ test("the timeline spans your day, widened for work and blocks outside it, not o
 })
 
 test('a range sums its days, counts days on track and keeps no-data days out of it', () => {
-  const tasks = [{ id: 't', day: '2026-12-21', done: true, estimate: 60 }]
+  const tasks = [{ id: 't', day: '2026-12-21', start: '09:00', done: true, estimate: 60 }]
   const days = [
     { key: '2026-12-21', record: rec([[0, H, 'f'], [H, H + 600, 'm'], [2 * H, 2 * H + 300, 'd']], { sites: { 'a.com': 100 }, tasks: { t: 4200 }, gate: { visits: 3, back: 1 } }) },
     { key: '2026-12-22', record: null },
@@ -141,11 +141,11 @@ test('a range sums its days, counts days on track and keeps no-data days out of 
 
 test("a repeated task's sessions make one row; time on a task planned elsewhere still counts", () => {
   const tasks = [
-    { id: 's1', series: 's1', title: 'Lecture notes', day: '2026-12-21', estimate: 60, done: true },
-    { id: 's2', series: 's1', title: 'Lecture notes', day: '2026-12-22', estimate: 60, done: false },
-    { id: 'e', title: 'Essay', day: '2026-12-22', estimate: 30, done: true },
-    { id: 'old', title: 'Old', day: '2026-12-01', estimate: 30, done: true },
-    { id: 'next', title: 'Next', day: '2026-12-29', estimate: 30, done: false },
+    { id: 's1', series: 's1', title: 'Lecture notes', day: '2026-12-21', start: '09:00', estimate: 60, done: true },
+    { id: 's2', series: 's1', title: 'Lecture notes', day: '2026-12-22', start: '09:00', estimate: 60, done: false },
+    { id: 'e', title: 'Essay', day: '2026-12-22', start: '12:00', estimate: 30, done: true },
+    { id: 'old', title: 'Old', day: '2026-12-01', start: '09:00', estimate: 30, done: true },
+    { id: 'next', title: 'Next', day: '2026-12-29', start: '09:00', estimate: 30, done: false },
   ]
   const rows = taskRows(tasks, ['2026-12-21', '2026-12-22'], { s1: 1800, s2: 2400, old: 600 })
   assert.deepEqual(
@@ -231,4 +231,12 @@ test('distraction a day against what you guessed before LivingOS, from 3 tracked
   assert.equal(beforeLine([day(40 * M), day(50 * M), none, day(30 * M)], 180), 'Distracted 40m a day, against the 3h you guessed before LivingOS')
   assert.equal(beforeLine([day(40 * M), day(50 * M)], 180), null)
   assert.equal(beforeLine([day(40 * M), day(50 * M), day(30 * M)], null), null)
+})
+
+test('an untimed task left open counts against no day; done, it counts on the day it was done', () => {
+  const t = { id: 'u', day: '2026-12-21', start: null, estimate: 60, priority: 3, done: false }
+  assert.equal(dayPlan([t], '2026-12-21').count, 0)
+  assert.deepEqual(taskRows([t], ['2026-12-21'], {}), [])
+  const done = { ...t, done: true, doneAt: new Date(2026, 11, 23, 15).getTime() }
+  assert.deepEqual(['2026-12-21', '2026-12-23'].map((k) => dayPlan([done], k).done), [0, 1])
 })

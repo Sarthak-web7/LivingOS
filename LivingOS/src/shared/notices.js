@@ -3,7 +3,7 @@
 // Pure: the background runs these each tick and keeps the result in storage.
 import { addDays, hmToMin, midnightOf, parseKey } from './dates.js'
 import { duration } from './format.js'
-import { blockOf } from './plan.js'
+import { blockOf, saidLater } from './plan.js'
 import { HOP_MS, MAX_STEP_MS, classify } from './productive.js'
 import { tallyOpensAt, toCross } from './ritual.js'
 import { deadlineTasks, nowAndNext, toPlace, todayTasks } from './tasks.js'
@@ -139,7 +139,7 @@ export function dueNotices(c) {
 
   if (settings.remindBlocks) {
     for (const t of todayTasks(tasks, today)) {
-      const b = !t.done && t.day === today && blockOf(t)
+      const b = !t.done && !saidLater(t) && t.day === today && blockOf(t)
       if (!b) continue
       if (b.start - SOON_MIN <= nowMin && nowMin < b.start) {
         add(`soon:${t.id}:${today}`, 'soon', t.title, soonLine(b.start, nowMin), { taskId: t.id, until: ms(b.start), data: { start: t.start } })
@@ -181,7 +181,7 @@ export function dueNotices(c) {
 }
 
 // Heads-ups that no longer make sense leave quietly: marked seen without ever showing. A block that
-// moved (another time or day), went or is done; a late once you're on its task after all.
+// moved (another time or day), went, is done or is for later; a late once you're on its task after all.
 export function expireNotes(inbox, { now, tasks, due, activeId = null, timerTaskId = null, lastWorked = {} }) {
   const byId = new Map(tasks.map((t) => [t.id, t]))
   const startMs = (hm) => midnightOf(now) + hmToMin(hm) * 60000
@@ -194,7 +194,7 @@ export function expireNotes(inbox, { now, tasks, due, activeId = null, timerTask
       (t.id === activeId || t.id === timerTaskId || (lastWorked[t.id] ?? 0) >= startMs(i.data.start))
     const stale =
       (i.until && now >= i.until) ||
-      (i.taskId && (!t || t.done || moved || touched)) ||
+      (i.taskId && (!t || t.done || saidLater(t) || moved || touched)) ||
       (i.kind === 'plan' && !due?.plan) ||
       (i.kind === 'tally' && !due?.tally)
     if (!stale) return i
@@ -248,7 +248,8 @@ export function driftDue(clock, { settings, island, now, nowMin, tasks, today, o
   if (clock.offMs < settings.driftMin * 60000) return false
   const hours = dayHours(settings)
   if (nowMin < hours.start || nowMin >= hours.end) return false
-  return todayTasks(tasks, today).some((t) => !t.done)
+  // Untimed ones and those for later are for whenever: with nothing else left there's nothing to drift from.
+  return todayTasks(tasks, today).some((t) => !t.done && t.start && !saidLater(t))
 }
 
 export function driftItem(clock, { now, today, tasks, timer, nowMin }) {

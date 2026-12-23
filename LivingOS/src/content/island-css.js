@@ -170,6 +170,44 @@ export const ISLAND_CSS = `
   .row .btns { grid-column: 2 / 4; display: flex; gap: 6px; }
   .btn.sm { height: 24px; padding: 0 9px; border-radius: 12px; font: 500 11.5px/24px var(--f); }
 
+  /* The way into the chat, at the end of every card: a field you press. */
+  .tell {
+    display: block; width: 100%; height: 34px; margin-top: 14px; padding: 0 13px; border-radius: 17px;
+    background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px rgba(255,255,255,.09);
+    color: var(--ash); font: 500 12.5px/34px var(--f);
+  }
+  .tell:hover { background: rgba(255,255,255,.12); color: var(--paper); }
+
+  /* The chat: what you said on the right, what changed on the left, and the box to type in. */
+  .isx.chat { width: 300px; padding-bottom: 12px; }
+  .talk { display: flex; flex-direction: column; gap: 8px; max-height: min(260px, 45vh); overflow: auto; overscroll-behavior: contain; scrollbar-width: none; }
+  .talk:not(:empty) { margin-top: 14px; }
+  .me, .it { font: 500 13px/1.4 var(--f); white-space: pre-line; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+  .me { align-self: flex-end; max-width: 85%; padding: 7px 11px; border-radius: 14px; background: rgba(255,255,255,.14); }
+  .it { align-self: flex-start; max-width: 95%; padding: 2px 2px 4px; }
+  .it .btn { display: flex; width: max-content; margin-top: 8px; }
+  .undone { display: block; margin-top: 4px; color: var(--ash); font-size: 12px; }
+  .dots { display: flex; gap: 4px; padding: 8px 2px; }
+  .dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--ash); animation: dot 1.1s ease-in-out infinite; }
+  .dots i:nth-child(2) { animation-delay: .15s; }
+  .dots i:nth-child(3) { animation-delay: .3s; }
+  @keyframes dot { 0%, 60%, 100% { opacity: .35; } 30% { opacity: 1; } }
+  .field {
+    display: flex; align-items: flex-end; gap: 6px; margin-top: 12px; padding: 4px 4px 4px 13px; border-radius: 19px;
+    background: rgba(255,255,255,.08); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1);
+  }
+  .field:focus-within { box-shadow: inset 0 0 0 1px rgba(157,189,255,.6); }
+  .say {
+    all: unset; box-sizing: border-box; flex: 1; min-width: 0; min-height: 30px; max-height: 84px; padding: 6px 0;
+    field-sizing: content; overflow-y: auto; scrollbar-width: none; cursor: text;
+    font: 500 13px/18px var(--f); color: var(--paper); caret-color: var(--day);
+    white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text;
+  }
+  .say::placeholder { color: var(--ash); opacity: .8; }
+  .send { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--paper); color: #0b0b0c; }
+  .send:hover { background: #fff; }
+  .say:placeholder-shown + .send { background: var(--well); color: var(--ash); }
+
   /* Once, on the glass, when a question or heads-up arrives (after the shape settles) or the timer fills. */
   .shell.glow { animation: glow 2.4s ease-in-out .6s 1; }
   .shell.full { animation: full 2.4s ease-in-out .3s 1; }
@@ -181,5 +219,5 @@ export const ISLAND_CSS = `
     0%, 100% { box-shadow: var(--rim), var(--drop), 0 0 0 0 rgba(233,180,76,0); }
     45% { box-shadow: var(--rim), var(--drop), 0 0 0 6px rgba(233,180,76,.35); }
   }
-  @media (prefers-reduced-motion: reduce) { .shell.glow, .shell.full { animation: none; } }
+  @media (prefers-reduced-motion: reduce) { .shell.glow, .shell.full, .dots i { animation: none; } }
 `

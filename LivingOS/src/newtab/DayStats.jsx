@@ -81,7 +81,7 @@ function StartPop({ tasks, anchor, onClose }) {
             <button className="start-row" style={{ '--c': colorHex(t.color) ?? undefined }} autoFocus={i === 0} onClick={start(t)}>
               <span className="start-dot" aria-hidden="true" />
               <span className="start-title">{t.title}</span>
-              {t.start && <span className="start-at num">{t.start}</span>}
+              <span className="start-at num">{t.start ?? 'Untimed'}</span>
             </button>
           </li>
         ))}

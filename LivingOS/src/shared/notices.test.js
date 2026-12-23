@@ -200,6 +200,7 @@ test('driftDue at 45 min, inside the day, with an open task', () => {
   assert.equal(d({ settings: { ...settings, driftMin: 0 } }), false)
   assert.equal(d({ nowMin: 1380, now: at(23, 0) }), false)
   assert.equal(d({ tasks: [task('a', { done: true, doneAt: T0 })] }), false)
+  assert.equal(d({ tasks: [task('a')] }), false, 'only untimed ones left')
   assert.equal(d({ openDrift: true }), false)
   assert.equal(d({ island: false }), false)
   assert.equal(d({}, { ...clock, quietUntil: T0 + 1 }), false)
@@ -358,4 +359,12 @@ test('"Keep going?" goes before a drift question', () => {
   const drift = item('drift:1', 'drift', { open: true })
   const start = item('start:1', 'start', { open: true, taskId: 'a' })
   assert.equal(show(box([drift, start])).ask.id, 'start:1')
+})
+
+test('a block you said you would do later gets no heads-ups, and a waiting one leaves', () => {
+  const kept = task('a', { start: '09:45', estimate: 60, later: '2026-12-22 09:45' })
+  assert.equal(due({ tasks: [task('a', { start: '09:45', estimate: 60 })] }).length, 1)
+  assert.deepEqual(due({ tasks: [kept] }), [])
+  const inbox = addItems(emptyInbox(), due({ tasks: [task('a', { start: '09:45', estimate: 60 })] }))
+  assert.equal(expireNotes(inbox, { now: T0, tasks: [kept], due: {} }).items[0].seen, true)
 })

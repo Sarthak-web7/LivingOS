@@ -92,3 +92,15 @@ test('counting a site for a repeated task reaches its open sessions, and Undo ta
   assert.deepEqual(withSite(next, 'a', 'docs.google.com').map((t) => t.sites.length), [1, 1, 0, 0])
   assert.deepEqual(withoutSite(next, 'a', 'docs.google.com').map((t) => t.sites.length), [0, 0, 0, 0])
 })
+
+test('one you said you would do later comes last and is not missed', () => {
+  const kept = task('maths', { start: '08:00', later: `${TODAY} 08:00` })
+  const r = reminders(state({ tasks: [kept, task('gym', { start: '18:00' })] }))
+  assert.deepEqual([ids(r), r.rows[1].when, r.missed], [['gym', 'maths'], 'Later', 0])
+})
+
+test('untimed tasks come after the blocks ahead, from any earlier day, and are never missed', () => {
+  const r = reminders(state({ tasks: [task('any', { day: '2026-12-20', start: null }), task('gym', { start: '18:00' })] }))
+  assert.deepEqual(r.rows.map((x) => [x.task.id, x.at, x.when]), [['gym', '18:00 – 19:00', 'in 8h'], ['any', 'Untimed', '']])
+  assert.equal(r.missed, 0)
+})

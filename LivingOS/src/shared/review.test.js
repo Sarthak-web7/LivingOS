@@ -31,8 +31,9 @@ test("only today's open tasks", () => {
     task('b', { start: '14:00' }),
     task('a', { start: '09:00' }),
     task('done', { done: true, doneAt: at(9, 0) }),
-    task('old', { day: '2026-12-21' }),
-    task('next', { day: '2026-12-23' }),
+    task('old', { day: '2026-12-21', start: '09:00' }),
+    task('next', { day: '2026-12-23', start: '09:00' }),
+    task('untimed'),
   ]
   assert.deepEqual(reviewTasks(tasks, '2026-12-22').map((t) => t.id), ['a', 'b'])
 })
@@ -54,7 +55,7 @@ test('a repeated session has no Tomorrow', () => {
 })
 
 test('day summary', () => {
-  const tasks = [task('a', { title: 'Lecture', color: 'blue' }), task('b', { done: true, doneAt: at(12, 0) })]
+  const tasks = [task('a', { title: 'Lecture', color: 'blue', start: '09:00' }), task('b', { done: true, doneAt: at(12, 0) }), task('untimed')]
   const day = { ...emptyDay(), tasks: { a: 4800, b: 3300, gone: 99 }, segs: [[0, 4800, 'f'], [5000, 7520, 'd'], [8000, 11300, 'm']] }
   const items = [
     { id: 'drift:1', kind: 'drift', day: '2026-12-22', open: false, answer: 'break', data: { offMin: 45 } },

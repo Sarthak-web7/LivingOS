@@ -32,10 +32,12 @@ export function noteShowing(note, now, foldedId) {
   return Boolean(note) && note.id !== foldedId && now - note.at < NOTE_MS
 }
 
-// Which shape the island draws: Undo after ×, a heads-up (its 8 s go over a question, which waits and
+// Which shape the island draws: Undo after ×, the chat (nothing takes it away while you type; what came
+// shows once it's closed), a heads-up (its 8 s go over a question, which waits and
 // comes back as it was), a question, the open card (or its task list), else the capsule.
-export function islandShape({ undo, ask, note, open, picking }) {
+export function islandShape({ undo, chat, ask, note, open, picking }) {
   if (undo) return 'undo'
+  if (chat) return 'chat'
   if (note) return 'note'
   if (ask) return 'ask'
   if (open) return picking ? 'pick' : 'card'
@@ -54,6 +56,18 @@ export const INPUT_EVENTS = ['keydown', 'pointerdown', 'pointermove', 'wheel', '
 
 export function countsAsInput(event) {
   return event.isTrusted === true && INPUT_EVENTS.includes(event.type)
+}
+
+// The keys and pastes that belong to the overlay's chat while you type in it. Pages listen for keys on the
+// window (YouTube's K, F and M), so these stop there before a page hears them.
+export const TYPING_EVENTS = ['keydown', 'keypress', 'keyup', 'beforeinput', 'input', 'paste', 'copy', 'cut']
+
+// What a key does in the chat's box: 'send', 'close', or null for typing. Enter that picks a word in an
+// input method (Hindi, Japanese) only picks the word.
+export function chatKey({ key, shiftKey, isComposing }) {
+  if (isComposing) return null
+  if (key === 'Escape') return 'close'
+  return key === 'Enter' && !shiftKey ? 'send' : null
 }
 
 // When playing began on this page: the first play is kept for the page's life, so the next video,

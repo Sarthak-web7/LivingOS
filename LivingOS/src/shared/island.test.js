@@ -158,7 +158,7 @@ test("the drift card's answers", () => {
 })
 
 test("the review lists today's open tasks", () => {
-  const c = ctx({ tasks: [ML, ESSAY, task('done', { done: true, doneAt: T0 })] })
+  const c = ctx({ tasks: [{ ...ML, start: '09:00' }, { ...ESSAY, start: '11:00' }, task('any', { title: 'Untimed' }), task('done', { done: true, doneAt: T0 })] })
   const v = keep(view({ ctx: c, notice: { ask: reviewAsk(), note: null } }))
   assert.equal(v.question.kind, 'review')
   assert.deepEqual([v.question.before, v.question.strong, v.question.yes, v.question.no], ["Day's ending. ", '2 open', 'Review', 'Later'])
@@ -237,7 +237,7 @@ test("everywhere else, a quiet island: today's productive time, and today's open
   assert.equal(v.label, 'Not counting here, 52 minutes productive today')
   assert.deepEqual(
     v.starts.map((t) => [t.id, t.title, t.at]),
-    [['read', 'Read chapter 3', '13:00'], ['ml', 'Week 3 lecture', ''], ['essay', 'Essay', '']],
+    [['read', 'Read chapter 3', '13:00'], ['ml', 'Week 3 lecture', 'Untimed'], ['essay', 'Essay', 'Untimed']],
   )
   assert.equal(v.starts[0].color, '#e3c65e')
   const none = keep(view({ url: SO, track: track({ active: null }), ctx: ctx({ tasks: [later] }), day: segs([]) }))

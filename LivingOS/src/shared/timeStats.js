@@ -3,7 +3,7 @@
 // Times inside a day are seconds after midnight.
 import { addDays, dayKey, hmToMin, parseKey, weekOf } from './dates.js'
 import { duration } from './format.js'
-import { plannedSeconds } from './plan.js'
+import { countsOn, plannedSeconds } from './plan.js'
 
 export const RANGES = ['day', 'week', 'month', 'year']
 
@@ -78,7 +78,7 @@ export function trackedSeconds(record) {
 
 // The tasks planned for `key`: how many, how many done, the Top ones (priority 1), and their planned seconds.
 export function dayPlan(tasks, key) {
-  const list = tasks.filter((t) => t.day === key)
+  const list = tasks.filter((t) => countsOn(t) === key)
   const top = list.filter((t) => t.priority === 1)
   return {
     count: list.length,
@@ -221,7 +221,7 @@ export function taskRows(tasks, keys, perTask) {
     return rows.get(k)
   }
   for (const t of tasks) {
-    if (!inRange.has(t.day)) continue
+    if (!inRange.has(countsOn(t))) continue
     const r = row(t.id)
     r.sessions++
     r.planned += plannedSeconds(t)

@@ -54,7 +54,7 @@ export function sigOf(task) {
 }
 
 // The event for a task, as Calendar API JSON. Nulls clear a field when patching; leave them out
-// (withoutNulls) when creating. A task with no time (one saved before every task had a time) becomes an all-day event.
+// (withoutNulls) when creating. An untimed task becomes an all-day event.
 export function taskToEvent(task, timeZone) {
   const timed = Boolean(task.start)
   const [h, m] = timed ? task.start.split(':').map(Number) : [0, 0]
@@ -104,13 +104,14 @@ export function eventToFields(event) {
 }
 
 // Made by you on your main calendar (or by LivingOS), an ordinary event, and at a time: it becomes a
-// task. Every task has a time, so all-day events stay calendar entries (the schedule's All day row),
-// and so do birthdays, out-of-office, focus time and events Gmail made from emails.
+// task. All-day events stay calendar entries (the schedule's All day row), unless LivingOS has marked one
+// as a task's: that's an untimed task. Birthdays, out-of-office, focus time and events Gmail made from
+// emails stay entries too.
 export function isTaskEvent(event) {
   if (event.status === 'cancelled') return false
-  if (!event.start?.dateTime) return false
   if (event.eventType && event.eventType !== 'default') return false
-  return Boolean(event.creator?.self || event.extendedProperties?.private?.livingos)
+  const ours = Boolean(event.extendedProperties?.private?.livingos)
+  return ours || Boolean(event.start?.dateTime && event.creator?.self)
 }
 
 const linkOf = (event, task) => ({ id: event.id, etag: event.etag, sig: sigOf(task) })
@@ -164,7 +165,7 @@ export function planPull({ tasks, events, dirty = {}, deleting = [], from, to, n
 }
 
 // A linked task whose event wasn't where it was expected, with what Google says about that event
-// now (null if Google no longer has it). Deleted there, or no longer a task's event (made all day):
+// now (null if Google no longer has it). Deleted there, or no longer a task's event:
 // the task goes too, unless it's done or has edits not yet sent (then it stays, unlinked). Moved:
 // the task follows.
 export function applyLookup(tasks, taskId, event, dirty = {}, now = Date.now()) {

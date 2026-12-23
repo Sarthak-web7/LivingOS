@@ -1,17 +1,19 @@
 // Tasks live in chrome.storage.local under 'tasks'. Pages write them; the worker reads them and writes
 // only `helpers` (a site you said helps) and `done` (a task whose planned time is in on its sites, or
 // Done in answer to "Done with it?"), through its queue.
-// A task is like a calendar event: a day and a start time, which every task has (its block lasts
-// `estimate` minutes; one made without a time gets the first free slot), a deadline, a priority
+// A task is like a calendar event: a day and a start time (its block lasts `estimate` minutes; one made
+// without a time gets the first free slot, and one with `start: null` is untimed: plan.js isUntimed), a
+// deadline, a priority
 // (1 Top, 2 High, 3 Normal), the tally of days crossed out, your own touches: a colour (a key from
 // colors.js) and notes, and for online work the task's sites (tasksites.js) and the helper domains
 // you said help with it.
 // A block repeated up to its deadline is a set of copies, one per day, sharing a `series` (the first
 // one's id): each is a session you mark done on its own, and they share one deadline and one tally.
 // `locked` shuts the gated sites during the block, and refuses undoing it once it runs (lock.js).
+// `later` marks a block you said you'd do later without moving it (plan.js saidLater).
 import { addDays, dayKey, hmToMin, parseKey } from './dates.js'
 import { lockRefusal } from './lock.js'
-import { blockOf, DAY_MIN, minLabel, suggestStart } from './plan.js'
+import { blockOf, DAY_MIN, isUntimed, minLabel, saidLater, suggestStart } from './plan.js'
 import { getSettings } from './settings.js'
 import { matchDomain } from './sites.js'
 import { normalizeSite, siteDomain } from './tasksites.js'
@@ -35,6 +37,7 @@ export function withTaskDefaults(task) {
     sites: task.sites ?? [],
     helpers: task.helpers ?? [],
     locked: Boolean(task.locked),
+    later: task.later ?? null,
   }
 }
 
@@ -67,6 +70,7 @@ export function newTask(fields) {
     sites: [],
     helpers: [],
     locked: false,
+    later: null,
     done: false,
     doneAt: null,
     createdAt: Date.now(),
@@ -76,13 +80,13 @@ export function newTask(fields) {
 }
 
 // Adds a task. One without a time goes to the first free slot of its length on its day: from now on
-// today, from the start of your day on other days.
+// today, from the start of your day on other days. `start: null` says it's to have none.
 export async function addTask(fields) {
   const { dayStart } = await getSettings()
   const task = newTask(fields)
   task.day ??= dayKey()
   await updateTasks((tasks) => {
-    if (!task.start) task.start = minLabel(suggestStart(tasks, task.day, task.estimate, { today: dayKey(), nowMin: minuteNow(), dayStart }))
+    if (!task.start && fields.start !== null) task.start = minLabel(suggestStart(tasks, task.day, task.estimate, { today: dayKey(), nowMin: minuteNow(), dayStart }))
     return [...tasks, task]
   })
   return task
@@ -171,20 +175,26 @@ function byPlan(a, b) {
   return (a.priority ?? NORMAL) - (b.priority ?? NORMAL) || a.order - b.order
 }
 
-// Today's list: open tasks planned for today, plus what was finished today. A block missed on an
-// earlier day isn't carried in without its time: it waits to be placed again (toPlace).
+// Today's list: open tasks planned for today, untimed ones from today or earlier, and what was finished
+// today. A block missed on an earlier day isn't carried in: it waits to be placed again (toPlace).
 export function todayTasks(tasks, today = dayKey()) {
   return tasks
     .map(withTaskDefaults)
-    .filter((t) => (t.done ? t.doneAt && dayKey(t.doneAt) === today : t.day === today))
+    .filter((t) => (t.done ? t.doneAt && dayKey(t.doneAt) === today : t.day === today || untimedOn(t, today)))
     .sort(byPlan)
 }
 
-// The open tasks waiting for a time on `day`: blocks missed on an earlier day (not a repeated task's
-// missed session: its next one is planned), and tasks saved without a time before every task had one.
-// The Plan page lists them to drag onto the day.
+const untimedOn = (t, day) => isUntimed(t) && t.day <= day && carriesOver(t, day)
+
+// The open untimed tasks on `day`'s list. The Plan page has them beside the day, to tick or to drag onto it.
+export function untimedTasks(tasks, day = dayKey()) {
+  return tasks.map(withTaskDefaults).filter((t) => !t.done && untimedOn(t, day))
+}
+
+// The open tasks waiting for a new time on `day`: blocks missed on an earlier day (not a repeated task's
+// missed session: its next one is planned). The Plan page lists them to drag onto the day.
 export function toPlace(tasks, day = dayKey()) {
-  return tasks.map(withTaskDefaults).filter((t) => !t.done && t.day && t.day <= day && carriesOver(t, day) && (!t.start || t.day < day))
+  return tasks.map(withTaskDefaults).filter((t) => !t.done && t.start && t.day && t.day < day && carriesOver(t, day))
 }
 
 // Open tasks with a deadline: top priority first, then the nearest deadline. A repeated task is one
@@ -217,15 +227,16 @@ const minuteNow = () => {
   return d.getHours() * 60 + d.getMinutes()
 }
 
-// What to work on now: the task on the timer, else the block running at this minute, else the first open task today.
+// What to work on now: the task on the timer, else the block running at this minute, else the first open task
+// today. One you said you'd do later comes only when nothing else is left.
 export function nowAndNext(tasks, timer, today = dayKey(), nowMin = minuteNow()) {
   const open = todayTasks(tasks, today).filter((t) => !t.done)
   const timed = timer && tasks.find((t) => t.id === timer.taskId)
   const running = open.find((t) => {
-    const b = t.day === today && blockOf(t)
+    const b = t.day === today && !saidLater(t) && blockOf(t)
     return b && b.start <= nowMin && nowMin < b.end
   })
-  const now = (timed && withTaskDefaults(timed)) ?? running ?? open[0] ?? null
+  const now = (timed && withTaskDefaults(timed)) ?? running ?? open.find((t) => !saidLater(t)) ?? open[0] ?? null
   const next = open.find((t) => t.id !== now?.id) ?? null
   return { now, next, open }
 }

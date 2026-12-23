@@ -151,6 +151,15 @@ async function openUrl(url) {
 
 const siteOf = (task) => (task?.sites?.[0] ? `https://${task.sites[0]}` : null)
 
+// You put a task off in the overlay's chat: the drift check rests, as after "Taking a break" (an open one is
+// answered with that).
+export async function restDrift({ now, today }) {
+  const { inbox, clock } = await read()
+  const open = inbox.items.find((i) => i.kind === 'drift' && i.open && i.day === today)
+  if (open) await writeInbox(closeItem(inbox, open.id, 'break', now))
+  await chrome.storage.local.set({ driftClock: answerDrift(clock?.day === today ? clock : emptyClock(now, today), 'break', now) })
+}
+
 // A press on a notice, from the island or the dashboard. `s` is counter's state. Returns
 // { timerStart: taskId } when the timer should start for a task, else null.
 export async function act(msg, s) {

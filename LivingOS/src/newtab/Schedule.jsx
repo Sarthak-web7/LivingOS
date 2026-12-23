@@ -2,23 +2,24 @@ import { CalendarSync, Check } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { colorHex } from '../shared/colors.js'
 import { hmToMin } from '../shared/dates.js'
-import { hm } from '../shared/format.js'
-import { blockLength, canMarkDone, DAY_MIN, DEFAULT_BLOCK, doneEarly, elapsed, filledByYou, layoutDay, minLabel, SNAP } from '../shared/plan.js'
+import { estimate, hm } from '../shared/format.js'
+import { blockLength, canMarkDone, DAY_MIN, DEFAULT_BLOCK, doneEarly, elapsed, filledByYou, layoutDay, minLabel, saidLater, SNAP } from '../shared/plan.js'
 import { liveDay, send } from '../shared/store.js'
-import { setDone, withTaskDefaults } from '../shared/tasks.js'
+import { setDone, todayTasks, withTaskDefaults } from '../shared/tasks.js'
 import { connectCalendar } from '../ui/gcal.js'
 import { PriorityIcon } from '../ui/Priority.jsx'
 import '../ui/events.css'
 
 const HOUR = 60 // px per hour
 const px = (min) => (min * HOUR) / 60
+const UNTIMED_SHOWN = 5
 
-// Today as a calendar under the search: Google Calendar's all-day events in a row at the top (every
-// task has a time, so none of yours is there), then the hours,
+// Today as a calendar under the search: your untimed tasks in a row at the top, Google Calendar's all-day
+// events in another, then the hours,
 // with your blocks in their colours, busy time from Google Calendar in grey, a thin track of what
 // actually happened and the now-line. Click an empty hour to add a task there; click a block to
 // edit it; tick it once its time is over, or as soon as the timer has put its time in (the block
-// asks in amber). A block done before its time says Early. At the end, the way to connect Google
+// asks in amber). A block done before its time says Early, one you told the overlay you'd do later, Later. At the end, the way to connect Google
 // Calendar.
 export function Schedule({ data, now, current, onAdd, onEdit }) {
   const { settings, tasks, day, timer, today, gcal } = data
@@ -26,6 +27,7 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
   const to = Math.max(hmToMin(settings.dayEnd), from + 60)
   const nowMin = (now - new Date(now).setHours(0, 0, 0, 0)) / 60000
   const { blocks, busy } = layoutDay(tasks.map(withTaskDefaults), data.busy, today)
+  const untimed = todayTasks(tasks, today).filter((t) => !t.start)
   const allDay = data.busy.filter((b) => b.day === today && b.allDay)
   const scroller = useRef(null)
   const lane = useRef(null)
@@ -58,6 +60,7 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
   return (
     <section className="sched" aria-label="Today's schedule">
       <StatusLine blocks={blocks} busy={busy} current={current} nowMin={nowMin} from={from} to={to} />
+      {untimed.length > 0 && <Untimed tasks={untimed} filled={filled} onToggle={toggle} onEdit={onEdit} />}
       {allDay.length > 0 && <AllDay items={allDay} />}
 
       <div className="sched-scroll" ref={scroller}>
@@ -111,7 +114,8 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
               const len = b.end - b.start
               const short = px(len) < 44 // too short for two lines: title and length on one
               const done = b.task.done
-              const state = done ? 'is-done' : nowMin >= b.end ? 'is-past' : nowMin >= b.start ? 'is-now' : ''
+              const later = saidLater(b.task) && timer?.taskId !== b.task.id
+              const state = done ? 'is-done' : later ? '' : nowMin >= b.end ? 'is-past' : nowMin >= b.start ? 'is-now' : ''
               const live = state === 'is-now'
               const asks = !done && filled.has(b.task.id)
               const early = doneEarly(b.task)
@@ -143,7 +147,7 @@ export function Schedule({ data, now, current, onAdd, onEdit }) {
                       {b.task.priority < 3 && !done && <PriorityIcon level={b.task.priority} size={11} />}
                       <span>{b.task.title}</span>
                     </span>
-                    <span className="evt-time">{early ? 'Early' : asks ? 'Done?' : blockLength(b.start, b.end, live ? nowMin : undefined)}</span>
+                    <span className="evt-time">{early ? 'Early' : asks ? 'Done?' : later ? 'Later' : blockLength(b.start, b.end, live ? nowMin : undefined)}</span>
                   </button>
                   {tick === 'press' && <Tick done={done} title={b.task.title} className="evt-check" onClick={() => toggle(b.task)} />}
                   {tick === 'shown' && (
@@ -232,6 +236,43 @@ function Tick({ done, title, className, onClick }) {
   )
 }
 
+// Today's tasks with no time, drawn as blocks: tick one whenever it's done, click it to edit. The ones done
+// today come last, and past the first few they fold into '+N'. `filled` is as on the hours below.
+function Untimed({ tasks, filled, onToggle, onEdit }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? tasks : tasks.slice(0, UNTIMED_SHOWN)
+  return (
+    <div className="anytime">
+      <span className="anytime-gutter">Untimed</span>
+      <ul className="anytime-list">
+        {shown.map((t) => {
+          const asks = !t.done && filled.has(t.id)
+          const c = colorHex(t.color) ?? undefined
+          return (
+            <li key={t.id} className={`evt-slot short any-task ${asks ? 'is-in' : ''}`} style={{ '--c': c }}>
+              <button className={`evt short ${t.done ? 'is-done' : ''} ${asks ? 'is-in' : ''}`} style={{ '--c': c }} title={t.title} onClick={() => onEdit(t)}>
+                <span className="evt-title">
+                  {t.priority < 3 && !t.done && <PriorityIcon level={t.priority} size={11} />}
+                  <span>{t.title}</span>
+                </span>
+                {(asks || t.estimate) && <span className="evt-time">{asks ? 'Done?' : estimate(t.estimate)}</span>}
+              </button>
+              <Tick done={t.done} title={t.title} className="evt-check" onClick={() => onToggle(t)} />
+            </li>
+          )
+        })}
+        {tasks.length > UNTIMED_SHOWN && (
+          <li>
+            <button className="any-more num" aria-expanded={all} onClick={() => setAll(!all)}>
+              {all ? 'Less' : `+${tasks.length - UNTIMED_SHOWN}`}
+            </button>
+          </li>
+        )}
+      </ul>
+    </div>
+  )
+}
+
 // Google Calendar's all-day events for today, like a calendar's all-day row. Each opens in Google.
 function AllDay({ items }) {
   return (
@@ -254,7 +295,7 @@ function AllDay({ items }) {
 // busy time from Google Calendar counts when none of yours is on.
 function StatusLine({ blocks, busy, current, nowMin, from, to }) {
   const items = [
-    ...blocks.filter((b) => !b.task.done).map((b) => ({ title: b.task.title, start: b.start, end: b.end, mine: true })),
+    ...blocks.filter((b) => !b.task.done && !saidLater(b.task)).map((b) => ({ title: b.task.title, start: b.start, end: b.end, mine: true })),
     ...busy.map((b) => ({ title: b.busy.title, start: b.start, end: b.end, mine: false })),
   ]
   const live = items.filter((i) => i.start <= nowMin && nowMin < i.end).sort((a, b) => b.mine - a.mine)[0]

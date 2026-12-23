@@ -19,8 +19,8 @@ import './tasks.css'
 
 // Add or edit a task the way you'd make a calendar event: a title, when it happens,
 // when it's due, how much it matters and its colour. Typing '45m', 'at 3pm', 'due fri',
-// 'p1' or '#tag' in the title fills the fields too. Every task has a time: without one it starts at
-// the first free slot of its length (from now today, from `dayStart` on other days), and you move it.
+// 'p1' or '#tag' in the title fills the fields too. Without a time it starts at the first free slot of its
+// length (from now today, from `dayStart` on other days), and you move it; Untimed leaves it without one.
 // `gated` is the distraction list: those sites can't be a task's sites.
 export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, timerId, gated = [], onClose, onSaved }) {
   const editing = Boolean(task)
@@ -33,9 +33,12 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
   const value = (k) => (k in picked ? picked[k] : (parsed.fields[k] ?? base[k]))
   const pick = (k, v) => setPicked((p) => ({ ...p, [k]: v }))
 
-  const day = value('day') ?? today
+  const untimed = 'start' in picked ? picked.start === null : Boolean(editing && !base.start && !parsed.fields.start)
+  const from = value('day') ?? today
+  const day = untimed && from < today ? today : from // an untimed one from an earlier day is on today's list
   const est = value('estimate')
-  const start = value('start') ?? minLabel(suggestStart(tasks, day, est, { today, nowMin: minuteNow(), dayStart }))
+  const free = minLabel(suggestStart(tasks, day, est, { today, nowMin: minuteNow(), dayStart }))
+  const start = untimed ? null : (value('start') ?? free)
   const due = value('due')
   const priority = value('priority')
   const tag = value('tag')
@@ -49,10 +52,11 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
   const [siteError, setSiteError] = useState('')
   // Until you pick one, a task wears the colour you last gave its tag.
   const color = 'color' in picked ? picked.color : (knownColor(base.color) ?? tagColor(tasks, tag))
-  const startMin = hmToMin(start)
+  const startMin = hmToMin(start ?? free)
   const endMin = Math.min(startMin + (est || DEFAULT_BLOCK), 24 * 60)
   const left = daysLeft({ due }, today)
   const tips = {
+    untimed: 'No set time and no reminders. It stays on your day until you mark it done.',
     lock: `Shuts ${siteNames(gated) || 'your distracting sites'} for as long as this task lasts, even if you have time left on your limit. Once it starts, you can't move, shorten or delete the task until it ends.`,
     online: 'For work you do on a website. Add the site, and time you spend there counts for this task by itself.',
     deadline: 'The day it has to be finished. It shows on the new tab with the days left.',
@@ -186,17 +190,26 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
       <div className="props">
         <Prop name="when" icon={<Clock size={16} strokeWidth={1.5} />} label="When">
           <DateButton kind="day" value={day} today={today} onChange={(v) => pick('day', v ?? today)} />
-          <TimeButton value={startMin} onChange={(m) => pick('start', minLabel(m))} />
-          <span className="muted">–</span>
-          <TimeButton value={endMin} after={startMin} onChange={(m) => pick('estimate', m - startMin)} />
-          <span className="muted small prop-note">{spanText(endMin - startMin)}</span>
-        </Prop>
-
-        <Prop name="lock" icon={<Lock size={16} strokeWidth={1.5} />} label="Lock my sites" tip={tips.lock} help>
-          <button type="button" role="switch" aria-checked={locked} aria-label="Lock my sites" className="switch" data-tip={tips.lock} onClick={() => pick('locked', !locked)}>
-            <span />
+          {!untimed && (
+            <>
+              <TimeButton value={startMin} onChange={(m) => pick('start', minLabel(m))} />
+              <span className="muted">–</span>
+              <TimeButton value={endMin} after={startMin} onChange={(m) => pick('estimate', m - startMin)} />
+              <span className="muted small prop-note">{spanText(endMin - startMin)}</span>
+            </>
+          )}
+          <button type="button" className="chip td-untimed" aria-pressed={untimed} data-tip={tips.untimed} onClick={() => pick('start', untimed ? (base.start ?? parsed.fields.start ?? free) : null)}>
+            Untimed
           </button>
         </Prop>
+
+        {!untimed && (
+          <Prop name="lock" icon={<Lock size={16} strokeWidth={1.5} />} label="Lock my sites" tip={tips.lock} help>
+            <button type="button" role="switch" aria-checked={locked} aria-label="Lock my sites" className="switch" data-tip={tips.lock} onClick={() => pick('locked', !locked)}>
+              <span />
+            </button>
+          </Prop>
+        )}
 
         <Prop name="online" icon={<Globe size={16} strokeWidth={1.5} />} label="Online" tip={tips.online} help top>
           <button type="button" role="switch" aria-checked={online} aria-label="Online" className="switch td-online" data-tip={tips.online} onClick={toggleOnline}>

@@ -3,7 +3,7 @@
 // the tab you're on from outside it, says what this page counts as and what it could count as.
 import { estimate } from './format.js'
 import { limitLeftSec } from './gateFlow.js'
-import { blockLength, blockOf, minLabel } from './plan.js'
+import { blockLength, blockOf, isUntimed, minLabel, saidLater } from './plan.js'
 import { classify, heldSeconds, taskPassesOf } from './productive.js'
 import { hostOf, matchDomain } from './sites.js'
 import { distractedSeconds, taskToday } from './store.js'
@@ -16,8 +16,9 @@ const REMIND = 3
 const kindOf = (url, { tasks, settings, passes, track, today, now, nowMin }) =>
   classify(url, track ?? NO_TRACK, { tasks, sites: settings.sites, today, now, nowMin, taskPasses: taskPassesOf(passes, now) })
 
-// Today's next three open tasks: the one on the timer first, then the block on now, then what's coming.
-//   rows     { task, at: '15:00 – 16:00', when: 'in 25m' or '20m left', timer: 'on' | 'paused' | null,
+// Today's next three open tasks: the one on the timer first, then the block on now, then what's coming, then
+// the ones you said you'd do later.
+//   rows     { task, at: '15:00 – 16:00' or 'Untimed', when: 'in 25m', '20m left' or 'Later', timer: 'on' | 'paused' | null,
 //            seconds: its time today with the timer's running stretch, openUrl: where its work happens,
 //            for a task with a site that isn't this page }
 //   more     how many are left out, all later today
@@ -28,23 +29,24 @@ export function reminders({ tasks, timer, day, track, settings, today, now, nowM
   const timed = timer ? tasks.find((t) => t.id === timer.taskId) : null
   const rest = all.filter((t) => !t.done && t.id !== timed?.id)
   const over = (t) => t.start && blockOf(t).end <= nowMin
-  const list = [...(timed ? [timed] : []), ...rest.filter((t) => !over(t))]
+  const list = [...(timed ? [timed] : []), ...rest.filter((t) => !over(t) && !saidLater(t)), ...rest.filter(saidLater)]
   const row = (task) => {
     const block = task.day === today ? blockOf(task) : null
     const site = (task.sites ?? []).find((x) => !matchDomain(siteDomain(x), settings.sites))
     let when = ''
-    if (block && nowMin < block.start) when = `in ${estimate(block.start - nowMin)}`
+    if (saidLater(task)) when = 'Later'
+    else if (block && nowMin < block.start) when = `in ${estimate(block.start - nowMin)}`
     else if (block && nowMin < block.end) when = blockLength(block.start, block.end, nowMin)
     return {
       task,
-      at: block ? `${minLabel(block.start)} – ${minLabel(block.end)}` : '',
+      at: block ? `${minLabel(block.start)} – ${minLabel(block.end)}` : isUntimed(task) ? 'Untimed' : '',
       when,
       timer: task === timed ? (timer.runningSince ? 'on' : 'paused') : null,
       seconds: taskToday(day, timer, task.id, now) + heldSeconds(track, task.id),
       openUrl: site && siteMatch(url ?? '', site) < 0 ? `https://${site}` : null,
     }
   }
-  return { rows: list.slice(0, REMIND).map(row), more: Math.max(0, list.length - REMIND), missed: rest.filter(over).length, planned: all.length > 0 }
+  return { rows: list.slice(0, REMIND).map(row), more: Math.max(0, list.length - REMIND), missed: rest.filter((t) => over(t) && !saidLater(t)).length, planned: all.length > 0 }
 }
 
 // This page, or null where there's nothing to say (a new tab, a Chrome page, or

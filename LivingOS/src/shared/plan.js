@@ -1,6 +1,6 @@
 // The day plan: tasks with a start time become blocks on the day, as events do in a calendar.
 // Times are minutes after midnight. Imports nothing from tasks.js (tasks.js imports this).
-import { hmToMin, parseKey } from './dates.js'
+import { dayKey, hmToMin, parseKey } from './dates.js'
 import { estimate } from './format.js'
 
 export const SNAP = 15
@@ -43,7 +43,19 @@ export function blockOf(task) {
   return { start, end: Math.min(start + (task.estimate || DEFAULT_BLOCK), DAY_MIN) }
 }
 
-// Every task has a time. One made without a time goes to the first quarter hour from `from` (minutes)
+// A task with a day and no time is untimed: do it whenever. It's on your list from that day on, each day
+// until it's done (tasks.js todayTasks), with no reminders, and it's never missed.
+export const isUntimed = (task) => Boolean(task?.day) && !task.start
+
+// The day a task counts for in a day's numbers: the one it was planned on; for an untimed one the day it
+// was done, so leaving it open never counts against a day.
+export function countsOn(task) {
+  if (!isUntimed(task)) return task.day ?? null
+  if (!task.done) return null
+  return task.doneAt ? dayKey(task.doneAt) : task.day
+}
+
+// A task made without a time, unless it's meant to be untimed, goes to the first quarter hour from `from` (minutes)
 // on `day` where a block `length` minutes long overlaps none of that day's blocks; when nothing fits
 // before midnight, to `from` itself, beside the others.
 export function firstFree(tasks, day, from, length) {
@@ -102,6 +114,15 @@ function placeSideBySide(items) {
   }
   close()
   return blocks
+}
+
+// "I'll do it later, leave it there" (told to the overlay's chat): the task's `later` holds the block it was
+// said about, so moving the block to another time or day takes it back. Such a block isn't missed or
+// reminded about; it says Later.
+export const laterMark = (task) => `${task.day} ${task.start}`
+
+export function saidLater(task) {
+  return Boolean(task?.later) && !task.done && task.later === laterMark(task)
 }
 
 // How long a task is planned for, in seconds: its estimate, else a block's default hour, else 0.

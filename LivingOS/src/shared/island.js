@@ -115,7 +115,7 @@ function quietView(distract, visits, day, ctx, spot, question, note) {
   const seconds = distract ? distractedSeconds(d) : productiveSeconds(d)
   const starts = todayTasks(ctx.tasks, ctx.today)
     .filter((t) => !t.done)
-    .map((t) => ({ id: t.id, title: t.title, color: colorHex(t.color), at: t.start ?? '' }))
+    .map((t) => ({ id: t.id, title: t.title, color: colorHex(t.color), at: t.start ?? 'Untimed' }))
   const mins = plural(Math.floor(seconds / 60), 'minute')
   const left = distract ? limitLeftSec((ctx.limitSec ?? 0) / 60, seconds) : 0
   const label = left > 0 ? `${duration(left)} left of today's ${duration(ctx.limitSec)} limit` : `Distracted, ${mins} today`

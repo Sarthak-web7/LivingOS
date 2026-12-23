@@ -2,11 +2,12 @@
 // and the pass pill, and on YouTube watches the videos during a task pass. Content scripts can't import modules at run time, so the build bundles these
 // files into one, and nothing here imports from outside src/content.
 import { startHeartbeat } from './heartbeat.js'
-import { showIsland } from './island.js'
+import { guardTyping, showIsland } from './island.js'
 import { startPassPill } from './pass.js'
 import { startVideoWatch } from './video.js'
 
 if (window.top === window) {
+  guardTyping() // first, before the page's own key listeners
   let latest = null
   const onView = (view) => {
     latest = view ?? null

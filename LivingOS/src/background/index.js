@@ -1,5 +1,6 @@
 // LivingOS background worker: productive time and the site stopwatch, the gate, Google Calendar.
 import * as calendar from './calendar.js'
+import * as chat from './chat.js'
 import * as counter from './counter.js'
 import * as gate from './gate.js'
 import * as gemini from './gemini.js'
@@ -130,11 +131,15 @@ const handlers = {
   'gcal:disconnect': () => void calendar.disconnect(),
 }
 
-// Answered outside the queue: a Gemini call can take 4 s and mustn't hold up the ticks. It queues its
-// own writes.
+// Answered outside the queue: a Gemini call can take seconds and mustn't hold up the ticks. They queue
+// their own writes.
 const direct = {
   'panel:blocked': async (_msg, sender) => openPlainPopup(sender.tab), // the page refused the panel's frame
   'video:check': (msg) => gemini.checkVideo(msg),
+  // The overlay's chat: what was said lately, a new message, and taking the last change back.
+  'chat:turns': () => chat.turns(),
+  'chat:say': (msg) => chat.say(msg),
+  'chat:undo': (msg) => chat.undo(msg),
 }
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {

@@ -4,11 +4,11 @@ import { colorHex } from '../shared/colors.js'
 import { addDays, hmToMin, longDate, parseKey, weekOf } from '../shared/dates.js'
 import { duration, estimate, hm } from '../shared/format.js'
 import { lockText } from '../shared/lock.js'
-import { blockLength, canMarkDone, columnAt, DAY_MIN, DEFAULT_BLOCK, doneEarly, elapsed, filledByYou, layoutDay, minLabel, SNAP, snap } from '../shared/plan.js'
+import { blockLength, canMarkDone, columnAt, DAY_MIN, DEFAULT_BLOCK, doneEarly, elapsed, filledByYou, layoutDay, minLabel, saidLater, SNAP, snap } from '../shared/plan.js'
 import { saveRitual } from '../shared/ritual.js'
 import { liveDay, send } from '../shared/store.js'
 import { daysLeft, isUrgent, leftText } from '../shared/tally.js'
-import { addTask, parseQuickAdd, patchTask, removeTask, repeatDays, setDone, toPlace, updateTasks, withRepeats } from '../shared/tasks.js'
+import { addTask, parseQuickAdd, patchTask, removeTask, repeatDays, setDone, todayTasks, toPlace, untimedTasks, updateTasks, withRepeats } from '../shared/tasks.js'
 import { ColorSwatches } from '../ui/ColorSwatches.jsx'
 import { Calendar, DateButton, dayText } from '../ui/DatePicker.jsx'
 import { go, useNow } from '../ui/hooks.js'
@@ -75,9 +75,11 @@ export function Planner({ data }) {
   const sofar = liveDay(data.day, timer, now)
   const filled = new Set(tasks.filter((t) => filledByYou(t, sofar)).map((t) => t.id))
 
-  // Tasks waiting for a time: blocks missed before the picked day, and any saved without a time
-  // before every task had one. A missed session of a repeated task isn't one: its next is planned.
+  // Tasks waiting for a new time: blocks missed before the picked day. A missed session of a repeated
+  // task isn't one: its next is planned.
   const unplaced = toPlace(tasks, day)
+  // Tasks to do whenever, with a tick; today's done ones stay, last, as on the new tab.
+  const untimed = day === today ? todayTasks(tasks, today).filter((t) => !t.start) : untimedTasks(tasks, day)
   const later = tasks.filter((t) => !t.done && !t.start && (!t.day || t.day > day))
   const sortList = (list) => [...list].sort((a, b) => a.priority - b.priority || (a.due ?? '9').localeCompare(b.due ?? '9') || a.order - b.order)
 
@@ -286,6 +288,30 @@ export function Planner({ data }) {
           </div>
         </section>
 
+        {untimed.length > 0 && (
+          <section className="pl-section" aria-label="Untimed">
+            <div className="pl-section-head">
+              <span className="label">Untimed</span>
+              <span className="num muted small">{untimed.filter((t) => !t.done).length}</span>
+            </div>
+            <div className="pl-list">
+              {untimed.map((t) => (
+                <PlanItem
+                  key={t.id}
+                  task={t}
+                  today={today}
+                  onOpen={() => setDialog({ task: t })}
+                  onDragDone={() => setHover(null)}
+                  onDone={async () => {
+                    if (!t.done && timer?.taskId === t.id) await send('timer:stop')
+                    await setDone(t.id, !t.done)
+                  }}
+                />
+              ))}
+            </div>
+          </section>
+        )}
+
         {later.length > 0 && (
           <section className="pl-section" aria-label="Later">
             <div className="pl-section-head">
@@ -476,7 +502,8 @@ export function Planner({ data }) {
 function Block({ b, start, end, nowMin, isToday, asks: timeUp, dragging, onPointerDown }) {
   const len = end - start
   const short = px(len) < 44 // too short for two lines: title and length on one
-  const state = b.task.done ? 'is-done' : isToday && nowMin >= end ? 'is-past' : isToday && nowMin >= start ? 'is-now' : ''
+  const later = saidLater(b.task)
+  const state = b.task.done ? 'is-done' : later ? '' : isToday && nowMin >= end ? 'is-past' : isToday && nowMin >= start ? 'is-now' : ''
   const live = state === 'is-now'
   const asks = timeUp && !b.task.done
   const early = doneEarly(b.task)
@@ -499,33 +526,48 @@ function Block({ b, start, end, nowMin, isToday, asks: timeUp, dragging, onPoint
         {b.task.priority < 3 && !b.task.done && <PriorityIcon level={b.task.priority} size={11} />}
         <span>{b.task.title}</span>
       </div>
-      <div className="evt-time">{early ? 'Early' : asks ? 'Done?' : blockLength(start, end, live ? nowMin : undefined)}</div>
+      <div className="evt-time">{early ? 'Early' : asks ? 'Done?' : later ? 'Later' : blockLength(start, end, live ? nowMin : undefined)}</div>
       <div className="plan-resize" aria-hidden="true" />
     </div>
   )
 }
 
-function PlanItem({ task, today, onOpen, onDragDone }) {
-  const hex = colorHex(task.color)
+// A task beside the day, drawn as a block. An untimed one has a tick (`onDone`).
+function PlanItem({ task, today, onOpen, onDragDone, onDone }) {
   return (
     <div
-      className="plan-item"
-      draggable
-      style={hex ? { '--c': hex } : undefined}
+      className={`evt short plan-item ${task.done ? 'is-done' : ''}`}
+      draggable={!task.done}
+      style={{ '--c': colorHex(task.color) ?? undefined }}
       onDragStart={(e) => {
         e.dataTransfer.setData(DRAG_TYPE, task.id)
         e.dataTransfer.effectAllowed = 'move'
       }}
       onDragEnd={onDragDone}
       onClick={onOpen}
-      title="Drag onto a day, click to edit"
+      title={task.done ? 'Click to edit' : 'Drag onto a day, click to edit'}
     >
-      <span className="plan-item-title">
-        {task.priority < 3 && <PriorityIcon level={task.priority} size={12} />}
+      {onDone && (
+        <button
+          className={`evt-check ${task.done ? 'on' : ''}`}
+          role="checkbox"
+          aria-checked={task.done}
+          aria-label={task.done ? `Mark ${task.title} not done` : `Mark ${task.title} done`}
+          title={task.done ? 'Not done' : 'Done'}
+          onClick={(e) => {
+            e.stopPropagation()
+            onDone()
+          }}
+        >
+          {task.done && <Check size={10} strokeWidth={3} />}
+        </button>
+      )}
+      <span className="evt-title">
+        {task.priority < 3 && !task.done && <PriorityIcon level={task.priority} size={12} />}
         <span>{task.title}</span>
       </span>
-      {task.due && <span className={`small ${isUrgent(task, today) ? 'amber-c' : 'muted'}`}>{daysLeft(task, today) < 0 ? 'overdue' : `${daysLeft(task, today)}d`}</span>}
-      <span className="num muted small">{estimate(task.estimate || DEFAULT_BLOCK)}</span>
+      {task.due && !task.done && <span className={`evt-time ${isUrgent(task, today) ? 'amber-c' : ''}`}>{daysLeft(task, today) < 0 ? 'overdue' : `${daysLeft(task, today)}d`}</span>}
+      {(task.start || task.estimate) && <span className="evt-time">{estimate(task.estimate || DEFAULT_BLOCK)}</span>}
     </div>
   )
 }
