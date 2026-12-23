@@ -3,8 +3,9 @@ import { useRef, useState } from 'react'
 import { colorHex } from '../shared/colors.js'
 import { addDays, parseKey } from '../shared/dates.js'
 import { duration } from '../shared/format.js'
-import { minLabel } from '../shared/plan.js'
+import { doneEarly, minLabel } from '../shared/plan.js'
 import { HEAT_STEPS, joinSegs } from '../shared/timeStats.js'
+import '../ui/events.css'
 
 // The Time page's charts. Colour carries the kind of time: blue productive (a deeper blue for time
 // added by you), rose distracted, grey other browsing; your plan wears your task colours. Every mark
@@ -110,13 +111,13 @@ export function DayTimeline({ segs, blocks, hours, nowSec, taskSec }) {
             return (
               <button
                 key={b.task.id}
-                className={`tl-block ${b.task.done ? 'done' : ''}`}
+                className={`evt short tl-block ${b.task.done ? 'is-done' : ''} ${doneEarly(b.task) ? 'is-early' : ''}`}
                 style={{
                   left: `${left}%`,
-                  width: `${width}%`,
+                  width: `calc(${width}% - 2px)`,
                   top: `${(b.col / b.cols) * 100}%`,
-                  height: `${100 / b.cols}%`,
-                  '--c': colorHex(b.task.color) ?? '#8a8a93',
+                  height: `calc(${100 / b.cols}% - ${b.cols > 1 ? 2 : 0}px)`,
+                  '--c': colorHex(b.task.color) ?? undefined,
                 }}
                 aria-label={`${b.task.title}, ${minLabel(b.start)} to ${minLabel(b.end)}${b.task.done ? ', done' : ''}`}
                 onPointerEnter={() => setTip({ block: i })}
@@ -124,8 +125,10 @@ export function DayTimeline({ segs, blocks, hours, nowSec, taskSec }) {
                 onFocus={() => setTip({ block: i })}
                 onBlur={() => setTip(null)}
               >
-                {b.task.done && <Check size={11} strokeWidth={2.25} aria-hidden="true" />}
-                <span className="tl-block-title">{b.task.title}</span>
+                <span className="evt-title">
+                  {b.task.done && <Check size={11} strokeWidth={2.25} aria-hidden="true" />}
+                  <span>{b.task.title}</span>
+                </span>
               </button>
             )
           })}

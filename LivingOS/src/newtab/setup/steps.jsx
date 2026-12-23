@@ -2,6 +2,7 @@
 // them, and the day being planned. Your name, photo and tasks are saved as you go; the rest at the end.
 import { Check, ChevronRight, Swords, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
+import { bustOf } from '../../boss/art.js'
 import { colorHex } from '../../shared/colors.js'
 import { duration, estimate, plural } from '../../shared/format.js'
 import { BOSS_KEYS, oddsFor } from '../../shared/gateFlow.js'
@@ -231,7 +232,7 @@ export function PastStep({ s, set, heading, onNext, onPractice }) {
           <ul aria-label="Chances on the first break of the day">
             {BOSS_KEYS.map((k) => (
               <li key={k} className={odds[k] ? '' : 'none'}>
-                <i className={`su-shape ${k}`} aria-hidden="true" />
+                <img className="su-boss" src={bustOf(k)} alt="" />
                 <span>
                   {cap(k)} <span className="num">{odds[k]}%</span>
                 </span>

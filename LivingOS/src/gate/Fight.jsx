@@ -2,6 +2,7 @@
 // odds of this break of the day (about 1.5 s), then the fight. Win: the break opens. Loss: back to the card,
 // where "Fight again" comes straight to the draw. The draw is what spends a fight.
 import { useEffect, useRef, useState } from 'react'
+import { bustOf, loadArt } from '../boss/art.js'
 import { BossFight } from '../boss/BossFight.jsx'
 import { BOSSES } from '../boss/bosses.js'
 import { readSoundPref } from '../boss/cues.js'
@@ -36,6 +37,7 @@ export function Fight({ domain, data, task, minutes, again, onLeave }) {
       const key = drawBoss(oddsFor(breakNo(day), settings.bossLevel), Math.random())
       send('gate:log', { field: 'fights' })
       send('gate:log', { field: DRAWN_FIELD[key] })
+      loadArt(key).catch(() => {}) // the reveal is long enough to have the fight's pictures ready
       setBoss(key)
       setPhase('reveal')
     })
@@ -118,7 +120,7 @@ export function Fight({ domain, data, task, minutes, again, onLeave }) {
   )
 }
 
-// The three bosses side by side, as plain shapes; the one the draw is on fills in.
+// The three bosses side by side, waiting in the dark; the one the draw is on comes out of it.
 function Bosses({ lit }) {
-  return BOSS_KEYS.map((key, i) => <span key={key} className={`gate-boss shape-${key}${lit === i ? ' lit' : ''}`} />)
+  return BOSS_KEYS.map((key, i) => <img key={key} src={bustOf(key)} alt="" className={`gate-boss${lit === i ? ' lit' : ''}`} />)
 }

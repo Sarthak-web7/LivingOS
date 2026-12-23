@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { BOSSES } from './bosses.js'
-import { createGame, FLOOR, INTRO } from './game.js'
+import { createGame, FLOOR, INTRO, LEFT, RIGHT } from './game.js'
 
 const STEP = 1 / 120
 const NONE = {}
@@ -276,3 +276,75 @@ test('the final blow wins even if a hazard reaches you on the same frame', () =>
   assert.equal(p.hp, 1)
 })
 
+// Each boss hurts and is hurt as wide as its own body, not one size for all.
+for (const [key, { body }] of Object.entries(BOSSES)) {
+  const beside = (gap) => {
+    const game = ready({ boss: key })
+    const { player: p, boss: b } = game.state
+    run(game, STEP * 3, NONE, () => {
+      p.x = b.x - body.w / 2 - p.w / 2 - gap
+      p.y = FLOOR
+      b.mode = 'recover'
+      b.attack = 'slam'
+      b.timer = 9
+    })
+    return game
+  }
+
+  test(`touching ${key} hurts at the edge of its body, and not beyond`, () => {
+    assert.equal(beside(-3).state.player.hp, 2)
+    assert.equal(beside(3).state.player.hp, 3)
+  })
+
+  test(`a slash reaches ${key} from outside its body`, () => {
+    const game = beside(45)
+    const before = game.state.boss.hp
+    game.state.player.face = 1
+    game.step(STEP, { attackPressed: true })
+    run(game, 0.1)
+    assert.equal(game.state.boss.hp, before - 1)
+    assert.equal(game.state.player.hp, 3)
+  })
+
+  test(`the leap's marker covers everywhere ${key} comes down`, () => {
+    const game = ready({ boss: key })
+    game.force('slam')
+    const m = game.state.marks[0]
+    assert.ok(m.w >= body.w + game.state.player.w, `${m.w} wide for a ${body.w} wide body`)
+  })
+
+  test(`${key} stays inside the walls`, () => {
+    const game = ready({ boss: key })
+    const { player: p, boss: b } = game.state
+    for (const side of [LEFT + 12, RIGHT - 12]) {
+      for (const attack of ['lunge', 'slam']) {
+        p.x = side
+        game.force(attack)
+        run(game, 2, NONE, () => {
+          p.inv = 9
+          assert.ok(b.x - body.w / 2 >= LEFT && b.x + body.w / 2 <= RIGHT, `${attack}: ${b.x}`)
+        })
+      }
+    }
+  })
+
+  // Every attack has an answer; the charge has two. Both leave a person room to be a little off.
+  for (const [move, room] of [['jump', 0.25], ['dash', 0.12]]) {
+    test(`a ${move} clears ${key}'s charge with time to spare`, () => {
+      let clear = 0
+      for (let k = -50; k < 60; k++) {
+        const game = ready({ boss: key })
+        const { player: p, boss: b } = game.state
+        p.x = b.x - 300
+        p.face = 1
+        game.force('lunge')
+        const press = Math.round(b.tellDur / STEP) + k // steps from the warning's start
+        for (let i = 0; b.mode === 'tell' || b.mode === 'act'; i++) {
+          game.step(STEP, move === 'jump' ? { jumpPressed: i === press, jumpHeld: i >= press } : { dashPressed: i === press, right: i === press })
+        }
+        if (p.hp === 3) clear += STEP
+      }
+      assert.ok(clear >= room, `only ${(clear * 1000).toFixed(0)} ms to get it right`)
+    })
+  }
+}

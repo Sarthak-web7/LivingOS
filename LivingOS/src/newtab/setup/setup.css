@@ -339,29 +339,10 @@
   color: var(--paper);
 }
 
-.su-shape {
-  display: block;
-  box-shadow: inset 0 0 0 1.5px var(--ash);
-}
-
-.su-shape.easy {
-  width: 13px;
-  height: 13px;
-  border-radius: 2px;
-}
-
-.su-shape.medium {
-  width: 8px;
-  height: 18px;
-  border-radius: 2px;
-}
-
-.su-shape.hard {
-  width: 11px;
-  height: 11px;
-  margin: 0 2px;
-  border-radius: 1.5px;
-  transform: rotate(45deg);
+.su-boss {
+  width: 40px;
+  height: 40px;
+  mask-image: linear-gradient(#000 62%, transparent);
 }
 
 .su-try {
@@ -667,11 +648,11 @@
   display: flex;
   align-items: center;
   height: 72px;
-  gap: 14px;
 }
 
-.su-gate-pic .su-shape {
-  zoom: 2;
+.su-gate-pic img {
+  width: 72px;
+  height: 72px;
 }
 
 .su-gate-q {

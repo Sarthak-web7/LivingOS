@@ -38,6 +38,8 @@ Quick add takes the task, a comma, then any of these in any order: `Essay, 3pm, 
 | J (or X, or click) | Attack. Hold W to slash up, S in the air to slash down (and bounce) |
 | Shift (or L) | Dash. You can't be hit while dashing |
 
+The draw picks one of three: **Ram** charges and leaps, **Stag** adds a lance, thrown shards and pillars, and **Twinhorn** has every attack and three phases.
+
 Every attack has a tell (the boss turns rose, crouches, leans, or marks the floor) and a counter. At half health it gains new attacks. Three hits and you're out; switching tabs ends the attempt. Longer passes, later passes in the day and the difficulty setting all make it harder.
 
 ## How it works
@@ -45,7 +47,8 @@ Every attack has a tell (the boss turns rose, crouches, leans, or marks the floo
 - `src/background/`: the service worker. It is the only writer of day records, focus sessions and passes, and runs every write through one queue.
   - `tracker.js` times the active tab: the stopwatch model from v0, plus idle detection and audible tabs.
   - `gate.js` puts up one `declarativeNetRequest` redirect rule per listed site once the daily limit is used or a locked block runs, and lifts it while a pass is live.
-- `src/gate/`: the gate page. `src/boss/`: the game, pure logic plus a canvas renderer.
+- `src/gate/`: the gate page. `src/boss/`: the game. `game.js` is the rules, `pose.js` picks each fighter's frame, `arena.js` draws.
+- `scripts/boss-art/`: makes the fighters. `python scripts/boss-art/build.py` models, poses and renders them in Blender, then writes the sheets in `public/boss/` and the frame table `src/boss/sheets.js`. The rooms (`moss`, `ember`, `theatre`) are Hollow Knight: Silksong scenes, copyright Team Cherry: fine for personal use, but swap them before publishing the extension.
 - `src/newtab/`, `src/popup/`, `src/content/` (the pass pill, which can't import modules).
 - Data lives in `chrome.storage.local`: `settings`, `pending` (loosened settings waiting for tomorrow), `tasks`, `focus`, `passes`, `taskTime`, and one `day:YYYY-MM-DD` record per day.
 

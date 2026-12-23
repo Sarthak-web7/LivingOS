@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react'
+import { createArena } from './arena.js'
+import { loadArt } from './art.js'
 import { BOSSES } from './bosses.js'
 import { playCues, writeSoundPref } from './cues.js'
-import { createFlatRenderer } from './flat.js'
 import { createGame } from './game.js'
 import { getSound } from './sound.js'
 
@@ -17,25 +18,26 @@ const KEYS = {
 const STEP = 1 / 120
 const CONTROLS_SEEN = 'livingos.bossControlsSeen' // the controls show until a first fight ends
 
-// Fills the page with the fight against `boss` ('easy' | 'medium' | 'hard'), a plain shape in a
-// plain room. Calls onEnd({ won, reason, time, hitsTaken }) once.
+// Fills the page with the fight against `boss` ('easy' | 'medium' | 'hard'). It starts once its
+// pictures are in. Calls onEnd({ won, reason, time, hitsTaken }) once.
 export function BossFight({ boss, onEnd }) {
   const canvas = useRef(null)
   const ended = useRef(false)
-  const { name, shape } = BOSSES[boss] ?? BOSSES.hard
+  const { name, mote } = BOSSES[boss] ?? BOSSES.hard
 
   useEffect(() => {
     const el = canvas.current
     const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches
     const showControls = !localStorage.getItem(CONTROLS_SEEN)
     const game = createGame({ boss })
-    const renderer = createFlatRenderer(el, { reducedMotion })
+    const arena = createArena(el, { reducedMotion })
     const sound = getSound()
     // Test builds only (vite build --mode test): lets the browser tests reach the game state.
     if (import.meta.env.MODE === 'test') window.__livingosBoss = game
     const held = new Set()
     const pressed = new Set()
     let frame = 0
+    let live = true
     let last = 0
     let acc = 0
 
@@ -46,7 +48,7 @@ export function BossFight({ boss, onEnd }) {
       onEnd(result)
     }
 
-    const resize = () => renderer.sizeTo(innerWidth, innerHeight, devicePixelRatio || 1)
+    const resize = () => arena.sizeTo(innerWidth, innerHeight, devicePixelRatio || 1)
 
     function loop(t) {
       const dt = last ? Math.min((t - last) / 1000, 0.1) : 0
@@ -69,7 +71,7 @@ export function BossFight({ boss, onEnd }) {
         for (const e of game.drainEvents()) events.push(e)
       }
       playCues(sound, events, game.state)
-      renderer.draw(game.state, events, dt, { name, shape, showControls })
+      arena.draw(game.state, events, dt, { name, showControls })
 
       // Hold on the last frames (the boss fading, or you falling), then the verdict.
       const over = game.state.over
@@ -113,9 +115,17 @@ export function BossFight({ boss, onEnd }) {
     document.addEventListener('visibilitychange', hidden)
     el.addEventListener('pointerdown', click)
     el.focus()
-    frame = requestAnimationFrame(loop)
+    // Pictures that won't load don't cost you the break: the fight runs on plain blocks instead.
+    loadArt(boss)
+      .catch(() => null)
+      .then((art) => {
+        if (!live) return
+        arena.use(art, mote)
+        frame = requestAnimationFrame(loop)
+      })
 
     return () => {
+      live = false
       cancelAnimationFrame(frame)
       removeEventListener('resize', resize)
       removeEventListener('keydown', down)

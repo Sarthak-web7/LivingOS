@@ -9,18 +9,18 @@
 // Pure logic, no DOM: it runs in Node for the tests and the bot simulation. It reports what
 // happened as events; the renderer and the sound turn them into pixels and noise.
 
-export const W = 960
-export const H = 540
-export const FLOOR = 470
-export const LEFT = 52
-export const RIGHT = 908
+// The arena, in world units: you stand 44 tall in it. Smaller numbers here bring the view closer.
+export const W = 800
+export const H = 450
+export const FLOOR = 392
+export const LEFT = 44
+export const RIGHT = 756
 export const INTRO = 1.6
 
 const GRAVITY = 2200
 const MIN_TELL = 0.35
-const BOSS_H = 150
 const ROAR = 1.1
-const CROWD = 130 // within this, the boss's idle gap runs 6x faster
+const CROWD = 98 // this close to its body, the boss's idle gap runs 6x faster
 const DYING = 1.4
 
 import { BOSSES } from './bosses.js'
@@ -53,7 +53,9 @@ export function crouchOf(b) {
  */
 export function createGame({ boss = 'hard', rng = Math.random } = {}) {
   const spec = BOSSES[boss] ?? BOSSES.hard
-  const { pace, tellScale, hp: maxHp, phases } = spec
+  const { pace, tellScale, hp: maxHp, phases, body } = spec
+  const half = body.w / 2
+  const [lo, hi] = [LEFT + half + 8, RIGHT - half - 8] // as near the walls as its middle gets
   const known = new Set(spec.attacks)
   const rand = (a, b) => a + rng() * (b - a)
   const tellFor = (base) => Math.max(MIN_TELL, base * tellScale)
@@ -69,14 +71,14 @@ export function createGame({ boss = 'hard', rng = Math.random } = {}) {
     hitstop: 0,
     slowmo: 0,
     player: {
-      x: 240, y: FLOOR, vx: 0, vy: 0, w: 20, h: 44, face: 1,
+      x: W * 0.25, y: FLOOR, vx: 0, vy: 0, w: 20, h: 44, face: 1,
       ground: true, coyote: 0, buffer: 0, airDash: true,
       hp: 3, inv: 0, dash: 0, dashCd: 0, knock: 0,
       atk: 0, atkCd: 0, atkT: 9, atkDir: 'side', atkHit: false,
       hitsTaken: 0, landT: 9, runT: 0, trail: [],
     },
     boss: {
-      x: 700, y: FLOOR, vx: 0, vy: 0, face: -1,
+      x: W * 0.73, y: FLOOR, vx: 0, vy: 0, face: -1,
       hp: maxHp, maxHp, phase: 1, artPhase: 1,
       mode: 'intro', attack: null, timer: 0, tellDur: 0, modeT: 0, prevMode: null,
       flash: 0, walking: false, walked: 0, history: [], chained: false, data: {},
@@ -115,8 +117,6 @@ export function createGame({ boss = 'hard', rng = Math.random } = {}) {
       update(b, dt) {
         const speed = 900 * Math.min(pace, 1.4)
         const step = b.data.dir * speed * dt
-        const lo = LEFT + 40
-        const hi = RIGHT - 40
         b.x = clamp(b.x + step, lo, hi)
         b.data.dist += Math.abs(step)
         if (b.data.dist < 420 && b.x > lo && b.x < hi) return false
@@ -137,7 +137,7 @@ export function createGame({ boss = 'hard', rng = Math.random } = {}) {
       },
       zones(b) {
         // The glaive leads, low: a band in front of the body.
-        const front = b.x + b.data.dir * 32
+        const front = b.x + b.data.dir * half
         return [{ x: b.data.dir > 0 ? front : front - 80, y: FLOOR - 70, w: 80, h: 50 }]
       },
     },
@@ -149,10 +149,10 @@ export function createGame({ boss = 'hard', rng = Math.random } = {}) {
       recover: 0.42,
       start(b, p) {
         b.face = p.x < b.x ? -1 : 1
-        const target = clamp(p.x, LEFT + 40, RIGHT - 40)
+        const target = clamp(p.x, lo, hi)
         const air = 0.78 / Math.min(pace, 1.35)
         b.data = { target, air, launched: false }
-        s.marks.push({ x: target, w: 110, life: b.tellDur + air })
+        s.marks.push({ x: target, w: body.w + 46, life: b.tellDur + air })
       },
       update(b, dt) {
         if (!b.data.launched) {
@@ -160,7 +160,7 @@ export function createGame({ boss = 'hard', rng = Math.random } = {}) {
           b.vx = (b.data.target - b.x) / b.data.air
           b.vy = (-GRAVITY * b.data.air) / 2
         }
-        b.x += b.vx * dt
+        b.x = clamp(b.x + b.vx * dt, lo, hi)
         b.vy += GRAVITY * dt
         b.y += b.vy * dt
         if (b.y < FLOOR || b.vy <= 0) return false
@@ -170,8 +170,8 @@ export function createGame({ boss = 'hard', rng = Math.random } = {}) {
         emit('impact', { attack: 'slam', x: b.x })
         const speed = 430 * Math.min(pace, 1.5)
         for (const dir of [-1, 1]) {
-          s.waves.push({ x: b.x + dir * 43, dir, speed, delay: 0 })
-          if (b.phase >= 2) s.waves.push({ x: b.x + dir * 43, dir, speed, delay: 0.42 })
+          s.waves.push({ x: b.x + dir * (half + 11), dir, speed, delay: 0 })
+          if (b.phase >= 2) s.waves.push({ x: b.x + dir * (half + 11), dir, speed, delay: 0.42 })
         }
         emit('wave', { x: b.x })
         return true
@@ -321,11 +321,11 @@ export function createGame({ boss = 'hard', rng = Math.random } = {}) {
   function bossHeight(b) {
     // Lunging, it's bent low behind the glaive: low enough to jump at the top of a jump.
     if (b.mode === 'act' && b.attack === 'lunge') return 105
-    return BOSS_H * (1 - 0.3 * crouchOf(b))
+    return body.h * (1 - 0.3 * crouchOf(b))
   }
 
-  const contactRect = (b) => ({ x: b.x - 32, y: b.y - bossHeight(b), w: 64, h: bossHeight(b) })
-  const hurtRect = (b) => ({ x: b.x - 40, y: b.y - bossHeight(b) - 6, w: 80, h: bossHeight(b) + 6 })
+  const contactRect = (b) => ({ x: b.x - half, y: b.y - bossHeight(b), w: body.w, h: bossHeight(b) })
+  const hurtRect = (b) => ({ x: b.x - half - 8, y: b.y - bossHeight(b) - 6, w: body.w + 16, h: bossHeight(b) + 6 })
   const solid = (b) => b.mode !== 'intro' && b.mode !== 'roar' && b.mode !== 'dying'
 
   function slashRect(p) {
@@ -555,10 +555,11 @@ export function createGame({ boss = 'hard', rng = Math.random } = {}) {
     if (b.mode === 'idle') {
       b.face = p.x < b.x ? -1 : 1
       const dist = Math.abs(p.x - b.x)
-      const walk = dist > 240 ? 1 : dist < 120 ? -0.6 : 0
+      const gap = dist - half
+      const walk = gap > 208 ? 1 : gap < 88 ? -0.6 : 0
       if (walk) {
         const step = b.face * walk * 95 * pace * dt
-        b.x = clamp(b.x + step, LEFT + 40, RIGHT - 40)
+        b.x = clamp(b.x + step, lo, hi)
         b.walking = true
         b.walked += Math.abs(step)
         if (b.walked > 55) {
@@ -567,7 +568,7 @@ export function createGame({ boss = 'hard', rng = Math.random } = {}) {
         }
       }
       // It doesn't stand still to be hit: within reach, its next attack comes much sooner.
-      b.timer -= dt * (dist < CROWD ? 6 : 1)
+      b.timer -= dt * (gap < CROWD ? 6 : 1)
       if (b.timer <= 0) startAttack(chooseAttack())
     } else if (b.mode === 'tell') {
       b.timer -= dt

@@ -3,6 +3,7 @@
 // come from the functions the real ones use. Nothing in it can be clicked.
 import { ArrowLeft, ArrowRight, Pin, Puzzle, RotateCw, Search as SearchIcon } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
+import { bustOf } from '../../boss/art.js'
 import { hmToMin, longDate, parseKey } from '../../shared/dates.js'
 import { BOSS_KEYS } from '../../shared/gateFlow.js'
 import { goalText } from '../../shared/goal.js'
@@ -139,7 +140,7 @@ function GateView({ s, today, task, site, step }) {
   return (
     <div className="su-gate">
       <div className="su-gate-card">
-        <div className="su-gate-pic">{counting ? BOSS_KEYS.map((k) => <i key={k} className={`su-shape ${k}`} />) : <Favicon domain={site} size={40} />}</div>
+        <div className="su-gate-pic">{counting ? BOSS_KEYS.map((k) => <img key={k} src={bustOf(k)} alt="" />) : <Favicon domain={site} size={40} />}</div>
         <p className="su-gate-q">{counting ? 'Fight starts in 8' : `${siteName(site)} is done for today`}</p>
         <p className="su-gate-line">{line || (goal && <span className="su-ghost">Your goal goes here</span>)}</p>
         <span className="su-gate-back">Back to {title}</span>

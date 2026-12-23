@@ -1,7 +1,7 @@
 // Game events become sounds. Run with: npm test
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createGame } from './game.js'
+import { createGame, W } from './game.js'
 import { playCues, readSoundPref } from './cues.js'
 
 function fakeEngine() {
@@ -15,7 +15,7 @@ function fakeEngine() {
 test('events map to their sounds, panned by where they happen', () => {
   const engine = fakeEngine()
   const { state } = createGame({ rng: () => 0.5 })
-  playCues(engine, [{ type: 'slash', dir: 'up', x: 480 }, { type: 'tell', attack: 'pillars', x: 960 }, { type: 'tell', attack: 'lunge', x: 0 }], state)
+  playCues(engine, [{ type: 'slash', dir: 'up', x: W / 2 }, { type: 'tell', attack: 'pillars', x: W }, { type: 'tell', attack: 'lunge', x: 0 }], state)
   assert.deepEqual(engine.played.map(([n]) => n), ['slashUp', 'pillarCharge', 'lungeTell'])
   assert.equal(engine.played[0][1].pan, 0)
   assert.ok(Math.abs(engine.played[1][1].pan - 0.7) < 1e-9)

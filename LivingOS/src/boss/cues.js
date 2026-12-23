@@ -1,7 +1,7 @@
 // Turns the fight's events into sounds, and remembers whether sound is on.
-import { LEFT, RIGHT } from './game.js'
+import { LEFT, RIGHT, W } from './game.js'
 
-const pan = (x) => (x / 960 - 0.5) * 1.4
+const pan = (x) => (x / W - 0.5) * 1.4
 const TELLS = { lunge: 'lungeTell', slam: 'slamTell', volley: 'volleyTell', sweep: 'sweepTell', pillars: 'pillarCharge', rain: 'rainWarn' }
 const ACTS = { lunge: 'lunge', slam: 'leap', volley: 'volleyLaunch', sweep: 'sweep', pillars: 'pillarErupt', rain: 'rainFall' }
 const SLASHES = { side: 'slash', up: 'slashUp', down: 'slashDown' }

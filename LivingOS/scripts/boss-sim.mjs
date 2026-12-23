@@ -14,7 +14,7 @@
 // pinned by the tests (every attack warns at least 0.35 s, for every boss).
 import { pathToFileURL } from 'node:url'
 import { BOSSES } from '../src/boss/bosses.js'
-import { createGame, FLOOR } from '../src/boss/game.js'
+import { createGame, FLOOR, LEFT, RIGHT } from '../src/boss/game.js'
 
 const STEP = 1 / 120
 const REACTION = 0.22
@@ -66,6 +66,7 @@ export function reactiveBot(rng = null) {
     const lag = s.time - v.time
     const p = s.player
     const b = v.boss
+    const bulk = BOSSES[s.bossKey].body.w / 2 - 32 // a broad boss is met from further out
     // Moving things are tracked forward by their speed, as a person's eye does.
     const shots = v.shots.map((o) => ({ ...o, x: o.x + o.vx * lag, y: o.y + o.vy * lag }))
     const waves = []
@@ -86,7 +87,7 @@ export function reactiveBot(rng = null) {
       const since = lag - toLand
       if (since >= 0) {
         const at = v.marks[0]?.x ?? b.x // it lands on its marker
-        for (const dir of [-1, 1]) waves.push({ x: at + dir * (43 + waveSpeed * since), dir, speed: waveSpeed, delay: 0 })
+        for (const dir of [-1, 1]) waves.push({ x: at + dir * (43 + bulk + waveSpeed * since), dir, speed: waveSpeed, delay: 0 })
       }
     }
     let bx = b.x
@@ -141,7 +142,7 @@ export function reactiveBot(rng = null) {
         } else if (p.dashCd <= 0 && p.dash <= 0) {
           // Through the talisman, unless that would end inside the Warden: then away.
           input.dashPressed = true
-          press(Math.sign(dx) === toBoss && dist < 190 ? -toBoss : Math.sign(dx) || 1)
+          press(Math.sign(dx) === toBoss && dist < 190 + bulk ? -toBoss : Math.sign(dx) || 1)
         } else if (p.ground) jump()
         else continue
         return true
@@ -172,7 +173,7 @@ export function reactiveBot(rng = null) {
         const hi = i === sorted.length ? Infinity : sorted[i] - half
         const mid = Number.isFinite(lo) && Number.isFinite(hi) ? (lo + hi) / 2 : Number.isFinite(lo) ? lo + 40 : hi - 40
         if (hi - lo < 34) continue
-        if (Math.abs(mid - bx) < 62) continue // that gap is the Warden's body
+        if (Math.abs(mid - bx) < 62 + bulk) continue // that gap is the Warden's body
         if (best === null || Math.abs(mid - p.x) < Math.abs(best - p.x)) best = mid
       }
       return best ?? p.x
@@ -220,9 +221,10 @@ export function reactiveBot(rng = null) {
           const m = v.marks[0]
           if (m) {
             const away = p.x < bx ? -1 : 1
-            let target = m.x + away * 150
-            if (target < 70 || target > 890) target = m.x - away * 150
-            const blocked = (target - p.x) * (bx - p.x) > 0 && Math.abs(bx - p.x) < 200
+            const clear = 150 + bulk
+            let target = m.x + away * clear
+            if (target < LEFT + 18 || target > RIGHT - 18) target = m.x - away * clear
+            const blocked = (target - p.x) * (bx - p.x) > 0 && Math.abs(bx - p.x) < 200 + bulk
             if (!blocked) go(target)
             else if (b.mode === 'act' && p.dashCd <= 0 && p.dash <= 0) {
               // Cornered: dash through it (a dash can't be hurt), then run on.
@@ -253,8 +255,8 @@ export function reactiveBot(rng = null) {
 
     // Openings: recovery, or standing idle within reach. Otherwise keep a fighting distance.
     if (b.mode === 'recover' || b.mode === 'idle' || b.mode === 'roar' || b.mode === 'intro') {
-      if (dist > 95 || dist < 55) go(bx - toBoss * 80)
-      if (dist <= 105 && (b.mode === 'recover' || b.mode === 'idle')) swing()
+      if (dist > 95 + bulk || dist < 55 + bulk) go(bx - toBoss * (80 + bulk))
+      if (dist <= 105 + bulk && (b.mode === 'recover' || b.mode === 'idle')) swing()
     }
     return input
   }
