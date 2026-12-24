@@ -13,6 +13,7 @@ import {
   thumbSrc,
   wallKey,
   WALLPAPER_GROUPS,
+  wallpaperAfter,
   wallpaperChoice,
   WALLPAPERS,
 } from './wallpaper.js'
@@ -118,4 +119,12 @@ test('nothing is kept for the next tab without a photo to show', () => {
   assert.equal(bootWall(withNtpDefaults({}), null), null)
   assert.equal(bootWall(withNtpDefaults({ wallpaper: 'none' }), '/wallpapers/moon-wave.avif'), null)
   assert.equal(bootWall(withNtpDefaults({ wallpaper: 'upload', uploadedAt: 5 }), null), null) // still loading, or gone
+})
+
+test('the next wallpaper goes through the built-ins and round again', () => {
+  const ids = WALLPAPERS.map((w) => w.id)
+  assert.equal(wallpaperAfter('none').id, ids[0])
+  assert.equal(wallpaperAfter('upload').id, ids[0])
+  assert.equal(wallpaperAfter(ids[0]).id, ids[1])
+  assert.equal(wallpaperAfter(ids.at(-1)).id, ids[0])
 })

@@ -52,8 +52,8 @@ export function Legend({ kinds, extra }) {
 
 // Two lanes on one time axis: the planned blocks (`blocks` from layoutDay, in minutes) and the tracked
 // segments by kind. `nowSec` draws a line at the time now, on today. `taskSec` is each task's tracked
-// seconds that day, for the blocks' tooltips.
-export function DayTimeline({ segs, blocks, hours, nowSec, taskSec }) {
+// seconds that day, for the blocks' tooltips. `onMenu(e, task)` opens a block's right-click menu.
+export function DayTimeline({ segs, blocks, hours, nowSec, taskSec, onMenu }) {
   const from = hours.first * 3600
   const to = hours.last * 3600
   const span = to - from
@@ -120,6 +120,7 @@ export function DayTimeline({ segs, blocks, hours, nowSec, taskSec }) {
                   '--c': colorHex(b.task.color) ?? undefined,
                 }}
                 aria-label={`${b.task.title}, ${minLabel(b.start)} to ${minLabel(b.end)}${b.task.done ? ', done' : ''}`}
+                onContextMenu={(e) => onMenu(e, b.task)}
                 onPointerEnter={() => setTip({ block: i })}
                 onPointerLeave={() => setTip(null)}
                 onFocus={() => setTip({ block: i })}
@@ -222,8 +223,9 @@ export function DayTimeline({ segs, blocks, hours, nowSec, taskSec }) {
 
 // One column a day on one scale: productive time up from the baseline (time added by you on top, in
 // the deeper blue), distracted time down from it, and a dashed tick at the day's planned time.
-// `days` are { key, focus, byYou, distracted, planned, done, count, hasData, future, today }.
-export function WeekBars({ days, onOpen }) {
+// `days` are { key, focus, byYou, distracted, planned, done, count, hasData, future, today }. `onMenu(e, key)`
+// opens a day's right-click menu, here and in the calendars below.
+export function WeekBars({ days, onOpen, onMenu }) {
   const [tip, setTip] = useState(null)
   const H = 200
   const up = Math.ceil(Math.max(3600, ...days.map((d) => Math.max(d.focus, d.planned))) / 3600) * 3600
@@ -260,6 +262,7 @@ export function WeekBars({ days, onOpen }) {
                 disabled={d.future}
                 aria-label={label}
                 onClick={() => onOpen(d.key)}
+                onContextMenu={(e) => onMenu(e, d.key)}
                 onPointerEnter={() => setTip(i)}
                 onPointerLeave={() => setTip(null)}
                 onFocus={() => setTip(i)}
@@ -357,7 +360,7 @@ function useRoving(keys, start, vertical) {
 }
 
 // One day's square. `info` is { level, hasData, over, focus, distracted, done, count, future }.
-function HeatCell({ dayKey, info, small, tabbable, tipAlign, onOpen, number }) {
+function HeatCell({ dayKey, info, small, tabbable, tipAlign, onOpen, onMenu, number }) {
   const [hover, setHover] = useState(false)
   const label = `${longDay(dayKey)}: ${info.future ? 'still to come' : info.hasData ? `productive ${duration(info.focus)}, distracted ${duration(info.distracted)}${info.over ? ', over your limit' : ''}` : 'no data'}`
   return (
@@ -368,6 +371,7 @@ function HeatCell({ dayKey, info, small, tabbable, tipAlign, onOpen, number }) {
       disabled={info.future}
       aria-label={label}
       onClick={() => onOpen(dayKey)}
+      onContextMenu={(e) => onMenu(e, dayKey)}
       onPointerEnter={() => setHover(true)}
       onPointerLeave={() => setHover(false)}
       onFocus={() => setHover(true)}
@@ -445,7 +449,7 @@ function HeatTable({ keys, info }) {
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
 // A month: a week to a row, each day a square with its date.
-export function MonthHeat({ weeks, info, today, onOpen }) {
+export function MonthHeat({ weeks, info, today, onOpen, onMenu }) {
   const keys = weeks.flat().filter(Boolean)
   const open = keys.filter((k) => !info(k).future)
   const { grid, focusKey, onKeyDown } = useRoving(open, open.includes(today) ? today : open[0], false)
@@ -459,7 +463,7 @@ export function MonthHeat({ weeks, info, today, onOpen }) {
       <div className="hm-grid" ref={grid} onKeyDown={onKeyDown}>
         {weeks.flat().map((k, i) =>
           k ? (
-            <HeatCell key={k} dayKey={k} info={info(k)} number tabbable={k === focusKey} tipAlign={i % 7 === 0 ? 'start' : i % 7 === 6 ? 'end' : 'center'} onOpen={onOpen} />
+            <HeatCell key={k} dayKey={k} info={info(k)} number tabbable={k === focusKey} tipAlign={i % 7 === 0 ? 'start' : i % 7 === 6 ? 'end' : 'center'} onOpen={onOpen} onMenu={onMenu} />
           ) : (
             <span key={`blank${i}`} className="hm-blank" />
           ),
@@ -472,7 +476,7 @@ export function MonthHeat({ weeks, info, today, onOpen }) {
 }
 
 // A year: a week to a column, Monday at the top, month names above the weeks they start in.
-export function YearHeat({ weeks, info, today, onOpen }) {
+export function YearHeat({ weeks, info, today, onOpen, onMenu }) {
   const keys = weeks.flat().filter(Boolean)
   const open = keys.filter((k) => !info(k).future)
   const { grid, focusKey, onKeyDown } = useRoving(open, open.includes(today) ? today : open[0], true)
@@ -505,7 +509,7 @@ export function YearHeat({ weeks, info, today, onOpen }) {
             {weeks.map((w, col) =>
               w.map((k, row) =>
                 k ? (
-                  <HeatCell key={k} dayKey={k} info={info(k)} small tabbable={k === focusKey} tipAlign={col < 4 ? 'start' : col > weeks.length - 5 ? 'end' : 'center'} onOpen={onOpen} />
+                  <HeatCell key={k} dayKey={k} info={info(k)} small tabbable={k === focusKey} tipAlign={col < 4 ? 'start' : col > weeks.length - 5 ? 'end' : 'center'} onOpen={onOpen} onMenu={onMenu} />
                 ) : (
                   <span key={`b${col}-${row}`} className="hm-blank small" />
                 ),

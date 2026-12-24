@@ -2,7 +2,9 @@ import { Bell, CalendarDays, CircleHelp, Clock, Flag, Hourglass, Moon, PenLine }
 import { useRef, useState } from 'react'
 import { hm } from '../shared/format.js'
 import { KINDS, badgeCount, badgeText } from '../shared/notices.js'
+import { noticeMenu } from '../shared/pageMenu.js'
 import { ANSWER_TEXT, reviewTasks } from '../shared/review.js'
+import { changeSettings } from '../shared/settings.js'
 import { send } from '../shared/store.js'
 import { nowAndNext } from '../shared/tasks.js'
 import { go } from '../ui/hooks.js'
@@ -12,8 +14,9 @@ import './inbox.css'
 const ICONS = { soon: Clock, late: Clock, review: Moon, drift: CircleHelp, plan: CalendarDays, tally: PenLine, limit: Hourglass, budget: Hourglass, deadline: Flag }
 
 // The bell in the top bar: a count of what needs you and what you haven't seen, and the list under it.
-// Without `onRitual`/`onTask` (the Plan and Time pages) its actions go to the new tab.
-export function InboxButton({ data, onRitual, onTask }) {
+// Without `onRitual`/`onTask` (the Plan and Time pages) its actions go to the new tab. `onMenu` and `offer` are
+// TopNav's.
+export function InboxButton({ data, onRitual, onTask, onSettings, onMenu, offer }) {
   const btn = useRef(null)
   const [open, setOpen] = useState(false)
   const n = badgeCount(data.inbox, data.doneAsk, data.today)
@@ -31,7 +34,7 @@ export function InboxButton({ data, onRitual, onTask }) {
           </span>
         )}
       </button>
-      {open && <InboxPanel data={data} anchor={btn.current} onClose={() => setOpen(false)} onRitual={onRitual} onTask={onTask} />}
+      {open && <InboxPanel data={data} anchor={btn.current} onClose={() => setOpen(false)} onRitual={onRitual} onTask={onTask} onSettings={onSettings} onMenu={onMenu} offer={offer} />}
     </>
   )
 }
@@ -44,8 +47,8 @@ const line = (i) => (
   </>
 )
 
-function InboxPanel({ data, anchor, onClose, onRitual, onTask }) {
-  const { inbox, doneAsk, tasks, timer, today } = data
+function InboxPanel({ data, anchor, onClose, onRitual, onTask, onSettings, onMenu, offer }) {
+  const { inbox, doneAsk, tasks, timer, today, settings } = data
   // What was new when it opened keeps its dot while the panel is open (opening marks it all seen).
   const [fresh] = useState(() => new Set(inbox.items.filter((i) => !i.seen).map((i) => i.id)))
   const byId = new Map(tasks.map((t) => [t.id, t]))
@@ -80,12 +83,24 @@ function InboxPanel({ data, anchor, onClose, onRitual, onTask }) {
     return null
   }
 
+  async function turnOff({ patch, said }) {
+    const before = Object.fromEntries(Object.keys(patch).map((k) => [k, settings[k]]))
+    await changeSettings(() => patch)
+    offer(said, () => changeSettings(() => before))
+  }
+
+  const menu = (i) => (e) => {
+    const act = action(i)
+    const does = { act: act && done(act[1]), edit: done(() => openTask(i.taskId)), off: turnOff, settings: done(onSettings) }
+    onMenu(e, 'Notification actions', noticeMenu({ kind: i.kind, act: act?.[0], task: byId.has(i.taskId) }), (row) => does[row.id](row))
+  }
+
   const row = (i) => {
     const Icon = ICONS[i.kind] ?? Clock
     const act = action(i)
     const answer = i.kind === 'drift' && i.answer ? ANSWER_TEXT[i.answer] : ''
     return (
-      <li key={i.id} className="inbox-row">
+      <li key={i.id} className="inbox-row" onContextMenu={menu(i)}>
         <Icon className="inbox-ic" size={14} strokeWidth={1.6} aria-hidden="true" />
         <div className="inbox-main">
           <p className="inbox-line">
@@ -111,7 +126,7 @@ function InboxPanel({ data, anchor, onClose, onRitual, onTask }) {
     const back = own || nowAndNext(tasks, timer, today).now
     const answer = (key) => () => send('notice:act', { action: 'drift', id: i.id, answer: key })
     return (
-      <div key={i.id} className="inbox-ask">
+      <div key={i.id} className="inbox-ask" onContextMenu={menu(i)}>
         <p className="inbox-line">
           <CircleHelp className="inbox-ic" size={14} strokeWidth={1.6} aria-hidden="true" />
           <span>
@@ -142,7 +157,7 @@ function InboxPanel({ data, anchor, onClose, onRitual, onTask }) {
   const startAsk = (i) => {
     const answer = (key) => () => send('notice:act', { action: 'start', id: i.id, answer: key })
     return (
-      <div key={i.id} className="inbox-ask">
+      <div key={i.id} className="inbox-ask" onContextMenu={menu(i)}>
         <p className="inbox-line">
           <CircleHelp className="inbox-ic" size={14} strokeWidth={1.6} aria-hidden="true" />
           <span>{line(i)}</span>
@@ -162,7 +177,7 @@ function InboxPanel({ data, anchor, onClose, onRitual, onTask }) {
   const reviewAsk = (i) => {
     const n = reviewTasks(tasks, today).length
     return (
-      <div key={i.id} className="inbox-ask">
+      <div key={i.id} className="inbox-ask" onContextMenu={menu(i)}>
         <p className="inbox-line">
           <Moon className="inbox-ic" size={14} strokeWidth={1.6} aria-hidden="true" />
           <span>

@@ -3,6 +3,7 @@
   "name": "LivingOS",
   "version": "0.2.0",
   "description": "Runs your day: a plan, productive time per task, time tracking, and a gate in front of the sites that pull you away.",
+  "minimum_chrome_version": "127",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -23,10 +24,6 @@
     "identity"
   ],
   "host_permissions": ["<all_urls>"],
-  "oauth2": {
-    "client_id": "753641959496-7ojos5q0carcpb1cb4m07uep6gt72ee2.apps.googleusercontent.com",
-    "scopes": ["https://www.googleapis.com/auth/calendar"]
-  },
   "chrome_url_overrides": {
     "newtab": "newtab.html"
   },

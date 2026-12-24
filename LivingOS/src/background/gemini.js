@@ -1,46 +1,37 @@
 // Gemini: the call itself (the overlay's chat uses it too: chat.js), and whether a video opened on a task
-// pass is part of that task. The key comes from
-// .env.local (VITE_GEMINI_KEY) and is put in at build; with no key every check is 'unknown' and the page
-// asks you instead.
+// pass is part of that task. It runs on your own key (shared/aiKey.js); with none saved every check is
+// 'unknown' and the page asks you instead.
 //
 // Storage: local videoChecks (verdicts per task and video: shared/videoCheck.js)
+import { keyHeader, MODEL_URL, readKey, whyFailed } from '../shared/aiKey.js'
 import { getTasks } from '../shared/tasks.js'
 import { cacheAdd, cacheFind, readVerdict, videoRequest } from '../shared/videoCheck.js'
 import { logGate } from './gate.js'
 import { run } from './queue.js'
 
-// The lite model: gemini-flash-latest (Gemini 3.8 Flash) took about 4 s per answer, so half the checks
-// hit the 4 s limit; the lite one answers in about a second, with the same verdicts on the videos tried.
-const ENDPOINT = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-lite-latest:generateContent?key='
+// The lite model (aiKey.js MODEL_URL): gemini-flash-latest (Gemini 3.8 Flash) took about 4 s per answer, so
+// half the checks hit the 4 s limit; the lite one answers in about a second, with the same verdicts on the
+// videos tried.
 const WHY_MAX = 200
 
-// Vite writes the key in at build. Under node there is no import.meta.env, so there's no key.
-function apiKey() {
-  try {
-    return import.meta.env.VITE_GEMINI_KEY ?? ''
-  } catch {
-    return ''
-  }
-}
-
-export const hasKey = () => Boolean(apiKey())
-
-// One generateContent call. null for no key, a network error, a non-2xx answer or the timeout.
-export async function generate(body, { timeoutMs = 4000, key = apiKey() } = {}) {
-  if (!key) return null
+// One generateContent call: Google's answer, or { failed } with 'none' (no key saved), 'key', 'quota' or
+// 'offline' (aiKey.js whyFailed; the timeout too).
+export async function generate(body, { timeoutMs = 4000, key } = {}) {
+  key ??= await readKey()
+  if (!key) return { failed: 'none' }
   const abort = new AbortController()
   const timer = setTimeout(() => abort.abort(), timeoutMs)
   try {
-    const res = await fetch(ENDPOINT + encodeURIComponent(key), {
+    const res = await fetch(`${MODEL_URL}:generateContent`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...keyHeader(key) },
       body: JSON.stringify(body),
       signal: abort.signal,
     })
-    if (!res.ok) return null
+    if (!res.ok) return { failed: whyFailed(res.status, await res.json().catch(() => null)) }
     return await res.json()
   } catch {
-    return null
+    return { failed: 'offline' }
   } finally {
     clearTimeout(timer)
   }

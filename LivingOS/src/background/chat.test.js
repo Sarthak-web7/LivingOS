@@ -21,7 +21,7 @@ afterEach(() => {
 
 const get = async (k) => (await chrome.storage.local.get(k))[k]
 const pick = (actions, reply = '') => async () => ({ candidates: [{ content: { parts: [{ text: JSON.stringify({ actions, reply }) }] } }] })
-const tell = (text, ask, timer = async () => {}) => say({ text }, { ask, ready: () => true, timer })
+const tell = (text, ask, timer = async () => {}) => say({ text }, { ask, timer })
 
 test('later moves the task, rests the drift check, and Undo puts it back', async () => {
   await chrome.storage.local.set({ inbox: { items: [{ id: 'drift:1', kind: 'drift', day: TODAY, open: true }], lastInterrupt: 0 } })
@@ -45,11 +45,11 @@ test('Undo leaves alone what you changed since, and takes away what was added', 
   assert.deepEqual([maths.estimate, maths.notes, rest.length], [60, 'ch 3', 0])
 })
 
-test('no answer and no key change nothing and say so', async () => {
-  const off = await tell('later', async () => null)
-  assert.match(off.turns[1].text, /couldn't reach Gemini/)
-  const none = await say({ text: 'later' }, { ask: async () => assert.fail('asked'), ready: () => false })
-  assert.match(none.turns.at(-1).text, /Gemini key/)
+test('no answer changes nothing and says why', async () => {
+  for (const [failed, says] of [['offline', /couldn't reach Gemini/], ['none', /Add yours in Settings/], ['key', /turned down your Gemini key/], ['quota', /out of requests/]]) {
+    const r = await tell('later', async () => ({ failed }))
+    assert.match(r.turns.at(-1).text, says)
+  }
   assert.equal((await get('tasks'))[0].start, '12:30')
 })
 
@@ -73,6 +73,6 @@ test('the next message carries the last ones, and an empty one is not sent', asy
   let sent
   await tell('the maths', async (body) => ((sent = body), pick([], 'ok')()))
   assert.match(sent.contents[0].parts[0].text, /Student: later\nApp: Which one\?\n\nStudent: the maths/)
-  await say({ text: '  ' }, { ask: async () => assert.fail('asked'), ready: () => true })
+  await say({ text: '  ' }, { ask: async () => assert.fail('asked') })
   assert.equal((await turns()).turns.length, 4)
 })

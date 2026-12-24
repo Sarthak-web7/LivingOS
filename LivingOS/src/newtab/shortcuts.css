@@ -1,0 +1,51 @@
+/* The list of keys: the ones that work everywhere on the left, a page's own on the right. */
+.dialog.keys-dialog {
+  width: min(760px, 100%);
+}
+
+.keys-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 36px;
+}
+
+/* Same height on both sides, so the two lists start on one line. */
+.keys-head {
+  height: 32px;
+  margin: 0 0 8px;
+}
+
+h3.keys-head {
+  display: flex;
+  align-items: center;
+}
+
+.keys-list {
+  margin: 0;
+}
+
+.keys-list > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 32px;
+  font-size: 13px;
+}
+
+.keys-list > div + div {
+  border-top: 1px solid var(--line);
+}
+
+.keys-list dd {
+  flex: none;
+  display: flex;
+  gap: 4px;
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .keys-cols {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

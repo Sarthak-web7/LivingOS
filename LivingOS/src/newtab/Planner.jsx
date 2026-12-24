@@ -1,25 +1,33 @@
-import { AlignLeft, ArrowLeft, Check, ChevronLeft, ChevronRight, Flag, Hash, Pencil, Play, Plus, Repeat, Trash2, Undo2, X } from 'lucide-react'
+import { AlignLeft, ArrowLeft, Check, ChevronLeft, ChevronRight, Ellipsis, Flag, Hash, Pencil, Play, Plus, Redo2, Repeat, Trash2, Undo2, X } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { colorHex } from '../shared/colors.js'
 import { addDays, hmToMin, longDate, parseKey, weekOf } from '../shared/dates.js'
 import { duration, estimate, hm } from '../shared/format.js'
 import { lockText } from '../shared/lock.js'
-import { blockLength, canMarkDone, columnAt, DAY_MIN, DEFAULT_BLOCK, doneEarly, elapsed, filledByYou, layoutDay, minLabel, saidLater, SNAP, snap } from '../shared/plan.js'
+import { blockLength, canMarkDone, columnAt, DAY_MIN, DEFAULT_BLOCK, doneEarly, elapsed, layoutDay, minLabel, saidLater, SNAP, snap } from '../shared/plan.js'
+import { clampShift, copyMoves, patchEach } from '../shared/planEdit.js'
+import { blockMenu, dayMenu, slotMenu } from '../shared/planMenu.js'
 import { saveRitual } from '../shared/ritual.js'
-import { liveDay, send } from '../shared/store.js'
+import { keysOf } from '../shared/shortcuts.js'
+import { send } from '../shared/store.js'
 import { daysLeft, isUrgent, leftText } from '../shared/tally.js'
-import { addTask, parseQuickAdd, patchTask, removeTask, repeatDays, setDone, todayTasks, toPlace, untimedTasks, updateTasks, withRepeats } from '../shared/tasks.js'
+import { addTask, canRepeat, parseQuickAdd, repeatDays, repeatTask, sessionDays, todayTasks, toPlace, untimedTasks } from '../shared/tasks.js'
+import { lookVars } from '../shared/wallpaper.js'
 import { ColorSwatches } from '../ui/ColorSwatches.jsx'
+import { ContextMenu, keyRect, menuRect } from '../ui/ContextMenu.jsx'
 import { Calendar, DateButton, dayText } from '../ui/DatePicker.jsx'
 import { go, useNow } from '../ui/hooks.js'
 import { Popover } from '../ui/Popover.jsx'
 import { PRIORITIES, PriorityIcon } from '../ui/Priority.jsx'
+import { REPEAT_TIP, RepeatDays } from '../ui/RepeatDays.jsx'
 import { BookmarksBar } from './BookmarksBar.jsx'
 import { CustomizePanel } from './Customize.jsx'
 import { BusyEvent } from './Schedule.jsx'
 import { SettingsPanel } from './Settings.jsx'
 import { TaskDialog } from './TaskDialog.jsx'
 import { TopNav } from './TopNav.jsx'
+import { usePage } from './usePage.jsx'
+import { useTaskActions } from './useTaskActions.jsx'
 import { GlassDefs, useWallpaper } from './Wallpaper.jsx'
 import '../ui/events.css'
 import './ntp.css'
@@ -31,14 +39,25 @@ const HOUR = 52 // px per hour
 const px = (min) => (min * HOUR) / 60
 const DRAG_TYPE = 'text/x-livingos-task'
 const VIEW_KEY = 'livingos.planView'
+const DRAG_PX = 4 // a press that moves less than this is a click
+const NONE = new Set()
 const noop = () => {}
+const isMod = (e) => e.ctrlKey || e.metaKey
+
+// The day to open on and the task to pick there, when another page's Show in Plan asked: '#/plan?day=…&task=…'.
+function asked() {
+  const q = new URLSearchParams(location.hash.split('?')[1] ?? '')
+  return { day: q.get('day'), task: q.get('task') }
+}
 
 // Plan your days the way you'd fill a calendar: drag on the grid to make a block, drag a task in
 // from the side, drag a block to move it (to another day, in the week), pull its bottom edge to
-// make it longer. One day at a time, or the whole week. Busy time from Google Calendar sits in
-// grey beside your blocks. It sits on the new tab's photo and glass, under the same bookmarks bar
-// and top bar, and Customize and Settings open over it as they do over the new tab.
-export function Planner({ data }) {
+// make it longer. Right-click anything for what else you can do with it (planMenu.js); Ctrl or
+// Shift click picks several blocks, and every change can be undone (useTaskActions.jsx). One day
+// at a time, or the whole week. Busy time from Google Calendar sits in grey beside your blocks. It
+// sits on the new tab's photo and glass, under the same bookmarks bar and top bar, and Customize
+// and Settings open over it as they do over the new tab.
+export function Planner({ data, onShortcuts }) {
   const { tasks, settings, today, timer, busy, ntp } = data
   const [panel, setPanel] = useState(null) // 'customize' | 'settings'
   const [preview, setPreview] = useState({}) // look changes while a Customize slider is being dragged
@@ -49,7 +68,8 @@ export function Planner({ data }) {
     setPreview({})
   }, [])
   const now = useNow(10_000)
-  const [day, setDay] = useState(today)
+  const [from] = useState(asked)
+  const [day, setDay] = useState(from.day ?? today)
   const [view, setView] = useState(() => (localStorage.getItem(VIEW_KEY) === 'day' ? 'day' : 'week'))
   const [dialog, setDialog] = useState(null) // TaskDialog: { task } or { initial }
   const [quick, setQuick] = useState(null) // a new block waiting for a title: { col, start, end, rect }
@@ -58,22 +78,23 @@ export function Planner({ data }) {
   const [hover, setHover] = useState(null) // a task dragged in from the side: { col, start, end }
   const [refused, setRefused] = useState('') // why a running locked block didn't move, for 3 s
   const refusedTimer = useRef(0)
+  const [picked, setPicked] = useState(NONE) // the ids of the blocks picked
+  const [menu, setMenu] = useState(null) // the right-click menu: { kind: 'block' | 'slot' | 'day', key, rect, ids | day, col, start }
+  const pointer = useRef(null) // where the pointer is over the days, for Ctrl+V
   const dragRef = useRef(null)
   const lane = useRef(null)
   const scroller = useRef(null)
 
   const days = view === 'week' ? weekOf(day) : [day]
   const todayCol = days.indexOf(today)
-  const nowMin = (now - new Date(now).setHours(0, 0, 0, 0)) / 60000
+  const act = useTaskActions({ data, now, onEdit: (task) => setDialog({ task }), onPicked: (ids) => setPicked(new Set(ids)), onRefused })
+  const { plan, at, nowMin, filled, cut, remove, mark, pickMade } = act
   const startMin = hmToMin(settings.dayStart)
   const endMin = Math.max(hmToMin(settings.dayEnd), startMin + 60)
   const laid = days.map((d) => layoutDay(tasks, busy, d))
   const columns = laid.map((l) => l.blocks)
   const plannedMin = columns.flat().reduce((s, b) => s + b.end - b.start, 0)
   const marks = new Set(tasks.filter((t) => t.start && t.day).map((t) => t.day))
-  // Time's in with the timer: an open one asks "Done?" in amber, and its Done works both ways at once.
-  const sofar = liveDay(data.day, timer, now)
-  const filled = new Set(tasks.filter((t) => filledByYou(t, sofar)).map((t) => t.id))
 
   // Tasks waiting for a new time: blocks missed before the picked day. A missed session of a repeated
   // task isn't one: its next is planned.
@@ -91,11 +112,23 @@ export function Planner({ data }) {
     localStorage.setItem(VIEW_KEY, view)
   }, [view])
 
-  // Open on the start of the day, or a little before now.
+  // Blocks out of sight aren't picked: Delete would take them unseen.
+  useEffect(() => {
+    setPicked(NONE)
+  }, [day, view])
+
+  // The one asked for is picked, and the address says just Plan again.
+  useEffect(() => {
+    if (from.task) setPicked(new Set([from.task]))
+    if (from.day) history.replaceState(null, '', '#/plan')
+  }, [from])
+
+  // Open on the task asked for, on the start of the day, or a little before now.
   useLayoutEffect(() => {
     const el = scroller.current
     if (!el) return
-    const target = todayCol >= 0 && nowMin > startMin + 120 ? nowMin - 120 : startMin - 30
+    const wanted = day === from.day && tasks.find((t) => t.id === from.task)
+    const target = wanted?.start ? hmToMin(wanted.start) - 120 : todayCol >= 0 && nowMin > startMin + 120 ? nowMin - 120 : startMin - 30
     el.scrollTop = Math.max(px(target), 0)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day, view])
@@ -135,7 +168,9 @@ export function Planner({ data }) {
     const anchor = slotAt(e.clientY)
     lane.current.setPointerCapture(e.pointerId)
     closePops()
-    setDragBoth({ kind: 'create', col, anchor, start: anchor, end: anchor + SNAP, moved: false })
+    setPicked(NONE)
+    // With several picked, a click only lets them go.
+    setDragBoth({ kind: 'create', col, anchor, start: anchor, end: anchor + SNAP, moved: false, lets: picked.size > 1 })
   }
 
   function onBlockDown(e, b, col) {
@@ -144,22 +179,31 @@ export function Planner({ data }) {
     lane.current.setPointerCapture(e.pointerId)
     const resize = e.target.closest('.plan-resize')
     setQuick(null)
+    // One of several picked takes the others with it.
+    const all = columns.flatMap((list, c) => list.map((x) => ({ task: x.task, start: x.start, end: x.end, col: c })))
+    const together = !resize && picked.has(b.task.id)
     setDragBoth({
       kind: resize ? 'resize' : 'move',
       id: b.task.id,
-      task: b.task,
       el: e.currentTarget,
+      items: all.filter((i) => (together ? picked.has(i.task.id) : i.task.id === b.task.id)),
       col,
       offset: minuteAt(e.clientY) - b.start,
       start: b.start,
       end: b.end,
+      by: 0, // minutes
+      over: 0, // columns
+      x: e.clientX,
+      y: e.clientY,
       moved: false,
     })
   }
 
   function onLaneMove(e) {
+    pointer.current = { x: e.clientX, y: e.clientY }
     const d = dragRef.current
     if (!d) return
+    if (d.kind !== 'create' && !d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < DRAG_PX) return
     const min = minuteAt(e.clientY)
     if (d.kind === 'create') {
       const at = Math.min(Math.max(Math.floor(min / SNAP) * SNAP, 0), DAY_MIN - SNAP)
@@ -167,10 +211,12 @@ export function Planner({ data }) {
       const end = Math.max(d.anchor, at) + SNAP
       if (start !== d.start || end !== d.end) setDragBoth({ ...d, start, end, moved: true })
     } else if (d.kind === 'move') {
-      const len = d.end - d.start
-      const start = Math.min(Math.max(snap(min - d.offset), 0), DAY_MIN - len)
-      const col = colAt(e.clientX)
-      if (start !== d.start || col !== d.col) setDragBoth({ ...d, start, end: start + len, col, moved: true })
+      const cols = d.items.map((i) => i.col)
+      const by = clampShift(d.items, snap(min - d.offset) - d.start)
+      const over = Math.min(Math.max(colAt(e.clientX) - d.col, -Math.min(...cols)), days.length - 1 - Math.max(...cols))
+      const copy = isMod(e) || e.altKey
+      const moved = d.moved || by !== 0 || over !== 0
+      if (by !== d.by || over !== d.over || copy !== d.copy) setDragBoth({ ...d, by, over, copy, moved })
     } else if (d.kind === 'resize') {
       const end = Math.min(Math.max(snap(min), d.start + SNAP), DAY_MIN)
       if (end !== d.end) setDragBoth({ ...d, end, moved: true })
@@ -178,28 +224,150 @@ export function Planner({ data }) {
   }
 
   // A change a running locked block refused: the block stays where it was, and the bar says why.
-  function check(result) {
-    if (result?.ok !== false) return
+  function onRefused(refusal) {
     clearTimeout(refusedTimer.current)
-    setRefused(lockText(result))
+    setRefused(lockText(refusal))
     refusedTimer.current = setTimeout(() => setRefused(''), 3000)
   }
 
-  async function onLaneUp() {
+  function onLaneUp(e) {
     const d = dragRef.current
     if (!d) return
     setDragBoth(null)
     if (d.kind === 'create') {
+      if (d.lets && !d.moved) return
       const end = d.moved ? d.end : Math.min(d.start + DEFAULT_BLOCK, DAY_MIN)
       setQuick({ col: d.col, start: d.start, end, rect: slotRect(d.col, d.start, end) })
     } else if (!d.moved) {
+      if (isMod(e) || e.shiftKey) return toggle(d.id)
+      setPicked(new Set([d.id]))
       setDetail({ id: d.id, rect: beside(d.el.getBoundingClientRect()) })
-    } else if (d.kind === 'move') {
-      check(await patchTask(d.id, { start: minLabel(d.start), day: days[d.col] }))
-    } else {
-      check(await patchTask(d.id, { estimate: d.end - d.start }))
+    } else if (d.kind === 'resize') {
+      plan.edit('length change', (list, at) => patchEach(list, { [d.id]: { estimate: d.end - d.start } }, at))
+    } else if (d.by || d.over) {
+      const moves = Object.fromEntries(d.items.map((i) => [i.task.id, { start: minLabel(i.start + d.by), day: days[i.col + d.over] }]))
+      if (isMod(e) || e.altKey) plan.edit('copy', (list, at) => copyMoves(list, moves, at)).then(pickMade)
+      else plan.edit('move', (list, at) => patchEach(list, moves, at))
     }
   }
+
+  // ----- Picking blocks, and what the menus and keys do with them -----
+  const onShow = columns.flat().map((b) => b.task.id)
+  const pickedTasks = tasks.filter((t) => picked.has(t.id))
+
+  function toggle(id) {
+    closePops()
+    setPicked((p) => {
+      const next = new Set(p)
+      if (!next.delete(id)) next.add(id)
+      return next
+    })
+  }
+
+  const openMenu = (e, m) => {
+    e.preventDefault()
+    e.stopPropagation()
+    closePops()
+    setMenu({ ...m, key: Date.now(), rect: menuRect(e) })
+  }
+  const onBlockMenu = (e, id) => {
+    const ids = picked.has(id) ? [...picked] : [id]
+    if (!picked.has(id)) setPicked(new Set(ids))
+    openMenu(e, { kind: 'block', ids })
+  }
+
+  function onLaneMenu(e) {
+    if (e.target.closest('.evt')) return // a Google event keeps Chrome's menu, for its link
+    setPicked(NONE)
+    const col = colAt(e.clientX)
+    openMenu(e, { kind: 'slot', day: days[col], col, start: slotAt(e.clientY) })
+  }
+
+  const blocksOf = (key) => tasks.filter((t) => t.day === key && t.start).map((t) => t.id)
+
+  function menuRows() {
+    if (menu.kind === 'day') return dayMenu({ day: menu.day, all: tasks, clip: plan.clip, at, shown: days.includes(menu.day) })
+    if (menu.kind === 'slot') return slotMenu({ day: menu.day, all: tasks, clip: plan.clip, at, undo: plan.undoLabel, redo: plan.redoLabel, count: onShow.length })
+    const list = tasks.filter((t) => menu.ids.includes(t.id))
+    return list.length ? blockMenu({ tasks: list, all: tasks, filled, at, timer, gated: settings.sites }) : []
+  }
+
+  function onPick(row, inside) {
+    const { kind, ids, rect, day: key, col, start } = menu
+    setMenu(null)
+    closePops()
+    if (kind === 'block') return act.doTasks(row, inside, ids, rect)
+    const does = {
+      new: () => {
+        const end = Math.min(start + DEFAULT_BLOCK, DAY_MIN)
+        setQuick({ col, start, end, rect: slotRect(col, start, end) })
+      },
+      'open-day': () => {
+        setDay(key)
+        setView('day')
+      },
+      'new-task': () => setDialog({ initial: { day: key } }),
+      'select-all': () => setPicked(new Set(onShow)),
+      'select-day': () => setPicked(new Set(blocksOf(key))),
+    }
+    if (does[row.id]) does[row.id]()
+    else act.doDay(row, inside, { day: key, start }, rect)
+  }
+
+  // What the keys do here (shared/shortcuts.js). Each gives what to do, or nothing when there's nothing to do it to.
+  const ids = pickedTasks.map((t) => t.id)
+  const some = (fn) => (ids.length ? fn : null)
+  const keys = {
+    'new-task': () => () => setDialog({ initial: { day } }),
+    customize: () => () => setPanel('customize'),
+    settings: () => () => setPanel('settings'),
+    shortcuts: () => onShortcuts,
+    undo: () => plan.undoLabel && plan.undo,
+    redo: () => plan.redoLabel && plan.redo,
+    'select-all': () => () => setPicked(new Set(onShow)),
+    copy: () => getSelection().isCollapsed && some(() => act.take(ids, 'copy')), // not with text picked in a card
+    cut: () => getSelection().isCollapsed && some(() => act.take(ids, 'cut')),
+    paste: () => {
+      const p = pointer.current
+      return plan.clip && (() => act.paste(p ? { day: days[colAt(p.x)], start: slotAt(p.y) } : { day }))
+    },
+    duplicate: () => some(() => act.again(ids)),
+    done: () => some(() => act.toggleDone(ids)),
+    delete: () => some(() => remove(ids)),
+    edit: (e) => ids.length === 1 && !e.target.closest?.('button, a') && (() => setDialog({ task: pickedTasks[0] })),
+    'let-go': () =>
+      (ids.length > 0 || cut.size > 0) &&
+      (() => {
+        setPicked(NONE)
+        if (cut.size) plan.setClip(null)
+      }),
+    today: () => () => setDay(today),
+    day: () => () => setView('day'),
+    week: () => () => setView('week'),
+    prev: () => () => shift(-1),
+    next: () => () => shift(1),
+  }
+  const page = usePage({
+    page: 'plan',
+    data,
+    act,
+    walled,
+    look,
+    run: Object.fromEntries(
+      Object.entries(keys).map(([id, pick]) => [
+        id,
+        (e) => {
+          const does = !dragRef.current && pick(e)
+          if (!does) return false
+          closePops()
+          does()
+        },
+      ]),
+    ),
+    own: [[{ id: 'today', label: 'Today', keys: keysOf('today', 'plan'), disabled: day === today }]],
+    pointed: () => ids[0],
+    through: '.detail-pop',
+  })
 
   // ----- Drag a task in from the side -----
   function onDragOver(e) {
@@ -210,7 +378,7 @@ export function Planner({ data }) {
     if (hover?.start !== start || hover?.col !== col) setHover({ col, start, end: Math.min(start + DEFAULT_BLOCK, DAY_MIN) })
   }
 
-  async function onDrop(e) {
+  function onDrop(e) {
     const id = e.dataTransfer.getData(DRAG_TYPE)
     setHover(null)
     if (!id) return
@@ -220,7 +388,7 @@ export function Planner({ data }) {
     const col = colAt(e.clientX)
     const start = slotAt(e.clientY)
     const len = Math.min(task.estimate || DEFAULT_BLOCK, DAY_MIN - start)
-    check(await patchTask(id, { day: days[col], start: minLabel(start), estimate: len }))
+    plan.edit('move', (list, m) => patchEach(list, { [id]: { day: days[col], start: minLabel(start), estimate: len } }, m))
   }
 
   async function finish() {
@@ -228,8 +396,11 @@ export function Planner({ data }) {
     go('/')
   }
 
-  const ghost = drag?.kind === 'create' ? drag : (quick ?? hover)
-  const moving = drag && drag.kind !== 'create' && drag.moved ? drag : null
+  const slot = menu?.kind === 'slot' ? { ...menu, end: Math.min(menu.start + DEFAULT_BLOCK, DAY_MIN) } : null
+  const ghost = drag?.kind === 'create' ? drag : (quick ?? hover ?? slot)
+  // The blocks under the pointer, where they'd land. Copies leave theirs in place.
+  const moving = !drag?.moved || drag.kind === 'create' ? [] : drag.kind === 'resize' ? [{ ...drag.items[0], end: drag.end }] : drag.items.map((i) => ({ ...i, start: i.start + drag.by, end: i.end + drag.by, col: i.col + drag.over }))
+  const lifted = new Set(drag?.copy ? [] : moving.map((i) => i.task.id))
   const detailTask = detail && tasks.find((t) => t.id === detail.id)
   const hours = Array.from({ length: 24 }, (_, h) => h)
   const first = parseKey(days[0])
@@ -246,6 +417,21 @@ export function Planner({ data }) {
     setPanel(name)
   }
 
+  // A task beside the days, in any of its lists.
+  const sideItem = (t, more) => (
+    <PlanItem
+      key={t.id}
+      task={t}
+      today={today}
+      picked={picked.has(t.id)}
+      cut={cut.has(t.id)}
+      onOpen={(e) => (isMod(e) || e.shiftKey ? toggle(t.id) : setDialog({ task: t }))}
+      onMenu={(e) => onBlockMenu(e, t.id)}
+      onDragDone={() => setHover(null)}
+      {...more}
+    />
+  )
+
   // `ntp` shares the new tab's glass, photo text and bookmarks styles (wallpaper.css, bookmarks.css).
   return (
     <div className={`planner ntp view-${view}${walled ? ' walled' : ''}${walled && look.bend ? ' bend' : ''}${ntp.bookmarks ? ' with-bar' : ''}`}>
@@ -255,7 +441,7 @@ export function Planner({ data }) {
         <a className="link page-back" href="#/">
           <ArrowLeft size={14} strokeWidth={1.5} /> Home
         </a>
-        <TopNav current="plan" data={data} onCustomize={() => openPanel('customize')} onSettings={() => openPanel('settings')} />
+        <TopNav current="plan" data={data} onCustomize={() => openPanel('customize')} onSettings={() => openPanel('settings')} onMenu={page.openMenu} offer={act.offer} />
       </header>
 
       <aside className="pl-side" aria-label="Plan">
@@ -271,6 +457,7 @@ export function Planner({ data }) {
             closePops()
             setDay(key)
           }}
+          onMenu={(e, key) => openMenu(e, { kind: 'day', day: key })}
         />
 
         <section className="pl-section" aria-label="Tasks to place">
@@ -281,9 +468,7 @@ export function Planner({ data }) {
             <span className="muted small">{dayText(day, today)}</span>
           </div>
           <div className="pl-list">
-            {sortList(unplaced).map((t) => (
-              <PlanItem key={t.id} task={t} today={today} onOpen={() => setDialog({ task: t })} onDragDone={() => setHover(null)} />
-            ))}
+            {sortList(unplaced).map((t) => sideItem(t))}
             {!unplaced.length && <p className="pl-empty muted small">Nothing left to place</p>}
           </div>
         </section>
@@ -295,19 +480,7 @@ export function Planner({ data }) {
               <span className="num muted small">{untimed.filter((t) => !t.done).length}</span>
             </div>
             <div className="pl-list">
-              {untimed.map((t) => (
-                <PlanItem
-                  key={t.id}
-                  task={t}
-                  today={today}
-                  onOpen={() => setDialog({ task: t })}
-                  onDragDone={() => setHover(null)}
-                  onDone={async () => {
-                    if (!t.done && timer?.taskId === t.id) await send('timer:stop')
-                    await setDone(t.id, !t.done)
-                  }}
-                />
-              ))}
+              {untimed.map((t) => sideItem(t, { onDone: () => mark([t.id], !t.done) }))}
             </div>
           </section>
         )}
@@ -319,9 +492,7 @@ export function Planner({ data }) {
               <span className="num muted small">{later.length}</span>
             </div>
             <div className="pl-list">
-              {sortList(later).map((t) => (
-                <PlanItem key={t.id} task={t} today={today} onOpen={() => setDialog({ task: t })} onDragDone={() => setHover(null)} />
-              ))}
+              {sortList(later).map((t) => sideItem(t))}
             </div>
           </section>
         )}
@@ -342,9 +513,23 @@ export function Planner({ data }) {
           </div>
           <h1 className="pl-title">{title}</h1>
           <span className="grow" />
-          <span className="muted small pl-sum">
-            <span className="num">{duration(plannedMin * 60)}</span> planned
-          </span>
+          {pickedTasks.length > 1 ? (
+            <span className="small pl-picked">
+              <span className="num">{pickedTasks.length}</span> selected
+            </span>
+          ) : (
+            <span className="muted small pl-sum">
+              <span className="num">{duration(plannedMin * 60)}</span> planned
+            </span>
+          )}
+          <div className="pl-arrows">
+            <button className="icon-btn" aria-label="Undo" data-tip={`Undo${plan.undoLabel ? ` ${plan.undoLabel}` : ''}, Ctrl+Z`} disabled={!plan.undoLabel} onClick={() => (closePops(), plan.undo())}>
+              <Undo2 size={16} strokeWidth={1.75} />
+            </button>
+            <button className="icon-btn" aria-label="Redo" data-tip={`Redo${plan.redoLabel ? ` ${plan.redoLabel}` : ''}, Ctrl+Y`} disabled={!plan.redoLabel} onClick={() => (closePops(), plan.redo())}>
+              <Redo2 size={16} strokeWidth={1.75} />
+            </button>
+          </div>
           <div className="segmented" role="tablist" aria-label="View">
             {[
               ['day', 'Day'],
@@ -375,6 +560,7 @@ export function Planner({ data }) {
                 key={d}
                 className={`pl-head ${d === today ? 'is-today' : ''} ${d === day ? 'is-picked' : ''}`}
                 title={view === 'week' ? 'Open this day' : undefined}
+                onContextMenu={(e) => openMenu(e, { kind: 'day', day: d })}
                 onClick={() => {
                   closePops()
                   setDay(d)
@@ -409,6 +595,8 @@ export function Planner({ data }) {
               onPointerMove={onLaneMove}
               onPointerUp={onLaneUp}
               onPointerCancel={() => setDragBoth(null)}
+              onPointerLeave={() => (pointer.current = null)}
+              onContextMenu={onLaneMenu}
               onDragOver={onDragOver}
               onDragLeave={(e) => !lane.current.contains(e.relatedTarget) && setHover(null)}
               onDrop={onDrop}
@@ -433,13 +621,23 @@ export function Planner({ data }) {
                     />
                   ))}
                   {columns[col].map((b) =>
-                    moving?.id === b.task.id ? null : (
-                      <Block key={b.task.id} b={b} start={b.start} end={b.end} nowMin={nowMin} isToday={d === today} asks={filled.has(b.task.id)} onPointerDown={(e) => onBlockDown(e, b, col)} />
+                    lifted.has(b.task.id) ? null : (
+                      <Block
+                        key={b.task.id}
+                        b={b}
+                        start={b.start}
+                        end={b.end}
+                        nowMin={nowMin}
+                        isToday={d === today}
+                        asks={filled.has(b.task.id)}
+                        picked={picked.has(b.task.id)}
+                        cut={cut.has(b.task.id)}
+                        onPointerDown={(e) => onBlockDown(e, b, col)}
+                        onContextMenu={(e) => onBlockMenu(e, b.task.id)}
+                      />
                     ),
                   )}
-                  {moving && moving.col === col && (
-                    <Block b={{ task: moving.task, col: 0, cols: 1 }} start={moving.start} end={moving.end} nowMin={nowMin} isToday={d === today} dragging />
-                  )}
+                  {moving.map((i) => i.col === col && <Block key={`m${i.task.id}`} b={{ task: i.task, col: 0, cols: 1 }} start={i.start} end={i.end} nowMin={nowMin} isToday={d === today} dragging />)}
                   {ghost && ghost.col === col && (
                     <div className="plan-ghost" style={{ top: px(ghost.start) + 1, height: Math.max(px(ghost.end - ghost.start) - 3, 12) }}>
                       <span className="num">
@@ -469,6 +667,7 @@ export function Planner({ data }) {
           day={days[quick.col]}
           today={today}
           range={quick}
+          onSave={(fn) => plan.record('new block', fn)}
           onClose={() => setQuick(null)}
           onMore={(initial) => {
             setQuick(null)
@@ -479,12 +678,15 @@ export function Planner({ data }) {
       {detailTask && (
         <BlockDetail
           task={detailTask}
+          tasks={tasks}
           anchor={detail.rect}
           today={today}
           nowMin={nowMin}
           filled={filled.has(detailTask.id)}
-          timerId={timer?.taskId}
-          onRefused={check}
+          onDelete={() => remove([detailTask.id])}
+          onDone={() => mark([detailTask.id], !detailTask.done)}
+          onRepeat={(list) => plan.record('repeat', () => repeatTask(detailTask.id, list))}
+          onMenu={(rect) => setMenu({ kind: 'block', key: Date.now(), ids: [detailTask.id], rect })}
           onClose={() => setDetail(null)}
           onEdit={() => {
             setDetail(null)
@@ -492,14 +694,19 @@ export function Planner({ data }) {
           }}
         />
       )}
-      {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} dayStart={settings.dayStart} timerId={timer?.taskId} gated={settings.sites} onClose={() => setDialog(null)} />}
+      {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} dayStart={settings.dayStart} timerId={timer?.taskId} gated={settings.sites} splits change={act.inDialog(dialog.task)} onClose={() => setDialog(null)} />}
+      {menu && menuRows().length > 0 && (
+        <ContextMenu key={menu.key} label={menu.kind === 'block' ? 'Block actions' : 'Day actions'} items={menuRows()} rect={menu.rect} walled={walled} vars={walled ? lookVars(look) : undefined} onPick={onPick} onClose={() => setMenu(null)} />
+      )}
+      {act.layer}
+      {page.layer}
       {panel === 'customize' && <CustomizePanel ntp={{ ...ntp, ...preview }} onClose={closePanel} onPreview={previewLook} />}
       {panel === 'settings' && <SettingsPanel data={data} onClose={closePanel} />}
     </div>
   )
 }
 
-function Block({ b, start, end, nowMin, isToday, asks: timeUp, dragging, onPointerDown }) {
+function Block({ b, start, end, nowMin, isToday, asks: timeUp, dragging, picked, cut, onPointerDown, onContextMenu }) {
   const len = end - start
   const short = px(len) < 44 // too short for two lines: title and length on one
   const later = saidLater(b.task)
@@ -509,7 +716,7 @@ function Block({ b, start, end, nowMin, isToday, asks: timeUp, dragging, onPoint
   const early = doneEarly(b.task)
   return (
     <div
-      className={`evt plan-block ${state} ${short ? 'short' : ''} ${dragging ? 'dragging' : ''} ${asks ? 'is-in' : ''} ${early ? 'is-early' : ''}`}
+      className={`evt plan-block ${state} ${short ? 'short' : ''} ${dragging ? 'dragging' : ''} ${asks ? 'is-in' : ''} ${early ? 'is-early' : ''} ${picked ? 'is-picked' : ''} ${cut ? 'is-cut' : ''}`}
       title={`${b.task.title}, ${minLabel(start)}–${minLabel(end)}`}
       style={{
         '--c': colorHex(b.task.color) ?? undefined,
@@ -520,6 +727,7 @@ function Block({ b, start, end, nowMin, isToday, asks: timeUp, dragging, onPoint
         width: dragging ? 'calc(100% - 6px)' : `calc(${100 / b.cols}% - 6px)`,
       }}
       onPointerDown={onPointerDown}
+      onContextMenu={onContextMenu}
     >
       <div className="evt-title">
         {b.task.done && <Check size={12} strokeWidth={2.25} />}
@@ -533,10 +741,10 @@ function Block({ b, start, end, nowMin, isToday, asks: timeUp, dragging, onPoint
 }
 
 // A task beside the day, drawn as a block. An untimed one has a tick (`onDone`).
-function PlanItem({ task, today, onOpen, onDragDone, onDone }) {
+function PlanItem({ task, today, picked, cut, onOpen, onMenu, onDragDone, onDone }) {
   return (
     <div
-      className={`evt short plan-item ${task.done ? 'is-done' : ''}`}
+      className={`evt short plan-item ${task.done ? 'is-done' : ''} ${picked ? 'is-picked' : ''} ${cut ? 'is-cut' : ''}`}
       draggable={!task.done}
       style={{ '--c': colorHex(task.color) ?? undefined }}
       onDragStart={(e) => {
@@ -545,6 +753,7 @@ function PlanItem({ task, today, onOpen, onDragDone, onDone }) {
       }}
       onDragEnd={onDragDone}
       onClick={onOpen}
+      onContextMenu={onMenu}
       title={task.done ? 'Click to edit' : 'Drag onto a day, click to edit'}
     >
       {onDone && (
@@ -573,12 +782,12 @@ function PlanItem({ task, today, onOpen, onDragDone, onDone }) {
 }
 
 // Google Calendar's quick event: name it and go, or open every field.
-function QuickBlock({ anchor, day, today, range, onClose, onMore }) {
+function QuickBlock({ anchor, day, today, range, onSave, onClose, onMore }) {
   const [title, setTitle] = useState('')
   const [priority, setPriority] = useState(3)
   const [due, setDue] = useState(null)
   const [color, setColor] = useState(null)
-  const [weekdays, setWeekdays] = useState([]) // repeat on these days up to the deadline
+  const [weekdays, setWeekdays] = useState([]) // copied to these days too
   const input = useRef(null)
 
   useEffect(() => {
@@ -599,12 +808,16 @@ function QuickBlock({ anchor, day, today, range, onClose, onMore }) {
     }
   }
 
+  const until = fields().due // 'due fri' in the title counts too
+
   async function save() {
     const f = fields()
     if (!f.title) return input.current?.focus()
-    const task = await addTask(f)
-    const days = repeatDays(f.day, f.due, weekdays)
-    if (days.length) await updateTasks((list) => withRepeats(list, task.id, days))
+    await onSave(async () => {
+      const task = await addTask(f)
+      const days = repeatDays(f.day, f.due, weekdays, today)
+      if (days.length) await repeatTask(task.id, days)
+    })
     onClose()
   }
 
@@ -640,10 +853,12 @@ function QuickBlock({ anchor, day, today, range, onClose, onMore }) {
           <span className="muted small">Deadline</span>
           <DateButton value={due} today={today} min={today} placeholder="None" clearable onChange={setDue} />
         </div>
-        {due && due > day && (
+        {canRepeat({ day, due: until }, today) && (
           <div className="quick-row">
-            <span className="muted small">Repeat</span>
-            <RepeatDays value={weekdays} onChange={setWeekdays} from={day} due={due} />
+            <span className="muted small" data-tip={REPEAT_TIP}>
+              Repeat
+            </span>
+            <RepeatDays value={weekdays} onChange={setWeekdays} from={day} due={until} today={today} short />
           </div>
         )}
         <div className="quick-row">
@@ -652,7 +867,7 @@ function QuickBlock({ anchor, day, today, range, onClose, onMore }) {
         </div>
       </div>
       <footer className="quick-foot">
-        <button type="button" className="link small" onClick={() => onMore(fields())}>
+        <button type="button" className="link small" onClick={() => onMore({ ...fields(), repeat: weekdays })}>
           More options
         </button>
         <span className="grow" />
@@ -664,11 +879,12 @@ function QuickBlock({ anchor, day, today, range, onClose, onMore }) {
   )
 }
 
-// A block's card: what it is, when it's due, and what you can do with it.
-function BlockDetail({ task, anchor, today, nowMin, filled, timerId, onRefused, onClose, onEdit }) {
+// A block's card: what it is, when it's due, and what you can do with it. ⋯ opens the right-click menu.
+function BlockDetail({ task, tasks, anchor, today, nowMin, filled, onDelete, onDone, onRepeat, onMenu, onClose, onEdit }) {
   const [weekdays, setWeekdays] = useState(null) // the Repeat row, once opened
-  const repeatable = !task.done && task.due && task.day && task.due > task.day
-  const days = weekdays ? repeatDays(task.day, task.due, weekdays) : []
+  const taken = sessionDays(tasks, task.id)
+  const repeatable = canRepeat(task, today)
+  const days = weekdays ? repeatDays(task.day, task.due, weekdays, today).filter((d) => !taken.has(d)) : []
   const start = hmToMin(task.start)
   const end = Math.min(start + (task.estimate || DEFAULT_BLOCK), DAY_MIN)
   const act = (fn) => async () => {
@@ -683,17 +899,11 @@ function BlockDetail({ task, anchor, today, nowMin, filled, timerId, onRefused, 
         <button className="icon-btn" aria-label="Edit" title="Edit" onClick={onEdit}>
           <Pencil size={14} strokeWidth={1.5} />
         </button>
-        <button
-          className="icon-btn"
-          aria-label={`Delete ${task.title}`}
-          title="Delete"
-          onClick={act(async () => {
-            const r = await removeTask(task.id)
-            if (r?.ok === false) return onRefused(r)
-            if (timerId === task.id) await send('timer:stop')
-          })}
-        >
+        <button className="icon-btn" aria-label={`Delete ${task.title}`} title="Delete" onClick={act(onDelete)}>
           <Trash2 size={14} strokeWidth={1.5} />
+        </button>
+        <button className="icon-btn" aria-label="More" title="More" aria-haspopup="menu" onClick={(e) => onMenu(keyRect(e.currentTarget))}>
+          <Ellipsis size={14} strokeWidth={1.75} />
         </button>
         <button className="icon-btn" aria-label="Close" onClick={onClose}>
           <X size={14} strokeWidth={1.75} />
@@ -741,64 +951,24 @@ function BlockDetail({ task, anchor, today, nowMin, filled, timerId, onRefused, 
         )}
         {/* Done is for after the time you meant to work: once the block is over, or once the timer has put its time in. */}
         {(canMarkDone(task, today, nowMin) || filled) && (
-          <button
-            className="chip"
-            onClick={act(async () => {
-              if (!task.done && timerId === task.id) await send('timer:stop')
-              await setDone(task.id, !task.done)
-            })}
-          >
+          <button className="chip" onClick={act(onDone)}>
             {task.done ? <Undo2 size={12} strokeWidth={1.75} /> : <Check size={12} strokeWidth={1.75} />} {task.done ? 'Not done' : 'Done'}
           </button>
         )}
         {repeatable && !weekdays && (
-          <button className="chip" onClick={() => setWeekdays([])}>
+          <button className="chip" data-tip={REPEAT_TIP} onClick={() => setWeekdays([])}>
             <Repeat size={12} strokeWidth={1.75} /> Repeat
           </button>
         )}
       </div>
       {weekdays && (
         <div className="detail-repeat">
-          <RepeatDays value={weekdays} onChange={setWeekdays} from={task.day} due={task.due} />
-          <button className="pill" disabled={!days.length} onClick={act(() => updateTasks((list) => withRepeats(list, task.id, days)))}>
+          <RepeatDays value={weekdays} onChange={setWeekdays} from={task.day} due={task.due} taken={taken} today={today} short />
+          <button className="pill" disabled={!days.length} onClick={act(() => onRepeat(days))}>
             Copy
           </button>
         </div>
       )}
     </Popover>
-  )
-}
-
-const WEEK = [
-  [1, 'M', 'Mondays'],
-  [2, 'T', 'Tuesdays'],
-  [3, 'W', 'Wednesdays'],
-  [4, 'T', 'Thursdays'],
-  [5, 'F', 'Fridays'],
-  [6, 'S', 'Saturdays'],
-  [0, 'S', 'Sundays'],
-]
-const EVERY_DAY = WEEK.map(([d]) => d)
-
-// Which days a block repeats on, up to its deadline: each weekday, or every day at once. The count
-// is how many sessions that adds.
-function RepeatDays({ value, onChange, from, due }) {
-  const all = value.length === EVERY_DAY.length
-  const added = repeatDays(from, due, value).length
-  const flip = (d) => onChange(value.includes(d) ? value.filter((x) => x !== d) : [...value, d])
-  return (
-    <div className="repeat" role="group" aria-label={`Repeat until ${due}`}>
-      <button type="button" className="repeat-all" aria-pressed={all} onClick={() => onChange(all ? [] : EVERY_DAY)}>
-        Every day
-      </button>
-      <span className="repeat-week">
-        {WEEK.map(([d, letter, name]) => (
-          <button type="button" key={d} className="repeat-day" aria-pressed={value.includes(d)} aria-label={name} title={name} onClick={() => flip(d)}>
-            {letter}
-          </button>
-        ))}
-        {added > 0 && <span className="num muted small repeat-n">+{added}</span>}
-      </span>
-    </div>
   )
 }

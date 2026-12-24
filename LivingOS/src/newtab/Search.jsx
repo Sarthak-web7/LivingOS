@@ -1,7 +1,8 @@
 import { BarChart3, CalendarDays, Circle, History, Search as SearchIcon, Settings as Cog, SlidersHorizontal, X } from 'lucide-react'
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { buildRows, classify, googleSearchUrl, matchHistory, parseGoogleSuggest, splitMatch, suggestUrl } from '../shared/omnibox.js'
-import { forgetSearch, rememberSearch } from '../shared/ntp.js'
+import { clearSearches, forgetSearch, rememberSearch, restoreSearches } from '../shared/ntp.js'
+import { searchMenu } from '../shared/pageMenu.js'
 import { hostOf } from '../shared/sites.js'
 import { send } from '../shared/store.js'
 import { Favicon } from '../ui/Favicon.jsx'
@@ -10,8 +11,9 @@ import { go } from '../ui/hooks.js'
 const PAGE_ICONS = { '/plan': CalendarDays, '/time': BarChart3, '/settings': Cog, customize: SlidersHorizontal }
 const googleCache = new Map()
 
-// The search box: Google search, addresses, your history, and your tasks, in one place.
-export const SearchBox = forwardRef(function SearchBox({ data, onCustomize }, ref) {
+// The search box: Google search, addresses, your history, and your tasks, in one place. `onMenu(e, label, items,
+// onPick)` opens a suggestion's right-click menu, `offer(message, back)` a note with Undo.
+export const SearchBox = forwardRef(function SearchBox({ data, onCustomize, onEdit, onMenu, offer }, ref) {
   const { ntp, recent, tasks } = data
   const [typed, setTyped] = useState('')
   const [sel, setSel] = useState(-1)
@@ -19,6 +21,8 @@ export const SearchBox = forwardRef(function SearchBox({ data, onCustomize }, re
   // The box takes focus when the tab opens, but the list waits for a click or a key,
   // so the day strip under it stays in view.
   const [engaged, setEngaged] = useState(false)
+  // Whether anything was typed since it took the focus. Until then the page's keys work (useShortcuts.js).
+  const [touched, setTouched] = useState(false)
   const [google, setGoogle] = useState([])
   const [history, setHistory] = useState([])
   const [bookmarks, setBookmarks] = useState([])
@@ -131,7 +135,30 @@ export const SearchBox = forwardRef(function SearchBox({ data, onCustomize }, re
     }
   }
 
+  async function openWindow(row) {
+    if (row.kind !== 'url') await rememberSearch(row.text)
+    chrome.windows.create({ url: row.kind === 'url' ? row.url : googleSearchUrl(row.text) })
+  }
+
+  // The list stays while its menu is open: the focus goes to the menu, and comes back here after.
+  function onRowMenu(e, row) {
+    const does = {
+      open: () => activate(row),
+      'open-tab': () => activate(row, true),
+      'open-window': () => openWindow(row),
+      copy: () => navigator.clipboard.writeText(row.url ?? row.text).catch(() => {}),
+      edit: () => onEdit(row.id),
+      forget: () => forgetSearch(row.text),
+      'forget-all': async () => {
+        const list = await clearSearches()
+        offer('Recent searches cleared', () => restoreSearches(list))
+      },
+    }
+    onMenu(e, 'Suggestion actions', searchMenu(row), ({ id }) => does[id]())
+  }
+
   function onKeyDown(e) {
+    if (e.key === 'Enter' && e.ctrlKey && !touched) return // Mark done, for the task under the mouse
     if (e.key === 'ArrowDown' && !engaged) {
       e.preventDefault()
       setEngaged(true)
@@ -171,11 +198,17 @@ export const SearchBox = forwardRef(function SearchBox({ data, onCustomize }, re
           aria-controls="search-list"
           aria-activedescendant={sel >= 0 ? `sug-${sel}` : undefined}
           aria-label="Search Google or type a URL"
-          onChange={(e) => change(e.target.value)}
+          data-idle={touched ? undefined : ''}
+          onChange={(e) => {
+            setTouched(true)
+            change(e.target.value)
+          }}
           onKeyDown={onKeyDown}
           onFocus={() => setFocused(true)}
           onMouseDown={() => setEngaged(true)}
-          onBlur={() => {
+          onBlur={(e) => {
+            if (e.relatedTarget?.closest('.ctx')) return
+            setTouched(false)
             setFocused(false)
             setEngaged(false)
             setSel(-1)
@@ -198,6 +231,7 @@ export const SearchBox = forwardRef(function SearchBox({ data, onCustomize }, re
                 typed={typed}
                 selected={i === sel}
                 onHover={() => setSel(i)}
+                onMenu={(e) => onRowMenu(e, row)}
                 onPick={(newTab) => activate(row, newTab || ntp.newTab)}
               />
             ))}
@@ -208,7 +242,7 @@ export const SearchBox = forwardRef(function SearchBox({ data, onCustomize }, re
   )
 })
 
-function Row({ id, row, typed, selected, onHover, onPick }) {
+function Row({ id, row, typed, selected, onHover, onMenu, onPick }) {
   const pick = (e) => onPick(e.ctrlKey || e.metaKey || e.button === 1)
   return (
     <li
@@ -219,6 +253,7 @@ function Row({ id, row, typed, selected, onHover, onPick }) {
       onMouseMove={selected ? undefined : onHover}
       onMouseDown={(e) => e.preventDefault()}
       onClick={pick}
+      onContextMenu={onMenu}
       onAuxClick={(e) => e.button === 1 && pick(e)}
     >
       <span className="sug-icon">

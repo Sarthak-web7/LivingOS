@@ -33,6 +33,15 @@ export async function rememberSearch(query) {
   await chrome.storage.local.set({ recentSearches: pushRecent(recentSearches, query) })
 }
 
+// Forgets them all, and gives them back for Undo.
+export async function clearSearches() {
+  const { recentSearches = [] } = await chrome.storage.local.get('recentSearches')
+  await chrome.storage.local.set({ recentSearches: [] })
+  return recentSearches
+}
+
+export const restoreSearches = (list) => chrome.storage.local.set({ recentSearches: list })
+
 export async function forgetSearch(query) {
   const { recentSearches = [] } = await chrome.storage.local.get('recentSearches')
   await chrome.storage.local.set({ recentSearches: recentSearches.filter((q) => q !== query) })

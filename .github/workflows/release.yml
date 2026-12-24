@@ -1,0 +1,47 @@
+name: Release
+
+# Pushing a tag such as v0.2.0 builds the extension and publishes livingos.zip, ready to load in Chrome.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Check that the tag, package.json and the manifest agree
+        working-directory: LivingOS
+        run: |
+          package=$(node -p "require('./package.json').version")
+          manifest=$(node -p "require('./public/manifest.json').version")
+          if [ "$GITHUB_REF_NAME" != "v$package" ] || [ "$package" != "$manifest" ]; then
+            echo "::error::tag $GITHUB_REF_NAME, package.json $package, manifest $manifest"
+            exit 1
+          fi
+
+      - name: Test and build
+        working-directory: LivingOS
+        run: |
+          npm ci
+          npm test
+          npm run build
+
+      - name: Zip it
+        run: |
+          mkdir release
+          mv LivingOS/dist release/livingos
+          cp LICENSE CREDITS.md PRIVACY.md release/livingos/
+          cd release && zip -qr livingos.zip livingos
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" release/livingos.zip --title "LivingOS $GITHUB_REF_NAME" --generate-notes

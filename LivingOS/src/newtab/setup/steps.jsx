@@ -16,9 +16,10 @@ import { siteName, siteNames, toDomain } from '../../shared/sites.js'
 import { addTask, removeTask } from '../../shared/tasks.js'
 import { siteDomain } from '../../shared/tasksites.js'
 import { thumbSrc, wallpaperChoice, WALLPAPERS } from '../../shared/wallpaper.js'
+import { AiKey } from '../../ui/AiKey.jsx'
 import { DateButton, dayText } from '../../ui/DatePicker.jsx'
 import { Favicon } from '../../ui/Favicon.jsx'
-import { calendarStatus, connectCalendar } from '../../ui/gcal.js'
+import { calendarBuilt, calendarStatus, connectCalendar } from '../../ui/gcal.js'
 import { Stepper } from '../../ui/Stepper.jsx'
 import { Toggle } from '../../ui/Toggle.jsx'
 import { Overlay, sampleOverlays } from './Overlay.jsx'
@@ -387,7 +388,7 @@ export function TodayStep({ data, s, day, planned, later, now, habits, heading, 
           ))}
         </ul>
       )}
-      <CalendarRow gcal={data.gcal} now={now} />
+      {calendarBuilt() && <CalendarRow gcal={data.gcal} now={now} />}
     </>
   )
 }
@@ -468,6 +469,7 @@ export function ReachStep({ data, s, set, planned, now, heading }) {
           )}
         </div>
       </div>
+      <AiKey ai={data.ai} className="su-group su-ai" />
     </>
   )
 }
@@ -504,8 +506,15 @@ export function ReadyStep({ data, s, day, planned, loosened, heading, onEdit }) 
         <summary>What leaves this computer</summary>
         <ul>
           <li>What you type in the search box goes to Google for suggestions. You can turn that off in Customize.</li>
-          <li>When you open YouTube for a task, each video's title and channel go to Google's Gemini with that task's title, notes and next step, to check that it fits.</li>
-          <li>Google Calendar, if you connect it, syncs with Google.</li>
+          {data.ai.on ? (
+            <>
+              <li>When you open YouTube for a task, each video's title and channel go to Google's Gemini with that task's title and notes, to check that it fits.</li>
+              <li>What you write in Tell LivingOS goes to Gemini with your tasks' titles and times.</li>
+            </>
+          ) : (
+            <li>AI is off. Nothing goes to Google's Gemini unless you add a key.</li>
+          )}
+          {calendarBuilt() && <li>Google Calendar, if you connect it, syncs with Google.</li>}
           <li>Everything else, your history and your goal included, stays here.</li>
         </ul>
       </details>

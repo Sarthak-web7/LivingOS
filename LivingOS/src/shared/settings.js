@@ -95,3 +95,12 @@ export async function saveSettings(next) {
   })
   return loosened
 }
+
+// Changes a few settings on top of what's already decided, so a loosening that waits for tomorrow stays. `change`
+// turns the settings into the fields to set.
+export async function changeSettings(change) {
+  const cur = await getSettings()
+  const { pending } = await chrome.storage.local.get('pending')
+  const base = pending?.settings ?? cur
+  return saveSettings({ ...base, ...change(base) })
+}

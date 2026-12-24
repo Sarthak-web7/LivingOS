@@ -5,7 +5,7 @@ import { estimate } from '../shared/format.js'
 import { goalText } from '../shared/goal.js'
 import { saveRitual } from '../shared/ritual.js'
 import { crossedToday, daysLeft, isUrgent, leftText, tallySlots } from '../shared/tally.js'
-import { crossDay, deadlineTasks, todayTasks, toPlace } from '../shared/tasks.js'
+import { deadlineTasks, todayTasks, toPlace } from '../shared/tasks.js'
 import { Dialog } from '../ui/Dialog.jsx'
 import { PriorityIcon } from '../ui/Priority.jsx'
 import { Tally } from '../ui/Tally.jsx'
@@ -78,8 +78,8 @@ export function PlanNudge({ data, onPlan, onClose }) {
   )
 }
 
-// Evening: one mark per deadline, scratched out by hand.
-export function TallyDialog({ data, onClose }) {
+// Evening: one mark per deadline, scratched out by hand (`onCross(id)`).
+export function TallyDialog({ data, onCross, onClose }) {
   const { tasks, today } = data
   useEffect(() => {
     saveRitual({ tallySeen: today })
@@ -130,7 +130,7 @@ export function TallyDialog({ data, onClose }) {
                 {t.priority < 3 && <PriorityIcon level={t.priority} size={12} />}
                 <span className={`num small ${urgent ? 'amber-c' : 'muted'}`}>{leftText(daysLeft(t, today))}</span>
               </div>
-              <Tally slots={slots} size={slots.length > 40 ? 'sm' : 'lg'} seed={t.id} urgent={urgent} onCross={slots.includes('today') ? () => crossDay(t.id, today) : undefined} />
+              <Tally slots={slots} size={slots.length > 40 ? 'sm' : 'lg'} seed={t.id} urgent={urgent} onCross={slots.includes('today') ? () => onCross(t.id) : undefined} />
             </li>
           )
         })}

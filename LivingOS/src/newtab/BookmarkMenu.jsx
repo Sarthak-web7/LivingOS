@@ -1,9 +1,9 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useLayoutEffect, useRef, useState } from 'react'
 import { BAR_ID, findNode, isFolder } from '../shared/bookmarks.js'
+import { isMenuKey, keyRect, menuRect } from '../ui/ContextMenu.jsx'
 import { Popover } from '../ui/Popover.jsx'
 import { BookmarkButton } from './BookmarkButton.jsx'
-import { isMenuKey, keyRect, menuRect } from './BookmarkContextMenu.jsx'
 import { useBookmarkDrag } from './useBookmarkDrag.js'
 
 // A folder's dropdown, hanging from its slot on the island. Subfolders open in place, with a back

@@ -280,3 +280,10 @@ test("a listed site's island counts down the day's limit; past it, the distracte
   const past = at(3900, 'https://www.reddit.com/')
   assert.deepEqual([past.minutes, past.planned], ['1h 05m', 'distracted today'])
 })
+
+test('"Tell LivingOS" is offered only with a Gemini key saved', () => {
+  for (const url of [LECTURE, 'https://example.com/']) {
+    assert.equal(view({ url, ctx: ctx({ ai: true }) }).ai, true)
+    assert.equal(view({ url }).ai, false)
+  }
+})

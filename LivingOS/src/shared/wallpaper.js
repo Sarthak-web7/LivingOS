@@ -61,6 +61,12 @@ export function wallpaperChoice(value) {
   return 'none'
 }
 
+// The built-in after `value`, round to the first again; the first when it's none of them.
+export function wallpaperAfter(value) {
+  const at = WALLPAPERS.findIndex((w) => w.id === value)
+  return WALLPAPERS[(at + 1) % WALLPAPERS.length]
+}
+
 export function normalizeLook(ntp = {}) {
   const look = {}
   for (const [key, [min, max]] of Object.entries(LOOK_RANGES)) {

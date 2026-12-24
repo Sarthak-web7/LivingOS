@@ -31,7 +31,8 @@ const NO_NOTICE = { ask: null, note: null }
 // What the page in `tabId` at `url` shows, or null for nothing. Every web page has an island: a
 // task's sites count, a listed site shows what's left of the day's limit, and everywhere else a quiet
 // one shows the day so far and today's tasks to start the timer for.
-//   ctx          the same context step() takes (tasks, distraction list, settings.island, now), and limitSec
+//   ctx          the same context step() takes (tasks, distraction list, settings.island, now), limitSec, and
+//                ai: whether a Gemini key is saved, so "Tell LivingOS" is offered
 //   dismissedAt  when × was pressed in this tab: hidden until a newer arrival, question or timer
 //   spots        the corner chosen per site: { host: 'br'|'bl'|'tr'|'tl' }
 //   ask          the "Done?" question's state (plan.js nextAsk), asked on every tab
@@ -102,6 +103,7 @@ export function islandView({ tabId, url, track, timer, day, ctx, dismissedAt = 0
     choices,
     starts: [],
     buttons,
+    ai: Boolean(ctx.ai),
     spot,
     done,
   }
@@ -136,6 +138,7 @@ function quietView(distract, visits, day, ctx, spot, question, note) {
     starts,
     visit: distract && visits, // a pick starts a visit for that task, not the timer
     buttons: starts.length ? ['start'] : [],
+    ai: Boolean(ctx.ai),
     spot,
     done: false,
   }

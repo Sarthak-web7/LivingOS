@@ -236,7 +236,7 @@ function card(v) {
     v.planned && !quiet(v) ? h('div', 'prog', h('span')) : null,
     v.buttons.includes('start') ? startList(v) : null,
     acts.length ? h('div', 'acts', ...acts.map((name) => actionButton(v, name))) : null,
-    button('tell', 'tell', openChat, 'Tell LivingOS'),
+    v.ai ? button('tell', 'tell', openChat, 'Tell LivingOS') : null, // needs your Gemini key (shared/aiKey.js)
   )
   return box
 }

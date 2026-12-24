@@ -2,8 +2,9 @@ import { Check } from 'lucide-react'
 import { knownColor, TASK_COLORS } from '../shared/colors.js'
 import './events.css'
 
-// A row of colours to give a task, the first one meaning none. Arrow keys move between them.
-export function ColorSwatches({ value: raw, onChange, size = 'md' }) {
+// A row of colours to give a task, the first one meaning none. Arrow keys move between them. `mixed` is for
+// several tasks that differ: none is ticked.
+export function ColorSwatches({ value: raw, mixed = false, onChange, size = 'md' }) {
   const value = knownColor(raw) // a key from an older palette shows as no colour
   const options = [null, ...TASK_COLORS.map((c) => c.key)]
   const at = Math.max(options.indexOf(value ?? null), 0)
@@ -23,7 +24,7 @@ export function ColorSwatches({ value: raw, onChange, size = 'md' }) {
       <button
         type="button"
         role="radio"
-        aria-checked={!value}
+        aria-checked={!value && !mixed}
         tabIndex={!value ? 0 : -1}
         className="swatch swatch-none"
         title="No colour"

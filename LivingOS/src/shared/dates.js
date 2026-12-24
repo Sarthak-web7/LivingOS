@@ -44,6 +44,42 @@ export function daysUntil(key, today = dayKey()) {
   return Math.round((parseKey(key) - parseKey(today)) / 86400000)
 }
 
+// 'Today', 'Tomorrow', 'Fri 25 Dec', 'Mon 4 Jan 2027'
+export function dayText(key, today = dayKey()) {
+  if (!key) return ''
+  const d = daysUntil(key, today)
+  if (d === 0) return 'Today'
+  if (d === 1) return 'Tomorrow'
+  if (d === -1) return 'Yesterday'
+  const date = parseKey(key)
+  const sameYear = date.getFullYear() === parseKey(today).getFullYear()
+  return date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
+}
+
+// The next `weekday` (0 Sun … 6 Sat) after today.
+function next(today, weekday) {
+  const ahead = (weekday - parseKey(today).getDay() + 7) % 7 || 7
+  return addDays(today, ahead)
+}
+
+// Dates to pick without a calendar, as [label, key]: for the day of a task ('day') or for its deadline.
+export function quickDays(today, kind) {
+  if (kind === 'day') {
+    return [
+      ['Today', today],
+      ['Tomorrow', addDays(today, 1)],
+      ['Next Monday', next(today, 1)],
+    ]
+  }
+  return [
+    ['Tomorrow', addDays(today, 1)],
+    ['Friday', next(today, 5)],
+    ['In a week', addDays(today, 7)],
+    ['In 2 weeks', addDays(today, 14)],
+    ['In a month', addDays(today, 30)],
+  ]
+}
+
 // 'Thursday 19 December'
 export function longDate(date = new Date()) {
   return new Date(date).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })

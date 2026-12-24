@@ -1,47 +1,15 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { addDays, dayKey, daysUntil, parseKey } from '../shared/dates.js'
+import { addDays, dayKey, dayText, parseKey, quickDays } from '../shared/dates.js'
 import { Popover } from './Popover.jsx'
+
+export { dayText }
 
 const WEEK = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
 
-// 'Today', 'Tomorrow', 'Fri 25 Dec', 'Mon 4 Jan 2027'
-export function dayText(key, today = dayKey()) {
-  if (!key) return ''
-  const d = daysUntil(key, today)
-  if (d === 0) return 'Today'
-  if (d === 1) return 'Tomorrow'
-  if (d === -1) return 'Yesterday'
-  const date = parseKey(key)
-  const sameYear = date.getFullYear() === parseKey(today).getFullYear()
-  return date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
-}
-
-// The next `weekday` (0 Sun … 6 Sat) after today.
-function next(today, weekday) {
-  const ahead = (weekday - parseKey(today).getDay() + 7) % 7 || 7
-  return addDays(today, ahead)
-}
-
-export function quickDays(today, kind) {
-  if (kind === 'day') {
-    return [
-      ['Today', today],
-      ['Tomorrow', addDays(today, 1)],
-      ['Next Monday', next(today, 1)],
-    ]
-  }
-  return [
-    ['Tomorrow', addDays(today, 1)],
-    ['Friday', next(today, 5)],
-    ['In a week', addDays(today, 7)],
-    ['In 2 weeks', addDays(today, 14)],
-    ['In a month', addDays(today, 30)],
-  ]
-}
-
-// A month grid, Monday first. Days before `min` can't be picked; days in `marks` get a dot.
-export function Calendar({ value, onChange, today = dayKey(), min, marks }) {
+// A month grid, Monday first. Days before `min` can't be picked; days in `marks` get a dot. `onMenu(e, key)` hears
+// a right-click on one.
+export function Calendar({ value, onChange, today = dayKey(), min, marks, onMenu }) {
   const [month, setMonth] = useState(() => {
     const d = parseKey(value ?? today)
     return new Date(d.getFullYear(), d.getMonth(), 1)
@@ -91,6 +59,7 @@ export function Calendar({ value, onChange, today = dayKey(), min, marks }) {
               aria-pressed={key === value}
               aria-label={d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}
               onClick={() => onChange(key)}
+              onContextMenu={onMenu && ((e) => onMenu(e, key))}
             >
               {d.getDate()}
             </button>

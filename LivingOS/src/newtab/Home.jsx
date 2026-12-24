@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { longDate } from '../shared/dates.js'
 import { hm } from '../shared/format.js'
-import { ritualDue } from '../shared/ritual.js'
+import { sideMenu, statsMenu } from '../shared/pageMenu.js'
+import { DAY_MIN, DEFAULT_BLOCK, minLabel } from '../shared/plan.js'
+import { blockMenu, isOnce, slotMenu, workMenu } from '../shared/planMenu.js'
+import { ritualDue, tallyOpen, toCross } from '../shared/ritual.js'
 import { nowAndNext } from '../shared/tasks.js'
 import { go, useNow } from '../ui/hooks.js'
 import '../ui/events.css'
@@ -12,19 +15,23 @@ import { DeadlineList, TopPriority } from './Deadlines.jsx'
 import { Greeting } from './Greeting.jsx'
 import { ReviewDialog } from './Review.jsx'
 import { PlanNudge, TallyDialog } from './Rituals.jsx'
-import { Schedule } from './Schedule.jsx'
+import { Schedule, slotAt } from './Schedule.jsx'
 import { SearchBox } from './Search.jsx'
 import { SettingsPanel } from './Settings.jsx'
 import { TaskDialog } from './TaskDialog.jsx'
 import { TopNav } from './TopNav.jsx'
+import { usePage } from './usePage.jsx'
+import { usePointed } from './usePointed.js'
+import { useTaskActions } from './useTaskActions.jsx'
 import { GlassDefs, useWallpaper } from './Wallpaper.jsx'
 import './ntp.css'
 import './wallpaper.css'
 
 // The new tab: the search box first, like a browser's own, with today's productive and distracted
 // time beside it. Under it, today as a calendar (tasks are added by clicking an hour), and beside
-// that your top-priority deadlines counting down.
-export function Home({ data, settingsOpen = false }) {
+// that your top-priority deadlines counting down. Right-click anything for what you can do with it; the
+// keys (shared/shortcuts.js) act on the task under the mouse.
+export function Home({ data, settingsOpen = false, onShortcuts }) {
   const now = useNow(1000)
   const [dialog, setDialog] = useState(null) // { task } to edit, { initial } to add
   const [customizing, setCustomizing] = useState(false)
@@ -52,8 +59,11 @@ export function Home({ data, settingsOpen = false }) {
   const { walled, look } = useWallpaper(ntp, preview)
 
   const add = (initial = {}) => setDialog({ initial })
+  const addAt = (start) => add({ day: today, start: minLabel(start), estimate: Math.min(DEFAULT_BLOCK, DAY_MIN - start) })
   const side = ntp.sites || ntp.deadlines
   const edit = (task) => setDialog({ task })
+  const act = useTaskActions({ data, now, onEdit: edit })
+  const { plan, at, filled } = act
   const openTask = (id) => {
     const task = tasks.find((t) => t.id === id)
     if (task) setDialog({ task })
@@ -79,10 +89,96 @@ export function Home({ data, settingsOpen = false }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reviewDue, due.tally, due.plan, settingsOpen])
 
+  // ----- Keys, on the task under the mouse or the one the keyboard is on -----
+  const pointed = usePointed()
+  function pointedTask() {
+    const el = pointed()?.el.closest('[data-task]')
+    const task = tasks.find((t) => t.id === el?.dataset.task)
+    return task ? { task, row: 'work' in el.dataset } : null // `row`: a deadline's, not a block's
+  }
+  // The search has the cursor when a tab opens: let it go, or the next Ctrl+V would be for the search.
+  const take = (mode) => () => {
+    const p = getSelection().isCollapsed && pointedTask()
+    if (!p || p.row) return false
+    act.take([p.task.id], mode)
+    if (document.activeElement?.matches('.search-input')) document.activeElement.blur()
+  }
+  // Not on a repeat's row: it stands for all its sessions, and its menu says so.
+  const onOne = (fn) => () => {
+    const p = pointedTask()
+    if (!p || (p.row && !isOnce(p.task, tasks))) return false
+    fn([p.task.id])
+  }
+  function pasteHere() {
+    if (!plan.clip) return false
+    const p = pointed()
+    const lane = p?.y !== undefined && p.el.closest('.sched-lane')
+    act.paste({ day: today, start: lane ? slotAt(lane, p.y) : undefined })
+  }
+
+  const page = usePage({
+    page: 'home',
+    data,
+    act,
+    walled,
+    look,
+    pointed: () => pointedTask()?.task.id,
+    run: {
+      'new-task': () => add(),
+      home: () => search.current?.focus(),
+      customize: openCustomize,
+      settings: () => go('/settings'),
+      shortcuts: onShortcuts,
+      copy: take('copy'),
+      cut: take('cut'),
+      paste: pasteHere,
+      duplicate: () => {
+        const p = pointedTask()
+        if (!p || p.row) return false
+        act.again([p.task.id])
+      },
+      done: onOne(act.toggleDone),
+      delete: onOne(act.remove),
+    },
+  })
+
+  // ----- Right-click menus -----
+  const onTaskMenu = (e, task) =>
+    page.openMenu(e, 'Task actions', blockMenu({ tasks: [task], all: tasks, filled, at, timer, gated: settings.sites, page: 'home' }), (row, inside, rect) => act.doTasks(row, inside, [task.id], rect))
+  const onSlotMenu = (e, start) =>
+    page.openMenu(
+      e,
+      'Day actions',
+      slotMenu({ day: today, all: tasks, clip: plan.clip, at, undo: plan.undoLabel, redo: plan.redoLabel, page: 'home' }),
+      (row, inside, rect) => {
+        if (row.id === 'new') addAt(start)
+        else if (row.id === 'plan') go('/plan')
+        else act.doDay(row, inside, { day: today, start }, rect)
+      },
+      { slot: start },
+    )
+  const waiting = tallyOpen(settings, now) ? toCross(tasks, today) : []
+  const onWorkMenu = (e, task) =>
+    page.openMenu(e, 'Task actions', workMenu({ task, all: tasks, filled, at, timer, gated: settings.sites, crossable: waiting.some((t) => t.id === task.id) }), (row, inside, rect) => act.doWork(row, inside, task.id, rect))
+  const onStatsMenu = (e) => {
+    const task = timer && tasks.find((t) => t.id === timer.taskId)
+    page.openMenu(e, 'Time actions', statsMenu({ timer, task, startable: page.startable }), (row) => {
+      if (row.id === 'edit') edit(task)
+      else if (row.id === 'hide') page.showPart('sites', false)
+      else page.onPagePick(row)
+    })
+  }
+  const onSideMenu = (e) =>
+    page.openMenu(e, 'Panel actions', sideMenu({ waiting: waiting.length }), (row) => {
+      if (row.id === 'tally') setRitual('tally')
+      else if (row.id === 'hide') page.showPart('deadlines', false)
+      else page.onPagePick(row)
+    })
+
   // Typing anywhere on the page goes into the search box, as on Chrome's own new tab.
   useEffect(() => {
     const onKey = (e) => {
-      if (busy) return
+      if (busy || e.defaultPrevented || document.querySelector('.dialog, .ctx, .date-pop')) return
       if (e.target.closest('input, textarea, [contenteditable]')) return
       if (e.ctrlKey || e.metaKey || e.altKey) return
       if (e.key === '/' || (e.key.length === 1 && e.key !== ' ')) {
@@ -100,7 +196,7 @@ export function Home({ data, settingsOpen = false }) {
       {ntp.bookmarks && <BookmarksBar walled={walled} look={look} onBusy={setBmBusy} />}
       <header className="top">
         <span className="top-date muted">{longDate(now)}</span>
-        <TopNav data={data} onCustomize={openCustomize} onSettings={() => go('/settings')} onRitual={setRitual} onTask={openTask} />
+        <TopNav data={data} onCustomize={openCustomize} onSettings={() => go('/settings')} onRitual={setRitual} onTask={openTask} onMenu={page.openMenu} offer={act.offer} />
       </header>
 
       {ntp.header === 'greeting' && <Greeting now={now} name={ntp.name} />}
@@ -109,24 +205,40 @@ export function Home({ data, settingsOpen = false }) {
 
       <main className={`ntp-grid ${side ? '' : 'solo'}`}>
         <div className="ntp-search">
-          <SearchBox ref={search} data={data} onCustomize={openCustomize} />
+          <SearchBox ref={search} data={data} onCustomize={openCustomize} onEdit={openTask} onMenu={page.openMenu} offer={act.offer} />
         </div>
-        {ntp.sites && <DayStats data={data} now={now} />}
-        {ntp.plan && <Schedule data={data} now={now} current={current} onAdd={add} onEdit={edit} />}
+        {ntp.sites && <DayStats data={data} now={now} onMenu={onStatsMenu} />}
+        {ntp.plan && (
+          <Schedule
+            data={data}
+            now={now}
+            current={current}
+            filled={filled}
+            cut={act.cut}
+            held={page.menu?.slot}
+            onAdd={addAt}
+            onEdit={edit}
+            onToggle={(task) => act.mark([task.id], !task.done)}
+            onMenu={onTaskMenu}
+            onSlotMenu={onSlotMenu}
+          />
+        )}
         {ntp.deadlines && (
-          <aside className="ntp-side" aria-label="Deadlines">
-            <TopPriority data={data} now={now} onEdit={edit} onTally={() => setRitual('tally')} />
-            <DeadlineList data={data} onEdit={edit} />
+          <aside className="ntp-side" aria-label="Deadlines" onContextMenu={onSideMenu}>
+            <TopPriority data={data} now={now} onEdit={edit} onTally={() => setRitual('tally')} onCross={act.cross} onMenu={onWorkMenu} />
+            <DeadlineList data={data} onEdit={edit} onMenu={onWorkMenu} />
           </aside>
         )}
       </main>
 
-      {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} dayStart={settings.dayStart} timerId={timer?.taskId} gated={settings.sites} onClose={() => setDialog(null)} />}
+      {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={tasks} today={today} dayStart={settings.dayStart} timerId={timer?.taskId} gated={settings.sites} splits change={act.inDialog(dialog.task)} onClose={() => setDialog(null)} />}
       {customizing && <CustomizePanel ntp={{ ...ntp, ...preview }} onClose={closeCustomize} onPreview={previewLook} />}
       {settingsOpen && <SettingsPanel data={data} onClose={() => go('/')} />}
       {ritual === 'plan' && <PlanNudge data={data} onPlan={() => go('/plan')} onClose={closeRitual} />}
-      {ritual === 'tally' && <TallyDialog data={data} onClose={closeRitual} />}
+      {ritual === 'tally' && <TallyDialog data={data} onCross={act.cross} onClose={closeRitual} />}
       {ritual === 'review' && <ReviewDialog data={data} onClose={closeRitual} />}
+      {act.layer}
+      {page.layer}
     </div>
   )
 }

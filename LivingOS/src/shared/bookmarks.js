@@ -1,5 +1,6 @@
 // The bookmarks bar, decided without Chrome: which nodes show, where a click opens, what fits,
 // where a drop lands and what the right-click menu offers. Nodes are chrome.bookmarks tree nodes.
+import { grouped } from './menu.js'
 import { hostOf } from './sites.js'
 
 // Chrome's fixed folder ids.
@@ -140,17 +141,6 @@ export function directBookmarks(folder) {
 }
 
 const item = (id, label, disabled) => (disabled ? { id, label, disabled: true } : { id, label })
-const SEP = { sep: true }
-
-// Groups separated by {sep:true}, with empty groups dropped.
-function grouped(...groups) {
-  const out = []
-  for (const g of groups.filter((g) => g.length)) {
-    if (out.length) out.push(SEP)
-    out.push(...g)
-  }
-  return out
-}
 
 // The right-click menu for a bookmark, a folder, or empty space (null).
 export function menuFor(node) {

@@ -16,7 +16,7 @@ export function useNow(ms = 1000) {
   return now
 }
 
-const KEYS = ['settings', 'pending', 'tasks', 'timer', 'passes', 'taskTime', 'ntp', 'recentSearches', 'ritual', 'gcal', 'gcalBusy', 'inbox', 'doneAsk', 'worth', 'gatedDomains']
+const KEYS = ['settings', 'pending', 'tasks', 'timer', 'passes', 'taskTime', 'ntp', 'recentSearches', 'ritual', 'gcal', 'gcalBusy', 'inbox', 'doneAsk', 'worth', 'gatedDomains', 'ai']
 
 // Everything a page needs from storage, kept live. Null until the first read lands
 // (a few milliseconds; pages render nothing until then rather than a spinner).
@@ -49,6 +49,7 @@ export function useData() {
         inbox: raw.inbox ?? emptyInbox(), // notifications (notices.js), written by the worker
         doneAsk: raw.doneAsk ?? null, // "Done with it?" (plan.js nextAsk), for the list's Needs you
         worth: raw.worth ?? [], // "Worth it?" answers (worth.js), for the gate's countdown
+        ai: raw.ai ?? { on: false }, // whether a Gemini key is saved (aiKey.js)
         gated: raw.gatedDomains ?? settings.sites, // the listed sites shut right now (none before the limit), from the worker
       })
     }

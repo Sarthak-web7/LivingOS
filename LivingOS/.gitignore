@@ -25,3 +25,6 @@ dist-ssr
 
 # Brainstorm mockups
 .superpowers/
+
+# Python
+__pycache__/

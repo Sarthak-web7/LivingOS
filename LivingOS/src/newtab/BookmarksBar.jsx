@@ -16,9 +16,9 @@ import {
 import { hostOf } from '../shared/sites.js'
 import { lookVars } from '../shared/wallpaper.js'
 import { openAll, openUrl, removeNode, restoreNode, useBookmarkTree } from '../ui/bookmarkStore.js'
+import { ContextMenu, isMenuKey, keyRect, menuRect } from '../ui/ContextMenu.jsx'
 import { Toast } from '../ui/Toast.jsx'
 import { BookmarkButton } from './BookmarkButton.jsx'
-import { BookmarkContextMenu, isMenuKey, keyRect, menuRect } from './BookmarkContextMenu.jsx'
 import { BookmarkDialog } from './BookmarkDialog.jsx'
 import { BookmarkMenu } from './BookmarkMenu.jsx'
 import { useBookmarkDrag } from './useBookmarkDrag.js'
@@ -148,7 +148,7 @@ export function BookmarksBar({ walled, look, onBusy }) {
   // Esc puts focus back where the menu came from; a click elsewhere leaves it where you clicked.
   const closeMenu = useCallback(() => {
     const from = menuRef.current?.from
-    if (from?.isConnected && document.activeElement?.closest?.('.bm-ctx')) from.focus({ preventScroll: true })
+    if (from?.isConnected && document.activeElement?.closest?.('.ctx')) from.focus({ preventScroll: true })
     setMenu(null)
   }, [])
   // A dialog takes over from any dropdown, as Chrome's do.
@@ -177,7 +177,22 @@ export function BookmarksBar({ walled, look, onBusy }) {
     restoreNode(toast.undo).catch(() => {})
     setToast(null)
   }
-  const pick = (id) => {
+  // Ctrl+Z too while the note shows: it says the last thing done was this, not a change to a task.
+  const undoRef = useRef(undo)
+  undoRef.current = undo
+  useEffect(() => {
+    if (!toast) return
+    const onKey = (e) => {
+      if (e.key.toLowerCase() !== 'z' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || e.target.closest?.('input:not([data-idle]), textarea')) return
+      e.preventDefault()
+      e.stopPropagation()
+      undoRef.current()
+    }
+    addEventListener('keydown', onKey, true)
+    return () => removeEventListener('keydown', onKey, true)
+  }, [toast])
+
+  const pick = ({ id }) => {
     const { from, parentId } = menu
     const node = menu.node && (findNode(tree, menu.node.id) ?? menu.node)
     setMenu(null)
@@ -264,7 +279,7 @@ export function BookmarksBar({ walled, look, onBusy }) {
           onContext={showMenu}
         />
       )}
-      {menu && <BookmarkContextMenu items={menuFor(menu.node)} rect={menu.rect} walled={walled} vars={vars} onPick={pick} onClose={closeMenu} />}
+      {menu && <ContextMenu label="Bookmark actions" items={menuFor(menu.node)} rect={menu.rect} walled={walled} vars={vars} onPick={pick} onClose={closeMenu} />}
       {dialog && <BookmarkDialog {...dialog} onClose={closeDialog} />}
       {toast && <Toast key={toast.key} message={toast.message} action="Undo" onAction={undo} ms={UNDO_MS} onDone={() => setToast(null)} />}
     </div>

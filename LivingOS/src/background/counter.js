@@ -28,7 +28,7 @@ const minuteOfDay = (ms) => (ms - new Date(ms).setHours(0, 0, 0, 0)) / 60000
 
 async function load(now) {
   const [local, session, settings, tasks] = await Promise.all([
-    chrome.storage.local.get(['track', 'timer', 'lastWorked', 'islandSpots', 'doneAsk', 'passes']),
+    chrome.storage.local.get(['track', 'timer', 'lastWorked', 'islandSpots', 'doneAsk', 'passes', 'ai']),
     chrome.storage.session.get(['beats', 'dismissed']),
     getSettings(),
     getTasks(),
@@ -48,6 +48,7 @@ async function load(now) {
       tasks,
       sites: settings.sites,
       island: settings.island !== false,
+      ai: Boolean(local.ai?.on),
       limitSec: settings.budgetMin * 60,
       lastWorked: local.lastWorked ?? {},
       taskPasses: taskPassesOf(local.passes, now),

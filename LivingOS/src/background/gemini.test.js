@@ -44,7 +44,7 @@ test('a video seen before for this task is not asked again', async () => {
 
 test("no answer (no key, offline, a timeout) is unknown, asks you, and isn't cached", async () => {
   await chrome.storage.local.set({ tasks: [lab] })
-  assert.deepEqual(await checkVideo(video, { ask: async () => null }), { verdict: 'unknown', reason: '' })
+  assert.deepEqual(await checkVideo(video, { ask: async () => ({ failed: 'none' }) }), { verdict: 'unknown', reason: '' })
   assert.equal(await get('videoChecks'), undefined)
   assert.equal((await gate()).askedYou, 1)
   assert.equal((await gate()).checked ?? 0, 0)
@@ -66,37 +66,41 @@ test('"It\'s for Lab 3" marks the video related for this task with your reason, 
   assert.equal((await checkVideo(video, { ask: async () => assert.fail('asked') })).verdict, 'related')
 })
 
-test('with no key, generate answers null without a network call', async () => {
+test('with no key, generate says so without a network call', async () => {
   const realFetch = globalThis.fetch
   globalThis.fetch = async () => assert.fail('fetched')
   try {
-    assert.equal(await generate({}), null)
+    assert.deepEqual(await generate({}), { failed: 'none' })
   } finally {
     globalThis.fetch = realFetch
   }
 })
 
-test('generate asks the lite model, fast enough for the 4 s limit', async () => {
+test('generate asks the lite model, fast enough for the 4 s limit, with the key in a header', async () => {
   const realFetch = globalThis.fetch
-  let url
-  globalThis.fetch = async (u) => ((url = u), { ok: true, json: async () => ({ candidates: [] }) })
+  let asked
+  globalThis.fetch = async (url, init) => ((asked = { url, init }), { ok: true, json: async () => ({ candidates: [] }) })
   try {
     assert.deepEqual(await generate({}, { key: 'k' }), { candidates: [] })
-    assert.match(url, /\/models\/gemini-flash-lite-latest:generateContent\?key=k$/)
+    assert.match(asked.url, /\/models\/gemini-flash-lite-latest:generateContent$/)
+    assert.equal(asked.init.headers['x-goog-api-key'], 'k')
   } finally {
     globalThis.fetch = realFetch
   }
 })
 
-test('generate gives up at the timeout, and on an error answer', async () => {
+test('generate gives up at the timeout, and says what an error answer means', async () => {
   const realFetch = globalThis.fetch
   globalThis.fetch = (u, { signal }) => new Promise((_, fail) => signal.addEventListener('abort', () => fail(new Error('aborted'))))
   try {
     const t0 = realNow()
-    assert.equal(await generate({}, { key: 'k', timeoutMs: 50 }), null)
+    assert.deepEqual(await generate({}, { key: 'k', timeoutMs: 50 }), { failed: 'offline' })
     assert.ok(realNow() - t0 < 1000)
-    globalThis.fetch = async () => ({ ok: false, status: 429, json: async () => ({}) })
-    assert.equal(await generate({}, { key: 'k' }), null)
+    const refuse = (status) => (globalThis.fetch = async () => ({ ok: false, status, json: async () => ({}) }))
+    refuse(429)
+    assert.deepEqual(await generate({}, { key: 'k' }), { failed: 'quota' })
+    refuse(403)
+    assert.deepEqual(await generate({}, { key: 'k' }), { failed: 'key' })
   } finally {
     globalThis.fetch = realFetch
   }

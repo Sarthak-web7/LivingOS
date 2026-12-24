@@ -83,14 +83,14 @@ chrome.runtime.onStartup.addListener(() => {
 })
 
 // Settings changes (sites added or removed, a loosening that came due) rebuild the rules.
-// A changed task list goes to Google Calendar. Either one changes what the islands show.
+// A changed task list goes to Google Calendar. Either one, or a Gemini key, changes what the islands show.
 // (Never on 'track' or 'timer': a tick writes those itself.)
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local') return
   if ('settings' in changes || 'pending' in changes) run(() => gate.rebuildRules(), 'rules')
   if ('tasks' in changes) calendar.tasksChanged(changes.tasks.oldValue, changes.tasks.newValue)
   if ('tasks' in changes) run(gate.sweepLocks, 'locks') // a lock turned on mid-block applies at once
-  if ('tasks' in changes || 'settings' in changes) tick()
+  if ('tasks' in changes || 'settings' in changes || 'ai' in changes) tick()
 })
 
 const handlers = {

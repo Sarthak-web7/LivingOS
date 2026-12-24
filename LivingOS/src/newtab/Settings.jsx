@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BOSS_LEVELS, GOAL_MAX, PASS_OPTIONS, fromTomorrowText, saveSettings, splitChange } from '../shared/settings.js'
 import { INSTEAD_IDEAS } from '../shared/setup.js'
+import { AiKey } from '../ui/AiKey.jsx'
 import { DateButton } from '../ui/DatePicker.jsx'
-import { calendarStatus, connectCalendar, disconnectCalendar, syncCalendar } from '../ui/gcal.js'
+import { CALENDAR_GUIDE, calendarBuilt, calendarStatus, connectCalendar, disconnectCalendar, syncCalendar } from '../ui/gcal.js'
 import { HoldButton } from '../ui/HoldButton.jsx'
 import { useNow } from '../ui/hooks.js'
 import { Sheet } from '../ui/Sheet.jsx'
@@ -172,12 +173,31 @@ export function SettingsPanel({ data, onClose }) {
         </Row>
       </div>
 
-      <CalendarSection gcal={data.gcal} />
+      <p className="sheet-label">AI</p>
+      <AiKey ai={data.ai} />
+
+      {calendarBuilt() ? <CalendarSection gcal={data.gcal} /> : <CalendarMissing />}
 
       <a className="link small set-again" href="#/setup">
         Run setup again
       </a>
     </Sheet>
+  )
+}
+
+// Built without a Google client (README): there is nothing to connect to.
+function CalendarMissing() {
+  return (
+    <>
+      <p className="sheet-label">Google Calendar</p>
+      <div className="sheet-group">
+        <Row title="Not set up" note="Syncing needs a Google client ID of your own">
+          <a className="chip" href={CALENDAR_GUIDE} target="_blank" rel="noreferrer">
+            How to
+          </a>
+        </Row>
+      </div>
+    </>
   )
 }
 

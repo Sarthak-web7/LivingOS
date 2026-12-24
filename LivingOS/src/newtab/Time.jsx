@@ -3,10 +3,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { colorHex } from '../shared/colors.js'
 import { parseKey, secOfDay } from '../shared/dates.js'
 import { duration } from '../shared/format.js'
+import { limitLeftSec } from '../shared/gateFlow.js'
 import { layoutDay } from '../shared/plan.js'
+import { blockMenu, workMenu } from '../shared/planMenu.js'
+import { changeSettings } from '../shared/settings.js'
 import { hostMatches, matchDomain, siteName } from '../shared/sites.js'
-import { dayStoreKey, liveDay, normalizeDay } from '../shared/store.js'
+import { dayStoreKey, distractedSeconds, liveDay, normalizeDay } from '../shared/store.js'
 import { siteDomain } from '../shared/tasksites.js'
+import { dayCellMenu, numbersText, rangeGroups, siteMenu } from '../shared/timeMenu.js'
 import {
   beforeLine,
   blockSpread,
@@ -32,12 +36,15 @@ import {
   WINDOW_DAYS,
 } from '../shared/timeStats.js'
 import { Favicon } from '../ui/Favicon.jsx'
-import { useNow } from '../ui/hooks.js'
+import { go, useNow } from '../ui/hooks.js'
 import { BookmarksBar } from './BookmarksBar.jsx'
 import { CustomizePanel } from './Customize.jsx'
 import { SettingsPanel } from './Settings.jsx'
+import { TaskDialog } from './TaskDialog.jsx'
 import { DayTimeline, longDay, MonthHeat, Tip, WeekBars, YearHeat } from './TimeCharts.jsx'
 import { TopNav } from './TopNav.jsx'
+import { usePage } from './usePage.jsx'
+import { useTaskActions } from './useTaskActions.jsx'
 import { GlassDefs, useWallpaper } from './Wallpaper.jsx'
 import './ntp.css'
 import './wallpaper.css'
@@ -78,8 +85,9 @@ function useRecords(range, anchor, today) {
 // Where your time went, measured against what you meant to do with it: a day, week, month or year
 // at a time. One line up top says what stands out; four tiles hold your plan, your productive time,
 // your daily limit and the gate; then a chart, and what's behind the numbers. It sits on the
-// new tab's photo and glass, under the same bookmarks bar and top bar, like the Plan page.
-export function Time({ data }) {
+// new tab's photo and glass, under the same bookmarks bar and top bar, like the Plan page. Right-click a task,
+// a site, a day or the page for what you can do with it.
+export function Time({ data, onShortcuts }) {
   const { settings, timer, today, ntp } = data
   const [panel, setPanel] = useState(null) // 'customize' | 'settings'
   const [preview, setPreview] = useState({})
@@ -92,6 +100,7 @@ export function Time({ data }) {
   const now = useNow(10_000)
   const [range, setRange] = useState(() => (RANGES.includes(localStorage.getItem(RANGE_KEY)) ? localStorage.getItem(RANGE_KEY) : 'day'))
   const [anchor, setAnchor] = useState(today)
+  const [dialog, setDialog] = useState(null) // TaskDialog: { task } or { initial }
   const shown = useRecords(range, anchor, today)
 
   useEffect(() => {
@@ -116,6 +125,59 @@ export function Time({ data }) {
 
   const live = liveDay(data.day, timer, now)
   const view = shown && buildView(shown, data, live, now)
+  const atEnd = nextFrom > today
+  const step = (n) => setAnchor(shiftAnchor(range, anchor, n))
+
+  const act = useTaskActions({ data, now, onEdit: (task) => setDialog({ task }) })
+  const { at, filled } = act
+  const copy = (text, said) => navigator.clipboard.writeText(text).then(() => act.plan.say(said), () => act.plan.say("Couldn't copy"))
+  const page = usePage({
+    page: 'time',
+    data,
+    act,
+    walled,
+    look,
+    run: {
+      'new-task': () => setDialog({ initial: {} }),
+      customize: () => setPanel('customize'),
+      settings: () => setPanel('settings'),
+      shortcuts: onShortcuts,
+      today: () => setAnchor(today),
+      ...Object.fromEntries(RANGES.map((r) => [r, () => pick(r)])),
+      prev: () => step(-1),
+      next: () => void (atEnd || step(1)),
+      numbers: () => view && copy(numbersText({ title: rangeTitle(view.range, view.anchor, today), ...view.s, limit: view.s.budget, ...view.s.plan }), 'Copied the numbers'),
+    },
+    own: rangeGroups({ range, atToday: holdsToday, atEnd }),
+  })
+
+  // ----- Right-click menus -----
+  const base = { all: data.tasks, filled, at, timer, gated: settings.sites, page: 'time' }
+  const onBlockMenu = (e, task) => page.openMenu(e, 'Task actions', blockMenu({ ...base, tasks: [task] }), (row, inside, rect) => act.doTasks(row, inside, [task.id], rect))
+  const onWorkMenu = (e, task) => page.openMenu(e, 'Task actions', workMenu({ ...base, task }), (row, inside, rect) => act.doWork(row, inside, task.id, rect))
+  // `numbers` are that day's, from the chart.
+  const onDayMenu = (e, key, numbers) =>
+    page.openMenu(e, 'Day actions', dayCellMenu(), ({ id }) => {
+      if (id === 'open-day') openDay(key)
+      else if (id === 'show') go(`/plan?day=${key}`)
+      else copy(numbersText({ title: longDay(key), limit: settings.budgetMin * 60, ...numbers }), 'Copied the numbers')
+    })
+  const onSiteMenu = (e, { host, kind }) => {
+    const used = limitLeftSec(settings.budgetMin, distractedSeconds(data.day)) <= 0
+    page.openMenu(e, 'Site actions', siteMenu({ host, kind, tasks: page.startable, used }), (row) => {
+      const does = {
+        open: () => chrome.tabs.create({ url: `https://${host}` }),
+        settings: () => setPanel('settings'),
+        count: () => act.countSite(row.arg, host, !row.checked),
+        limit: async () => {
+          await changeSettings((s) => ({ sites: [...new Set([...s.sites, host])] }))
+          act.plan.say(`${siteName(host)} is on your daily limit`)
+        },
+        copy: () => copy(`https://${host}`, 'Copied the address'),
+      }
+      does[row.id]()
+    })
+  }
 
   return (
     <div className={`time ntp${walled ? ' walled' : ''}${walled && look.bend ? ' bend' : ''}${ntp.bookmarks ? ' with-bar' : ''}`}>
@@ -125,7 +187,7 @@ export function Time({ data }) {
         <a className="link page-back" href="#/">
           <ArrowLeft size={14} strokeWidth={1.5} /> Home
         </a>
-        <TopNav current="time" data={data} onCustomize={() => setPanel('customize')} onSettings={() => setPanel('settings')} />
+        <TopNav current="time" data={data} onCustomize={() => setPanel('customize')} onSettings={() => setPanel('settings')} onMenu={page.openMenu} offer={act.offer} />
       </header>
 
       <main className="tm-main">
@@ -135,10 +197,10 @@ export function Time({ data }) {
               Today
             </button>
             <div className="tm-arrows">
-              <button className="icon-btn" aria-label={`Previous ${range}`} onClick={() => setAnchor(shiftAnchor(range, anchor, -1))}>
+              <button className="icon-btn" aria-label={`Previous ${range}`} onClick={() => step(-1)}>
                 <ChevronLeft size={18} strokeWidth={1.75} />
               </button>
-              <button className="icon-btn" aria-label={`Next ${range}`} disabled={nextFrom > today} onClick={() => setAnchor(shiftAnchor(range, anchor, 1))}>
+              <button className="icon-btn" aria-label={`Next ${range}`} disabled={atEnd} onClick={() => step(1)}>
                 <ChevronRight size={18} strokeWidth={1.75} />
               </button>
             </div>
@@ -160,10 +222,10 @@ export function Time({ data }) {
         {view && (
           <div className={`tm-body ${shown.range !== range || shown.anchor !== anchor ? 'stale' : ''}`}>
             <Tiles s={view.s} />
-            <ChartCard view={view} data={data} now={now} onOpen={openDay} />
+            <ChartCard view={view} data={data} now={now} onOpen={openDay} onMenu={onDayMenu} onBlockMenu={onBlockMenu} />
             <div className="tm-pair">
-              <TasksCard tasks={data.tasks} past={view.past} perTask={view.s.perTask} />
-              <SitesCard sites={view.s.sites} gated={settings.sites} tasks={data.tasks} />
+              <TasksCard tasks={data.tasks} past={view.past} perTask={view.s.perTask} onMenu={onWorkMenu} />
+              <SitesCard sites={view.s.sites} gated={settings.sites} tasks={data.tasks} onMenu={onSiteMenu} />
             </div>
             <div className="tm-pair">
               <FocusCard blocks={view.s.blocks} />
@@ -174,6 +236,9 @@ export function Time({ data }) {
         )}
       </main>
 
+      {dialog && <TaskDialog task={dialog.task} initial={dialog.initial} tasks={data.tasks} today={today} dayStart={settings.dayStart} timerId={timer?.taskId} gated={settings.sites} splits change={act.inDialog(dialog.task)} onClose={() => setDialog(null)} />}
+      {act.layer}
+      {page.layer}
       {panel === 'customize' && <CustomizePanel ntp={{ ...ntp, ...preview }} onClose={closePanel} onPreview={previewLook} />}
       {panel === 'settings' && <SettingsPanel data={data} onClose={closePanel} />}
     </div>
@@ -268,7 +333,7 @@ function Tiles({ s }) {
 
 // ---------- The chart ----------
 
-function ChartCard({ view, data, now, onOpen }) {
+function ChartCard({ view, data, now, onOpen, onMenu, onBlockMenu }) {
   const { range, anchor, keys, s, recordOf, holdsToday, budgetSec } = view
   const { tasks, today, settings } = data
 
@@ -278,7 +343,7 @@ function ChartCard({ view, data, now, onOpen }) {
     const blocks = layoutDay(tasks, [], anchor).blocks
     return (
       <section className="tm-card tm-chart" aria-label="Plan and actual">
-        <DayTimeline segs={segs} blocks={blocks} hours={dayHours(segs, blocks, settings)} nowSec={holdsToday ? secOfDay(now) : null} taskSec={record?.tasks ?? {}} />
+        <DayTimeline segs={segs} blocks={blocks} hours={dayHours(segs, blocks, settings)} nowSec={holdsToday ? secOfDay(now) : null} taskSec={record?.tasks ?? {}} onMenu={onBlockMenu} />
       </section>
     )
   }
@@ -293,6 +358,7 @@ function ChartCard({ view, data, now, onOpen }) {
       return [key, { future: false, hasData, level: heatLevel(k.f + k.m), over: hasData && k.d > budgetSec, focus: k.f + k.m, byYou: k.m, distracted: k.d, planned: plan.planned, done: plan.done, count: plan.count }]
     }),
   )
+  const onDayMenu = (e, key) => onMenu(e, key, info.get(key))
   // A week counts all seven, fresh each Monday; a month or a year, the days you tracked.
   const of = range === 'week' ? 7 : s.dataDays
 
@@ -304,9 +370,9 @@ function ChartCard({ view, data, now, onOpen }) {
           On track <span className="num">{s.onTrack}</span> of <span className="num">{of}</span> {range === 'week' ? 'days' : 'tracked days'}
         </span>
       </header>
-      {range === 'week' && <WeekBars days={keys.map((key) => ({ key, today: key === today, ...(info.get(key).future ? { future: true, focus: 0, byYou: 0, distracted: 0, planned: dayPlan(tasks, key).planned } : info.get(key)) }))} onOpen={onOpen} />}
-      {range === 'month' && <MonthHeat weeks={weeksOf('month', anchor)} info={(k) => info.get(k)} today={today} onOpen={onOpen} />}
-      {range === 'year' && <YearHeat weeks={weeksOf('year', anchor)} info={(k) => info.get(k)} today={today} onOpen={onOpen} />}
+      {range === 'week' && <WeekBars days={keys.map((key) => ({ key, today: key === today, ...(info.get(key).future ? { future: true, focus: 0, byYou: 0, distracted: 0, planned: dayPlan(tasks, key).planned } : info.get(key)) }))} onOpen={onOpen} onMenu={onDayMenu} />}
+      {range === 'month' && <MonthHeat weeks={weeksOf('month', anchor)} info={(k) => info.get(k)} today={today} onOpen={onOpen} onMenu={onDayMenu} />}
+      {range === 'year' && <YearHeat weeks={weeksOf('year', anchor)} info={(k) => info.get(k)} today={today} onOpen={onOpen} onMenu={onDayMenu} />}
     </section>
   )
 }
@@ -324,7 +390,7 @@ function More({ rows, shown, open, onToggle }) {
 
 // Each task's productive time against the time planned for it, with a tick on the ones done. A repeated
 // task is one row, with its number of sessions.
-function TasksCard({ tasks, past, perTask }) {
+function TasksCard({ tasks, past, perTask, onMenu }) {
   const [all, setAll] = useState(false)
   const rows = taskRows(tasks, past, perTask).map((r) => ({ ...r, title: r.task?.title || 'Deleted task' }))
   const max = Math.max(1, ...rows.map((r) => Math.max(r.planned, r.actual)))
@@ -340,7 +406,7 @@ function TasksCard({ tasks, past, perTask }) {
       {!rows.length && <p className="tm-empty">Nothing planned or tracked</p>}
       <ul className="tm-rows">
         {(all ? rows : rows.slice(0, 6)).map((r) => (
-          <li key={r.id} className="tm-row" aria-label={`${r.title}${r.sessions > 1 ? `, ${r.sessions} sessions` : ''}: ${duration(r.actual)} productive${r.planned ? ` of ${duration(r.planned)} planned` : ''}${r.done ? ', done' : ''}`}>
+          <li key={r.id} className="tm-row" onContextMenu={(e) => r.task && onMenu(e, r.task)} aria-label={`${r.title}${r.sessions > 1 ? `, ${r.sessions} sessions` : ''}: ${duration(r.actual)} productive${r.planned ? ` of ${duration(r.planned)} planned` : ''}${r.done ? ', done' : ''}`}>
             <span className="tm-row-name">
               <i className="tm-dot" style={{ '--c': colorHex(r.task?.color) ?? 'var(--ash)' }} aria-hidden="true" />
               <span className="tm-row-text">{r.title}</span>
@@ -364,7 +430,7 @@ function TasksCard({ tasks, past, perTask }) {
 }
 
 // Where the browsing went: blocked sites in rose, your tasks' sites in blue, the rest in grey.
-function SitesCard({ sites, gated, tasks }) {
+function SitesCard({ sites, gated, tasks, onMenu }) {
   const [all, setAll] = useState(false)
   const taskDomains = [...new Set(tasks.flatMap((t) => [...(t.sites ?? []), ...(t.helpers ?? [])].map(siteDomain)))]
   const rows = Object.entries(sites)
@@ -383,7 +449,7 @@ function SitesCard({ sites, gated, tasks }) {
       {!rows.length && <p className="tm-empty">Nothing tracked</p>}
       <ul className="tm-rows">
         {(all ? rows : rows.slice(0, 5)).map((r) => (
-          <li key={r.host} className="tm-row" aria-label={`${siteName(r.host)}: ${duration(r.sec)}${r.kind === 'd' ? ', blocked' : ''}`}>
+          <li key={r.host} className="tm-row" onContextMenu={(e) => onMenu(e, r)} aria-label={`${siteName(r.host)}: ${duration(r.sec)}${r.kind === 'd' ? ', blocked' : ''}`}>
             <span className="tm-row-name">
               <Favicon domain={r.host} size={16} />
               <span className="tm-row-text">{siteName(r.host)}</span>

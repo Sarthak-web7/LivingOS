@@ -10,13 +10,18 @@ import { getSettings } from '../shared/settings.js'
 import { getDay } from '../shared/store.js'
 import { getTasks, updateTasks } from '../shared/tasks.js'
 import * as counter from './counter.js'
-import { generate, hasKey } from './gemini.js'
+import { generate } from './gemini.js'
 import { restDrift } from './notify.js'
 import { run } from './queue.js'
 
 const TIMEOUT_MS = 10_000
-const NO_KEY = 'I need a Gemini key to read this. Add VITE_GEMINI_KEY to .env.local and build again.'
-const NO_ANSWER = "I couldn't reach Gemini. Nothing was changed, so try again."
+// Why nothing came back (gemini.js generate).
+const FAILED = {
+  none: 'I need a Gemini key to read this. Add yours in Settings, under AI.',
+  key: 'Google turned down your Gemini key. Check it in Settings, under AI.',
+  quota: 'Your Gemini key is out of requests for now. Nothing was changed, so try again later.',
+  offline: "I couldn't reach Gemini. Nothing was changed, so try again.",
+}
 const LOST = "I didn't get that. Try naming the task."
 
 const minuteOf = (ms) => (ms - new Date(ms).setHours(0, 0, 0, 0)) / 60000
@@ -44,19 +49,14 @@ export async function turns() {
 
 // Runs outside the worker's queue while Gemini thinks; then works the actions out on the tasks as they are
 // by then, inside it.
-export async function say({ text }, { ask = generate, ready = hasKey, timer = counter.timer } = {}) {
+export async function say({ text }, { ask = generate, timer = counter.timer } = {}) {
   const said = String(text ?? '').trim().slice(0, TEXT_MAX)
   if (!said) return turns()
   const at = Date.now()
-  let plan = null
-  let failed = null
-  if (!ready()) failed = NO_KEY
-  else {
-    const { body, refs } = chatRequest({ text: said, turns: await readTurns(at), ...(await look(at)) })
-    const response = await ask(body, { timeoutMs: TIMEOUT_MS })
-    if (response) plan = readPlan(response, refs)
-    else failed = NO_ANSWER
-  }
+  const { body, refs } = chatRequest({ text: said, turns: await readTurns(at), ...(await look(at)) })
+  const response = await ask(body, { timeoutMs: TIMEOUT_MS })
+  const failed = FAILED[response.failed]
+  const plan = failed ? null : readPlan(response, refs)
   return run(async () => {
     const now = Date.now()
     const answer = { who: 'it', text: failed ?? (plan?.reply || LOST), at: now, id: crypto.randomUUID() }

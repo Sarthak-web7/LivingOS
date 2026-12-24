@@ -1,4 +1,4 @@
-import { AlignLeft, CircleHelp, Clock, Flag, Globe, Hash, Lock, Palette, Trash2, X } from 'lucide-react'
+import { AlignLeft, CircleHelp, Clock, Flag, Globe, Hash, Lock, Palette, Repeat, Trash2, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { colorHex, knownColor, tagColor } from '../shared/colors.js'
 import { hmToMin } from '../shared/dates.js'
@@ -7,13 +7,14 @@ import { DEFAULT_BLOCK, minLabel, suggestStart } from '../shared/plan.js'
 import { siteNames } from '../shared/sites.js'
 import { send } from '../shared/store.js'
 import { isUrgent, leftText, daysLeft } from '../shared/tally.js'
-import { addTask, parseQuickAdd, patchTask, removeTask, withTaskDefaults } from '../shared/tasks.js'
+import { addTask, canRepeat, leavesRepeat, parseQuickAdd, patchTask, removeTask, repeatDays, repeatTask, sessionDays, withTaskDefaults } from '../shared/tasks.js'
 import { addSite, siteDomain } from '../shared/tasksites.js'
 import { ColorSwatches } from '../ui/ColorSwatches.jsx'
 import { DateButton } from '../ui/DatePicker.jsx'
 import { Dialog } from '../ui/Dialog.jsx'
 import { Favicon } from '../ui/Favicon.jsx'
 import { PRIORITIES, PriorityIcon } from '../ui/Priority.jsx'
+import { REPEAT_TIP, RepeatDays } from '../ui/RepeatDays.jsx'
 import { spanText, TimeButton } from '../ui/TimeSelect.jsx'
 import './tasks.css'
 
@@ -21,8 +22,11 @@ import './tasks.css'
 // when it's due, how much it matters and its colour. Typing '45m', 'at 3pm', 'due fri',
 // 'p1' or '#tag' in the title fills the fields too. Without a time it starts at the first free slot of its
 // length (from now today, from `dayStart` on other days), and you move it; Untimed leaves it without one.
+// Repeat copies it to other weekdays when you save, with or without a deadline.
 // `gated` is the distraction list: those sites can't be a task's sites.
-export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, timerId, gated = [], onClose, onSaved }) {
+// `change(label, fn)` runs what the dialog writes; the Plan page passes its own, so it can be undone. With
+// `splits`, one session of a repeated task given another title or deadline becomes a task of its own.
+export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, timerId, gated = [], change = (label, fn) => fn(), splits, onClose, onSaved }) {
   const editing = Boolean(task)
   const base = withTaskDefaults(task ?? { day: today, ...initial })
   const [title, setTitle] = useState(task?.title ?? initial.title ?? '')
@@ -49,12 +53,14 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
   const [refused, setRefused] = useState('') // why a running locked block refused the save or the delete
   const [online, setOnline] = useState(base.sites.length > 0 || base.helpers.length > 0)
   const [siteText, setSiteText] = useState('')
+  const [weekdays, setWeekdays] = useState(initial.repeat ?? []) // copied to these days too
   const [siteError, setSiteError] = useState('')
   // Until you pick one, a task wears the colour you last gave its tag.
   const color = 'color' in picked ? picked.color : (knownColor(base.color) ?? tagColor(tasks, tag))
   const startMin = hmToMin(start ?? free)
   const endMin = Math.min(startMin + (est || DEFAULT_BLOCK), 24 * 60)
   const left = daysLeft({ due }, today)
+  const repeatable = canRepeat({ day, due, done: task?.done }, today)
   const tips = {
     untimed: 'No set time and no reminders. It stays on your day until you mark it done.',
     lock: `Shuts ${siteNames(gated) || 'your distracting sites'} for as long as this task lasts, even if you have time left on your limit. Once it starts, you can't move, shorten or delete the task until it ends.`,
@@ -124,19 +130,22 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
     // Only what you changed here, so a helper added in the background meanwhile isn't lost.
     if ('sites' in picked || siteList !== sites) fields.sites = siteList
     if ('helpers' in picked) fields.helpers = helpers
-    if (editing) {
-      if (due && !task.due) fields.tallyFrom = today
-      const r = await patchTask(task.id, fields)
-      if (r?.ok === false) return setRefused(lockText(r))
-    } else {
-      await addTask(fields)
-    }
+    if (editing && due && !task.due) fields.tallyFrom = today
+    if (editing && splits && leavesRepeat(task, fields)) fields.series = null
+    const r = await change(editing ? 'edit' : 'new task', async () => {
+      const kept = editing && (await patchTask(task.id, fields))
+      if (kept?.ok === false) return kept
+      const saved = editing ? task : await addTask(fields)
+      const days = repeatable ? repeatDays(day, due, weekdays, today) : []
+      if (days.length) await repeatTask(saved.id, days)
+    })
+    if (r?.ok === false) return setRefused(lockText(r))
     onSaved?.()
     onClose()
   }
 
   async function remove() {
-    const r = await removeTask(task.id)
+    const r = await change('delete', () => removeTask(task.id))
     if (r?.ok === false) return setRefused(lockText(r))
     if (timerId === task.id) await send('timer:stop')
     onClose()
@@ -202,6 +211,12 @@ export function TaskDialog({ task, initial = {}, tasks = [], today, dayStart, ti
             Untimed
           </button>
         </Prop>
+
+        {repeatable && (
+          <Prop name="repeat" icon={<Repeat size={16} strokeWidth={1.5} />} label="Repeat" tip={REPEAT_TIP} help>
+            <RepeatDays value={weekdays} onChange={setWeekdays} from={day} due={due} taken={sessionDays(tasks, task?.id)} today={today} />
+          </Prop>
+        )}
 
         {!untimed && (
           <Prop name="lock" icon={<Lock size={16} strokeWidth={1.5} />} label="Lock my sites" tip={tips.lock} help>

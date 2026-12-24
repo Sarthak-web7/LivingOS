@@ -37,6 +37,12 @@ export function Popover({ anchor, onClose, children, className = '', side = 'bot
     setPos({ left, top })
   }, [anchor, side, gap])
 
+  // One that grows past the bottom of the window (a row opened in it) moves up, so its buttons stay in reach.
+  useLayoutEffect(() => {
+    const top = Math.max(8, innerHeight - box.current.offsetHeight - 8)
+    setPos((p) => (p && p.top > top ? { ...p, top } : p))
+  })
+
   const [id] = useState(() => ++nextId)
   useEffect(() => {
     open.push(id)

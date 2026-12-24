@@ -12,7 +12,7 @@ import { Popover } from '../ui/Popover.jsx'
 // for you: a book has no site, so nothing can guess); running, the timer reads like the other two
 // numbers, with the task under it and a line toward its planned time, and it runs in the corner of
 // every website too. Both numbers open the Time page, where the sites behind them are listed.
-export function DayStats({ data, now }) {
+export function DayStats({ data, now, onMenu }) {
   const { day, timer, settings, tasks, today } = data
   const live = liveDay(day, timer, now)
   const productive = productiveSeconds(live)
@@ -34,7 +34,7 @@ export function DayStats({ data, now }) {
   }, [running])
 
   return (
-    <section className="daystats" aria-label="Today's time">
+    <section className="daystats" aria-label="Today's time" onContextMenu={onMenu}>
       <a className="ds" href="#/time" title={byYou > 0 ? `${duration(byYou)} added by you` : undefined}>
         <span className="ds-num num focus-c">{duration(productive)}</span>
         <span className="ds-label">Productive</span>

@@ -7,8 +7,9 @@
 // (1 Top, 2 High, 3 Normal), the tally of days crossed out, your own touches: a colour (a key from
 // colors.js) and notes, and for online work the task's sites (tasksites.js) and the helper domains
 // you said help with it.
-// A block repeated up to its deadline is a set of copies, one per day, sharing a `series` (the first
-// one's id): each is a session you mark done on its own, and they share one deadline and one tally.
+// A repeated block is a set of copies, one per day, sharing a `series` (an id of its own): each is a
+// session you mark done on its own, and they share one deadline, if there is one, and one tally.
+// One given another title or deadline leaves it (leavesRepeat).
 // `locked` shuts the gated sites during the block, and refuses undoing it once it runs (lock.js).
 // `later` marks a block you said you'd do later without moving it (plan.js saidLater).
 import { addDays, dayKey, hmToMin, parseKey } from './dates.js'
@@ -138,25 +139,66 @@ export function crossDay(id, key = dayKey()) {
   return updateTasks((tasks) => crossSeries(tasks, id, key))
 }
 
-// The days after `from`, up to the deadline, whose weekday (0 Sunday to 6 Saturday) is in `weekdays`.
-export function repeatDays(from, due, weekdays) {
+// The days a block on `from` repeats on, for the weekdays (0 Sunday to 6 Saturday) in `weekdays`: all of
+// them up to the deadline, or without one the next of each. Never a day that's already gone.
+export function repeatDays(from, due, weekdays, today = dayKey()) {
   const days = []
-  if (!from || !due) return days
-  for (let d = addDays(from, 1); d <= due; d = addDays(d, 1)) if (weekdays.includes(parseKey(d).getDay())) days.push(d)
+  if (!from) return days
+  const gone = from < today
+  const last = due ?? addDays(gone ? today : from, 6)
+  for (let d = gone ? today : addDays(from, 1); d <= last; d = addDays(d, 1)) if (weekdays.includes(parseKey(d).getDay())) days.push(d)
   return days
 }
 
+const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6]
+
+// Whether there's a day to copy a task to: it's open, and its deadline, if it has one, isn't its last day.
+export function canRepeat(task, today = dayKey()) {
+  return !task.done && repeatDays(task.day, task.due, EVERY_DAY, today).length > 0
+}
+
+// What the Repeat row shows for a block on `from` with the weekdays in `picked` ticked: `days`, the ones
+// it would be copied to, and `week`, for each weekday whether it's ticked (`on`) and whether it can be
+// (`free`). The block's own day and those that have a copy (`taken`, day keys) are ticked and stay so.
+export function repeatChoice({ from, due, picked, taken = new Set(), today = dayKey() }) {
+  const open = (weekdays) => repeatDays(from, due, weekdays, today).filter((d) => !taken.has(d))
+  const week = EVERY_DAY.map((d) => {
+    const free = open([d]).length > 0
+    const has = parseKey(from).getDay() === d || repeatDays(from, due, [d], today).length > 0
+    return { on: free ? picked.includes(d) : has, free }
+  })
+  return { days: open(picked), week }
+}
+
+// The days the other sessions of task `id` are on.
+export function sessionDays(tasks, id) {
+  const series = tasks.find((t) => t.id === id)?.series
+  return new Set(tasks.filter((t) => series && t.series === series && t.id !== id).map((t) => t.day))
+}
+
 // Copies task `id`'s block to each of `days` as a session of its series, skipping days that already
-// have one. Returns the new list.
+// have one. Each copy gets its own event in Google Calendar, not this one's. Returns the new list.
 export function withRepeats(tasks, id, days) {
   const source = tasks.find((t) => t.id === id)
   if (!source) return tasks
-  const series = source.series ?? source.id
-  const taken = new Set(tasks.filter((t) => t.id === series || t.series === series).map((t) => t.day))
+  const series = source.series ?? crypto.randomUUID()
+  const taken = sessionDays(tasks, id).add(source.day)
   const copies = days
     .filter((day) => !taken.has(day))
-    .map((day) => ({ ...source, id: crypto.randomUUID(), day, series, done: false, doneAt: null }))
-  return [...tasks.map((t) => (t.id === series && !t.series ? { ...t, series } : t)), ...copies]
+    .map((day) => ({ ...source, id: crypto.randomUUID(), day, series, done: false, doneAt: null, gcal: null }))
+  if (!copies.length) return tasks
+  return [...tasks.map((t) => (t.id === id && !t.series ? { ...t, series } : t)), ...copies]
+}
+
+// Whether `fields` make a session other work than its repeat: it has another title or deadline now. It
+// leaves then, or its own deadline would stay hidden behind the repeat's.
+export function leavesRepeat(task, fields) {
+  const differs = (k) => k in fields && (fields[k] ?? null) !== (task[k] ?? null)
+  return Boolean(task.series) && (differs('title') || differs('due'))
+}
+
+export function repeatTask(id, days) {
+  return updateTasks((tasks) => withRepeats(tasks, id, days))
 }
 
 // Whether an open task from an earlier day still shows on `today`: a one-off left over does; a missed
@@ -206,6 +248,12 @@ export function deadlineTasks(tasks) {
   return open
     .filter((t) => !t.series || first.get(t.series) === t)
     .sort((a, b) => a.priority - b.priority || a.due.localeCompare(b.due) || a.order - b.order)
+}
+
+// Open top-priority tasks with no deadline. A repeated one is listed once, by its next session.
+export function topWithoutDeadline(tasks, today = dayKey()) {
+  const open = tasks.map(withTaskDefaults).filter((t) => !t.done && t.priority === 1 && !t.due && carriesOver(t, today))
+  return open.filter((t) => !t.series || !open.some((o) => o.series === t.series && o.day < t.day))
 }
 
 // Open tasks planned after today or not planned at all.

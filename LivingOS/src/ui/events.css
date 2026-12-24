@@ -314,3 +314,8 @@
   transform: translateY(-50%);
   pointer-events: none;
 }
+
+/* Cut: faint until it's pasted. */
+.evt.is-cut {
+  opacity: 0.45;
+}

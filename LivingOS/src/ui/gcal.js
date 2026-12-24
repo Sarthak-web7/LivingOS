@@ -2,6 +2,11 @@
 // once given, the worker takes over (src/background/calendar.js).
 import { send } from '../shared/store.js'
 
+export const CALENDAR_GUIDE = 'https://github.com/Sarthak-web7/LivingOS/blob/main/LivingOS/docs/google-calendar.md'
+
+// Whether this build carries a Google client to sign in with (GOOGLE_CLIENT_ID, vite.config.js).
+export const calendarBuilt = () => Boolean(chrome.runtime.getManifest().oauth2?.client_id)
+
 // Resolves to { ok } once connected, or { ok: false, reason } when not. Closing Google's window
 // isn't an error worth showing: reason is null then.
 export async function connectCalendar() {

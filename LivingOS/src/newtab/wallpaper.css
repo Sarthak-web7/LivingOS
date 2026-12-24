@@ -282,7 +282,7 @@ html.walled :is(.popover:is(.timer-pop, .inbox-pop), .gate-card) {
 
 /* Bookmark dropdowns and the right-click menu: the tiles' glass. They lie over the greeting and the search,
    so they stay a step darker than the strip they hang from. Portalled outside .ntp, they hang off their own .walled. */
-.popover:is(.bm-pop, .bm-ctx).walled {
+.popover:is(.bm-pop, .ctx).walled {
   --ash: #bebec7; /* the page's grey on a photo, which these miss by living outside .ntp */
   background: rgba(16, 16, 20, var(--glass-tint, 0.6));
   backdrop-filter: blur(var(--glass-frost, 24px)) saturate(1.6);

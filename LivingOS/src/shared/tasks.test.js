@@ -2,7 +2,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { fakeChrome } from '../background/fake-chrome.js'
-import { addTask, carriesOver, crossSeries, deadlineTasks, getTasks, nowAndNext, parseQuickAdd, patchTask, removeTask, repeatDays, todayTasks, toPlace, untimedTasks, withRepeats, withTaskDefaults } from './tasks.js'
+import { addTask, canRepeat, carriesOver, crossSeries, deadlineTasks, getTasks, leavesRepeat, nowAndNext, parseQuickAdd, patchTask, removeTask, repeatChoice, repeatDays, sessionDays, todayTasks, topWithoutDeadline, toPlace, untimedTasks, withRepeats, withTaskDefaults } from './tasks.js'
 
 const TODAY = '2026-12-20' // a Sunday
 let n = 0
@@ -175,30 +175,109 @@ test('a task added without a time goes to the first free slot of its day; one wi
   delete globalThis.chrome
 })
 
+const EVERY = [0, 1, 2, 3, 4, 5, 6]
+const MON_FRI = [1, 2, 3, 4, 5]
+
 test("repeat days: each chosen weekday after the block's day, up to the deadline", () => {
-  const every = [0, 1, 2, 3, 4, 5, 6]
-  assert.deepEqual(repeatDays('2026-12-20', '2026-12-24', every), ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24'])
-  assert.deepEqual(repeatDays('2026-12-20', '2027-01-02', [1, 3]), ['2026-12-21', '2026-12-23', '2026-12-28', '2026-12-30'])
-  assert.deepEqual(repeatDays('2026-12-20', '2026-12-20', every), [])
-  assert.deepEqual(repeatDays('2026-12-20', null, every), [])
+  assert.deepEqual(repeatDays('2026-12-20', '2026-12-24', EVERY, TODAY), ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24'])
+  assert.deepEqual(repeatDays('2026-12-20', '2027-01-02', [1, 3], TODAY), ['2026-12-21', '2026-12-23', '2026-12-28', '2026-12-30'])
+  assert.deepEqual(repeatDays('2026-12-20', '2026-12-20', EVERY, TODAY), [])
+})
+
+test('repeat days without a deadline: the next one of each chosen weekday, once', () => {
+  assert.deepEqual(repeatDays('2026-12-23', null, MON_FRI, '2026-12-23'), ['2026-12-24', '2026-12-25', '2026-12-28', '2026-12-29'], "the Wednesday is the block's own")
+  assert.deepEqual(repeatDays('2026-12-26', null, MON_FRI, '2026-12-23'), ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01'])
+  assert.deepEqual(repeatDays('2026-12-23', null, [], '2026-12-23'), [])
+  assert.deepEqual(repeatDays(null, null, EVERY, '2026-12-23'), [])
+})
+
+test('a block from an earlier day is never copied into the past', () => {
+  assert.deepEqual(repeatDays('2026-12-21', null, MON_FRI, '2026-12-23'), ['2026-12-23', '2026-12-24', '2026-12-25', '2026-12-28', '2026-12-29'])
+  assert.deepEqual(repeatDays('2026-12-21', '2026-12-24', EVERY, '2026-12-23'), ['2026-12-23', '2026-12-24'])
+})
+
+test("the Repeat row ticks the task's own day and the days already copied to, and those stay ticked", () => {
+  const ticked = (c) => c.week.flatMap((d, i) => (d.on ? [i] : []))
+  const free = (c) => c.week.flatMap((d, i) => (d.free ? [i] : []))
+  const fresh = repeatChoice({ from: '2026-12-23', due: null, picked: [], today: '2026-12-23' })
+  assert.deepEqual([ticked(fresh), free(fresh), fresh.days], [[3], [0, 1, 2, 4, 5, 6], []])
+
+  const some = repeatChoice({ from: '2026-12-23', due: null, picked: MON_FRI, taken: new Set(['2026-12-24']), today: '2026-12-23' })
+  assert.deepEqual(some.days, ['2026-12-25', '2026-12-28', '2026-12-29'], 'the day that has a copy gets no second one')
+  assert.deepEqual([ticked(some), free(some)], [MON_FRI, [0, 1, 2, 5, 6]])
+})
+
+test("with a deadline, a weekday that doesn't come before it can't be ticked, and the task's own can", () => {
+  const soon = repeatChoice({ from: '2026-12-23', due: '2026-12-25', picked: MON_FRI, today: '2026-12-23' })
+  assert.deepEqual(soon.days, ['2026-12-24', '2026-12-25'])
+  assert.deepEqual(soon.week.map((d) => [d.on, d.free]), [[false, false], [false, false], [false, false], [true, false], [true, true], [true, true], [false, false]])
+  const long = repeatChoice({ from: '2026-12-23', due: '2027-01-10', picked: [], today: '2026-12-23' })
+  assert.deepEqual(long.week[3], { on: false, free: true }, 'later Wednesdays')
+})
+
+test('a task can repeat while a day is left before its deadline, always without one, and not once done', () => {
+  const can = (fields) => canRepeat(task({ day: '2026-12-23', ...fields }), '2026-12-23')
+  assert.equal(can({}), true)
+  assert.equal(can({ start: null }), true)
+  assert.equal(can({ due: '2026-12-24' }), true)
+  assert.equal(can({ due: '2026-12-23' }), false)
+  assert.equal(can({ done: true }), false)
+  assert.equal(can({ day: null }), false)
+})
+
+test("a task's session days are the days its other copies are on", () => {
+  const a = task({ day: '2026-12-21', start: '11:00' })
+  const all = withRepeats([a, task({ day: '2026-12-25' })], a.id, ['2026-12-22', '2026-12-23'])
+  assert.deepEqual([...sessionDays(all, a.id)], ['2026-12-22', '2026-12-23'])
+  assert.deepEqual([...sessionDays(all, all[2].id)], ['2026-12-21', '2026-12-23'])
+  assert.equal(sessionDays([task({ id: 'one' })], 'one').size, 0)
+})
+
+test("copies of a task that's in Google Calendar don't share its event", () => {
+  const synced = task({ start: '11:00', gcal: { id: 'ev1', etag: 'x', sig: 's' } })
+  const all = withRepeats([synced], synced.id, ['2026-12-21'])
+  assert.equal(all[0].gcal.id, 'ev1')
+  assert.equal(all[1].gcal, null)
+})
+
+test('a repeated top-priority task without a deadline is listed once, by its next session', () => {
+  const gym = task({ title: 'Gym', day: '2026-12-19', start: '07:00', priority: 1 })
+  const all = withRepeats([gym], gym.id, ['2026-12-21', '2026-12-22'])
+  const list = [...all, task({ title: 'Call', priority: 1 }), task({ priority: 1, due: '2026-12-24' }), task({ priority: 2 }), task({ priority: 1, done: true })]
+  assert.deepEqual(topWithoutDeadline(list, TODAY).map((t) => [t.title, t.day]), [['Gym', '2026-12-21'], ['Call', TODAY]])
+  assert.deepEqual(topWithoutDeadline(all, '2026-12-23'), [], 'over once its last day has passed')
 })
 
 test('repeating copies the block to each day as its own session, once per day', () => {
   const ml = task({ title: 'ML course', start: '11:00', estimate: 60, due: '2026-12-23', priority: 1, color: 'blue', sites: ['coursera.org'], tally: ['2026-12-20'], createdAt: 5 })
   const next = withRepeats([ml], ml.id, ['2026-12-21', '2026-12-22'])
-  assert.equal(next[0].series, ml.id)
+  const { series } = next[0]
+  assert.ok(series)
   const copies = next.slice(1)
   assert.deepEqual(
     copies.map((c) => [c.day, c.start, c.estimate, c.title, c.series, c.done, c.due, c.priority, c.color]),
     [
-      ['2026-12-21', '11:00', 60, 'ML course', ml.id, false, '2026-12-23', 1, 'blue'],
-      ['2026-12-22', '11:00', 60, 'ML course', ml.id, false, '2026-12-23', 1, 'blue'],
+      ['2026-12-21', '11:00', 60, 'ML course', series, false, '2026-12-23', 1, 'blue'],
+      ['2026-12-22', '11:00', 60, 'ML course', series, false, '2026-12-23', 1, 'blue'],
     ],
   )
   assert.ok(copies.every((c) => c.id !== ml.id && c.createdAt === 5))
   assert.deepEqual(copies[0].sites, ['coursera.org'])
   assert.deepEqual(copies[0].tally, ['2026-12-20'], 'one tally for the whole deadline')
   assert.equal(withRepeats(next, copies[1].id, ['2026-12-21', '2026-12-23']).length, 4, 'a day that already has a session is skipped')
+})
+
+test('a session given another title or deadline leaves its repeat, and stays out of it', () => {
+  const gym = task({ title: 'Gym', day: '2026-12-21', start: '07:00' })
+  const all = withRepeats([gym], gym.id, ['2026-12-22'])
+  assert.equal(leavesRepeat(all[0], { title: 'Gym', start: '08:00', due: null }), false)
+  assert.equal(leavesRepeat(all[0], { title: 'Run' }), true)
+  assert.equal(leavesRepeat(all[0], { title: 'Gym', due: '2026-12-30' }), true)
+  assert.equal(leavesRepeat(gym, { title: 'Run' }), false)
+  const left = all.map((t) => (t.id === gym.id ? { ...t, title: 'Run', series: null } : t))
+  const more = withRepeats(left, left[1].id, ['2026-12-23'])
+  assert.equal(more[0].series, null, 'repeating the others leaves it out')
+  assert.notEqual(withRepeats(more, gym.id, ['2026-12-24'])[0].series, more[1].series, 'repeated itself, it starts a repeat of its own')
 })
 
 test("a repeated task is one deadline, crossed out as one, and a missed session isn't carried to today", () => {

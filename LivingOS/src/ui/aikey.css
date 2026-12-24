@@ -1,0 +1,20 @@
+/* The Gemini key's field: the box and Save on one line, what went wrong and where to get one under it. */
+.ai-line {
+  display: flex;
+  gap: 8px;
+}
+
+.set-row.stack .ai-line .field {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
+
+.ai-problem {
+  font-size: 12px;
+  color: var(--rose);
+}
+
+.ai-get {
+  align-self: flex-start;
+}
